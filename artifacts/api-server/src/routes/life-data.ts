@@ -1,0 +1,161 @@
+import { Router, type IRouter } from "express";
+import { db } from "@workspace/db";
+import { lifeDataAnalysesTable, lifeDataPointsTable } from "@workspace/db/schema";
+import { eq, sql } from "drizzle-orm";
+import {
+  fitWeibull, fitExponential, fitNormal, fitLognormal,
+  computeMTTF, computeBLife, buildReliabilityCurve, buildProbabilityPlot,
+  type DataPoint, type DistributionParams
+} from "../lib/reliability-math.js";
+
+const router: IRouter = Router();
+
+router.get("/life-data", async (req, res) => {
+  const projectId = req.query.projectId ? parseInt(req.query.projectId as string) : undefined;
+  const analyses = await db.select().from(lifeDataAnalysesTable)
+    .where(projectId ? eq(lifeDataAnalysesTable.projectId, projectId) : sql`true`)
+    .orderBy(sql`${lifeDataAnalysesTable.createdAt} DESC`);
+
+  const result = await Promise.all(analyses.map(async (a) => {
+    const pts = await db.select().from(lifeDataPointsTable).where(eq(lifeDataPointsTable.analysisId, a.id));
+    return { ...a, dataPointsCount: pts.length };
+  }));
+
+  res.json(result);
+});
+
+router.post("/life-data", async (req, res) => {
+  const { projectId, name, distributionType, estimationMethod, dataPoints } = req.body;
+  const [analysis] = await db.insert(lifeDataAnalysesTable)
+    .values({ projectId, name, distributionType, estimationMethod })
+    .returning();
+
+  if (dataPoints?.length) {
+    await db.insert(lifeDataPointsTable).values(
+      dataPoints.map((p: { time: number; suspended?: boolean; quantity?: number }) => ({
+        analysisId: analysis.id,
+        time: p.time,
+        suspended: p.suspended ?? false,
+        quantity: p.quantity ?? 1,
+      }))
+    );
+  }
+
+  const pts = await db.select().from(lifeDataPointsTable).where(eq(lifeDataPointsTable.analysisId, analysis.id));
+  res.status(201).json({ ...analysis, dataPointsCount: pts.length, dataPoints: pts });
+});
+
+router.get("/life-data/:id", async (req, res) => {
+  const id = parseInt(req.params.id);
+  const [analysis] = await db.select().from(lifeDataAnalysesTable).where(eq(lifeDataAnalysesTable.id, id));
+  if (!analysis) return res.status(404).json({ message: "Not found" });
+  const pts = await db.select().from(lifeDataPointsTable).where(eq(lifeDataPointsTable.analysisId, id));
+  res.json({ ...analysis, dataPointsCount: pts.length, dataPoints: pts });
+});
+
+router.put("/life-data/:id", async (req, res) => {
+  const id = parseInt(req.params.id);
+  const { name, distributionType, estimationMethod, dataPoints } = req.body;
+
+  const updates: Record<string, unknown> = {};
+  if (name !== undefined) updates.name = name;
+  if (distributionType !== undefined) updates.distributionType = distributionType;
+  if (estimationMethod !== undefined) updates.estimationMethod = estimationMethod;
+  updates.updatedAt = new Date();
+
+  if (Object.keys(updates).length > 0) {
+    await db.update(lifeDataAnalysesTable).set(updates).where(eq(lifeDataAnalysesTable.id, id));
+  }
+
+  if (dataPoints !== undefined) {
+    await db.delete(lifeDataPointsTable).where(eq(lifeDataPointsTable.analysisId, id));
+    if (dataPoints.length > 0) {
+      await db.insert(lifeDataPointsTable).values(
+        dataPoints.map((p: { time: number; suspended?: boolean; quantity?: number }) => ({
+          analysisId: id,
+          time: p.time,
+          suspended: p.suspended ?? false,
+          quantity: p.quantity ?? 1,
+        }))
+      );
+    }
+  }
+
+  const [analysis] = await db.select().from(lifeDataAnalysesTable).where(eq(lifeDataAnalysesTable.id, id));
+  const pts = await db.select().from(lifeDataPointsTable).where(eq(lifeDataPointsTable.analysisId, id));
+  res.json({ ...analysis, dataPointsCount: pts.length, dataPoints: pts });
+});
+
+router.delete("/life-data/:id", async (req, res) => {
+  const id = parseInt(req.params.id);
+  await db.delete(lifeDataAnalysesTable).where(eq(lifeDataAnalysesTable.id, id));
+  res.status(204).send();
+});
+
+router.post("/life-data/:id/compute", async (req, res) => {
+  const id = parseInt(req.params.id);
+  const [analysis] = await db.select().from(lifeDataAnalysesTable).where(eq(lifeDataAnalysesTable.id, id));
+  if (!analysis) return res.status(404).json({ message: "Not found" });
+
+  const pts = await db.select().from(lifeDataPointsTable).where(eq(lifeDataPointsTable.analysisId, id));
+  const dataPoints: DataPoint[] = pts.map(p => ({
+    time: p.time,
+    suspended: p.suspended,
+    quantity: p.quantity,
+  }));
+
+  let params: DistributionParams;
+  switch (analysis.distributionType) {
+    case "exponential": {
+      const p = fitExponential(dataPoints);
+      params = { type: "exponential", ...p };
+      break;
+    }
+    case "normal": {
+      const p = fitNormal(dataPoints);
+      params = { type: "normal", ...p };
+      break;
+    }
+    case "lognormal": {
+      const p = fitLognormal(dataPoints);
+      params = { type: "lognormal", ...p };
+      break;
+    }
+    default: {
+      const p = fitWeibull(dataPoints);
+      params = { type: "weibull", ...p };
+    }
+  }
+
+  const mttf = computeMTTF(params);
+  const b10Life = computeBLife(params, 10);
+  const b50Life = computeBLife(params, 50);
+  const reliabilityCurve = buildReliabilityCurve(params);
+  const probabilityPlotPoints = buildProbabilityPlot(dataPoints, params);
+
+  const updateData: Record<string, number | null> = {
+    mttf,
+    beta: params.type === "weibull" ? params.beta : null,
+    eta: params.type === "weibull" ? params.eta : null,
+    mu: (params.type === "normal" || params.type === "lognormal") ? params.mu : null,
+    sigma: (params.type === "normal" || params.type === "lognormal") ? params.sigma : null,
+    lambda: params.type === "exponential" ? params.lambda : null,
+  };
+  await db.update(lifeDataAnalysesTable).set({ ...updateData, updatedAt: new Date() }).where(eq(lifeDataAnalysesTable.id, id));
+
+  const result = {
+    ...(params.type === "weibull" ? { beta: params.beta, eta: params.eta } : {}),
+    ...(params.type === "exponential" ? { lambda: params.lambda } : {}),
+    ...(params.type === "normal" || params.type === "lognormal" ? { mu: params.mu, sigma: params.sigma } : {}),
+    mttf,
+    b10Life,
+    b50Life,
+    reliabilityCurve,
+    probabilityPlotPoints,
+    r2: null,
+  };
+
+  res.json(result);
+});
+
+export default router;

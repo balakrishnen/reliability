@@ -1,0 +1,18 @@
+packages:
+  "recharts": "Data visualization for reliability curves and probability plots"
+  "@tanstack/react-table": "Advanced data grids for FMEA and data entry"
+  "date-fns": "Date formatting for FRACAS and activity logs"
+  "@hookform/resolvers": "Zod validation for forms"
+  "framer-motion": "Page transitions and micro-interactions"
+  "clsx": "Utility for Tailwind classes"
+  "tailwind-merge": "Utility for Tailwind classes"
+  "lucide-react": "Icons for navigation and actions"
+
+images:
+  - path: "artifacts/reliability-suite/public/images/auth-bg.png"
+    description: "Abstract geometric network background with deep blue and teal glowing nodes, engineering and reliability theme, dark mode"
+    aspect_ratio: "16:9"
+
+notes:
+  - All API interactions use @workspace/api-client-react hooks
+  - Using wouter for routing

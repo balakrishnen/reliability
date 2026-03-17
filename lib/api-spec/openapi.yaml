@@ -1,22 +1,32 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Reliability Analysis Suite API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: projects
+    description: Project management
+  - name: life-data
+    description: Life data analysis (Weibull/distribution fitting)
+  - name: rbd
+    description: Reliability Block Diagrams
+  - name: fmea
+    description: Failure Mode and Effects Analysis
+  - name: fracas
+    description: Failure Reporting Analysis and Corrective Action System
+  - name: dashboard
+    description: Dashboard and summary metrics
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +34,532 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /projects:
+    get:
+      operationId: listProjects
+      tags: [projects]
+      summary: List all projects
+      responses:
+        "200":
+          description: List of projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Project"
+    post:
+      operationId: createProject
+      tags: [projects]
+      summary: Create a new project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectRequest"
+      responses:
+        "201":
+          description: Created project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+
+  /projects/{id}:
+    get:
+      operationId: getProject
+      tags: [projects]
+      summary: Get a project by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Project details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteProject
+      tags: [projects]
+      summary: Delete a project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /life-data:
+    get:
+      operationId: listLifeDataAnalyses
+      tags: [life-data]
+      summary: List all life data analyses
+      parameters:
+        - name: projectId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of analyses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LifeDataAnalysis"
+    post:
+      operationId: createLifeDataAnalysis
+      tags: [life-data]
+      summary: Create a new life data analysis
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLifeDataAnalysisRequest"
+      responses:
+        "201":
+          description: Created analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LifeDataAnalysis"
+
+  /life-data/{id}:
+    get:
+      operationId: getLifeDataAnalysis
+      tags: [life-data]
+      summary: Get life data analysis details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Analysis details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LifeDataAnalysisDetail"
+    put:
+      operationId: updateLifeDataAnalysis
+      tags: [life-data]
+      summary: Update a life data analysis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLifeDataAnalysisRequest"
+      responses:
+        "200":
+          description: Updated analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LifeDataAnalysisDetail"
+    delete:
+      operationId: deleteLifeDataAnalysis
+      tags: [life-data]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /life-data/{id}/compute:
+    post:
+      operationId: computeLifeDataAnalysis
+      tags: [life-data]
+      summary: Compute reliability metrics for a life data analysis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Computed reliability results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReliabilityResults"
+
+  /rbd:
+    get:
+      operationId: listRbdDiagrams
+      tags: [rbd]
+      summary: List all RBD diagrams
+      parameters:
+        - name: projectId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of RBD diagrams
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RbdDiagram"
+    post:
+      operationId: createRbdDiagram
+      tags: [rbd]
+      summary: Create a new RBD diagram
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRbdDiagramRequest"
+      responses:
+        "201":
+          description: Created diagram
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RbdDiagram"
+
+  /rbd/{id}:
+    get:
+      operationId: getRbdDiagram
+      tags: [rbd]
+      summary: Get RBD diagram details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Diagram details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RbdDiagramDetail"
+    put:
+      operationId: updateRbdDiagram
+      tags: [rbd]
+      summary: Update an RBD diagram
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRbdDiagramRequest"
+      responses:
+        "200":
+          description: Updated diagram
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RbdDiagramDetail"
+    delete:
+      operationId: deleteRbdDiagram
+      tags: [rbd]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /rbd/{id}/compute:
+    post:
+      operationId: computeRbdDiagram
+      tags: [rbd]
+      summary: Compute system reliability from RBD
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: System reliability results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RbdResults"
+
+  /fmea:
+    get:
+      operationId: listFmeaStudies
+      tags: [fmea]
+      summary: List all FMEA studies
+      parameters:
+        - name: projectId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of FMEA studies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FmeaStudy"
+    post:
+      operationId: createFmeaStudy
+      tags: [fmea]
+      summary: Create a new FMEA study
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFmeaStudyRequest"
+      responses:
+        "201":
+          description: Created study
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FmeaStudy"
+
+  /fmea/{id}:
+    get:
+      operationId: getFmeaStudy
+      tags: [fmea]
+      summary: Get FMEA study with failure modes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: FMEA study details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FmeaStudyDetail"
+    delete:
+      operationId: deleteFmeaStudy
+      tags: [fmea]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /fmea/{id}/failure-modes:
+    post:
+      operationId: addFmeaFailureMode
+      tags: [fmea]
+      summary: Add a failure mode to an FMEA study
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFmeaFailureModeRequest"
+      responses:
+        "201":
+          description: Created failure mode
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FmeaFailureMode"
+
+  /fmea/failure-modes/{modeId}:
+    put:
+      operationId: updateFmeaFailureMode
+      tags: [fmea]
+      summary: Update a failure mode
+      parameters:
+        - name: modeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateFmeaFailureModeRequest"
+      responses:
+        "200":
+          description: Updated failure mode
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FmeaFailureMode"
+    delete:
+      operationId: deleteFmeaFailureMode
+      tags: [fmea]
+      parameters:
+        - name: modeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /fracas:
+    get:
+      operationId: listFracasReports
+      tags: [fracas]
+      summary: List all FRACAS failure reports
+      parameters:
+        - name: projectId
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [open, investigating, corrective_action, closed]
+      responses:
+        "200":
+          description: List of failure reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FracasReport"
+    post:
+      operationId: createFracasReport
+      tags: [fracas]
+      summary: Create a new failure report
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFracasReportRequest"
+      responses:
+        "201":
+          description: Created report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FracasReport"
+
+  /fracas/{id}:
+    get:
+      operationId: getFracasReport
+      tags: [fracas]
+      summary: Get FRACAS report details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Report details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FracasReport"
+    put:
+      operationId: updateFracasReport
+      tags: [fracas]
+      summary: Update a failure report
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateFracasReportRequest"
+      responses:
+        "200":
+          description: Updated report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FracasReport"
+    delete:
+      operationId: deleteFracasReport
+      tags: [fracas]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get dashboard summary metrics
+      responses:
+        "200":
+          description: Summary metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +567,789 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    Project:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum: [active, archived]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        analysesCount:
+          type: integer
+        rbdCount:
+          type: integer
+        fmeaCount:
+          type: integer
+        fracasCount:
+          type: integer
+      required: [id, name, status, createdAt, updatedAt, analysesCount, rbdCount, fmeaCount, fracasCount]
+
+    CreateProjectRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+      required: [name]
+
+    LifeDataAnalysis:
+      type: object
+      properties:
+        id:
+          type: integer
+        projectId:
+          type: integer
+        name:
+          type: string
+        distributionType:
+          type: string
+          enum: [weibull, exponential, lognormal, normal]
+        estimationMethod:
+          type: string
+          enum: [mle, rrank, median_rank]
+        dataPointsCount:
+          type: integer
+        beta:
+          type: number
+          nullable: true
+        eta:
+          type: number
+          nullable: true
+        mu:
+          type: number
+          nullable: true
+        sigma:
+          type: number
+          nullable: true
+        lambda:
+          type: number
+          nullable: true
+        mttf:
+          type: number
+          nullable: true
+        reliability90:
+          type: number
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, projectId, name, distributionType, estimationMethod, dataPointsCount, createdAt, updatedAt]
+
+    LifeDataAnalysisDetail:
+      allOf:
+        - $ref: "#/components/schemas/LifeDataAnalysis"
+        - type: object
+          properties:
+            dataPoints:
+              type: array
+              items:
+                $ref: "#/components/schemas/LifeDataPoint"
+          required: [dataPoints]
+
+    LifeDataPoint:
+      type: object
+      properties:
+        id:
+          type: integer
+        time:
+          type: number
+        suspended:
+          type: boolean
+        quantity:
+          type: integer
+      required: [id, time, suspended, quantity]
+
+    CreateLifeDataAnalysisRequest:
+      type: object
+      properties:
+        projectId:
+          type: integer
+        name:
+          type: string
+        distributionType:
+          type: string
+          enum: [weibull, exponential, lognormal, normal]
+        estimationMethod:
+          type: string
+          enum: [mle, rrank, median_rank]
+        dataPoints:
+          type: array
+          items:
+            type: object
+            properties:
+              time:
+                type: number
+              suspended:
+                type: boolean
+              quantity:
+                type: integer
+            required: [time]
+      required: [projectId, name, distributionType, estimationMethod]
+
+    UpdateLifeDataAnalysisRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        distributionType:
+          type: string
+          enum: [weibull, exponential, lognormal, normal]
+        estimationMethod:
+          type: string
+          enum: [mle, rrank, median_rank]
+        dataPoints:
+          type: array
+          items:
+            type: object
+            properties:
+              time:
+                type: number
+              suspended:
+                type: boolean
+              quantity:
+                type: integer
+            required: [time]
+
+    ReliabilityResults:
+      type: object
+      properties:
+        beta:
+          type: number
+          nullable: true
+        eta:
+          type: number
+          nullable: true
+        mu:
+          type: number
+          nullable: true
+        sigma:
+          type: number
+          nullable: true
+        lambda:
+          type: number
+          nullable: true
+        mttf:
+          type: number
+        mttfCI:
+          type: array
+          items:
+            type: number
+          nullable: true
+        b10Life:
+          type: number
+          nullable: true
+        b50Life:
+          type: number
+          nullable: true
+        reliabilityCurve:
+          type: array
+          items:
+            $ref: "#/components/schemas/CurvePoint"
+        probabilityPlotPoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlotPoint"
+        r2:
+          type: number
+          nullable: true
+      required: [mttf, reliabilityCurve, probabilityPlotPoints]
+
+    CurvePoint:
+      type: object
+      properties:
+        time:
+          type: number
+        reliability:
+          type: number
+        failureRate:
+          type: number
+      required: [time, reliability, failureRate]
+
+    PlotPoint:
+      type: object
+      properties:
+        time:
+          type: number
+        unreliability:
+          type: number
+        medianRank:
+          type: number
+      required: [time, unreliability, medianRank]
+
+    RbdDiagram:
+      type: object
+      properties:
+        id:
+          type: integer
+        projectId:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        blockCount:
+          type: integer
+        systemReliability:
+          type: number
+          nullable: true
+        systemMttf:
+          type: number
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, projectId, name, blockCount, createdAt, updatedAt]
+
+    RbdDiagramDetail:
+      allOf:
+        - $ref: "#/components/schemas/RbdDiagram"
+        - type: object
+          properties:
+            blocks:
+              type: array
+              items:
+                $ref: "#/components/schemas/RbdBlock"
+            connections:
+              type: array
+              items:
+                $ref: "#/components/schemas/RbdConnection"
+          required: [blocks, connections]
+
+    RbdBlock:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        blockType:
+          type: string
+          enum: [component, subsystem, source, sink]
+        reliability:
+          type: number
+        failureRate:
+          type: number
+          nullable: true
+        mttf:
+          type: number
+          nullable: true
+        redundancyType:
+          type: string
+          enum: [none, parallel, kofn]
+          nullable: true
+        kValue:
+          type: integer
+          nullable: true
+        nValue:
+          type: integer
+          nullable: true
+        positionX:
+          type: number
+        positionY:
+          type: number
+      required: [id, name, blockType, reliability, positionX, positionY]
+
+    RbdConnection:
+      type: object
+      properties:
+        id:
+          type: integer
+        fromBlockId:
+          type: integer
+        toBlockId:
+          type: integer
+      required: [id, fromBlockId, toBlockId]
+
+    CreateRbdDiagramRequest:
+      type: object
+      properties:
+        projectId:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        blocks:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              blockType:
+                type: string
+                enum: [component, subsystem, source, sink]
+              reliability:
+                type: number
+              failureRate:
+                type: number
+              mttf:
+                type: number
+              redundancyType:
+                type: string
+                enum: [none, parallel, kofn]
+              kValue:
+                type: integer
+              nValue:
+                type: integer
+              positionX:
+                type: number
+              positionY:
+                type: number
+            required: [name, blockType, reliability, positionX, positionY]
+        connections:
+          type: array
+          items:
+            type: object
+            properties:
+              fromBlockId:
+                type: integer
+              toBlockId:
+                type: integer
+            required: [fromBlockId, toBlockId]
+      required: [projectId, name]
+
+    UpdateRbdDiagramRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        blocks:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              blockType:
+                type: string
+                enum: [component, subsystem, source, sink]
+              reliability:
+                type: number
+              failureRate:
+                type: number
+              mttf:
+                type: number
+              redundancyType:
+                type: string
+                enum: [none, parallel, kofn]
+              kValue:
+                type: integer
+              nValue:
+                type: integer
+              positionX:
+                type: number
+              positionY:
+                type: number
+            required: [name, blockType, reliability, positionX, positionY]
+        connections:
+          type: array
+          items:
+            type: object
+            properties:
+              fromBlockId:
+                type: integer
+              toBlockId:
+                type: integer
+            required: [fromBlockId, toBlockId]
+
+    RbdResults:
+      type: object
+      properties:
+        systemReliability:
+          type: number
+        systemMttf:
+          type: number
+        systemFailureRate:
+          type: number
+        systemAvailability:
+          type: number
+        reliabilityCurve:
+          type: array
+          items:
+            $ref: "#/components/schemas/CurvePoint"
+        weakestBlock:
+          type: string
+          nullable: true
+        importanceRanking:
+          type: array
+          items:
+            type: object
+            properties:
+              blockName:
+                type: string
+              birnbaumImportance:
+                type: number
+            required: [blockName, birnbaumImportance]
+      required: [systemReliability, systemMttf, systemFailureRate, systemAvailability, reliabilityCurve, importanceRanking]
+
+    FmeaStudy:
+      type: object
+      properties:
+        id:
+          type: integer
+        projectId:
+          type: integer
+        name:
+          type: string
+        systemName:
+          type: string
+        revision:
+          type: string
+        failureModeCount:
+          type: integer
+        highRpnCount:
+          type: integer
+        averageRpn:
+          type: number
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, projectId, name, systemName, revision, failureModeCount, highRpnCount, createdAt, updatedAt]
+
+    FmeaStudyDetail:
+      allOf:
+        - $ref: "#/components/schemas/FmeaStudy"
+        - type: object
+          properties:
+            failureModes:
+              type: array
+              items:
+                $ref: "#/components/schemas/FmeaFailureMode"
+          required: [failureModes]
+
+    FmeaFailureMode:
+      type: object
+      properties:
+        id:
+          type: integer
+        studyId:
+          type: integer
+        component:
+          type: string
+        function:
+          type: string
+        failureMode:
+          type: string
+        failureEffect:
+          type: string
+        failureCause:
+          type: string
+        severity:
+          type: integer
+          minimum: 1
+          maximum: 10
+        occurrence:
+          type: integer
+          minimum: 1
+          maximum: 10
+        detection:
+          type: integer
+          minimum: 1
+          maximum: 10
+        rpn:
+          type: integer
+        currentControls:
+          type: string
+          nullable: true
+        recommendedActions:
+          type: string
+          nullable: true
+        responsibility:
+          type: string
+          nullable: true
+        targetDate:
+          type: string
+          format: date
+          nullable: true
+        actionTaken:
+          type: string
+          nullable: true
+        revisedSeverity:
+          type: integer
+          nullable: true
+        revisedOccurrence:
+          type: integer
+          nullable: true
+        revisedDetection:
+          type: integer
+          nullable: true
+        revisedRpn:
+          type: integer
+          nullable: true
+      required: [id, studyId, component, function, failureMode, failureEffect, failureCause, severity, occurrence, detection, rpn]
+
+    CreateFmeaStudyRequest:
+      type: object
+      properties:
+        projectId:
+          type: integer
+        name:
+          type: string
+        systemName:
+          type: string
+        revision:
+          type: string
+      required: [projectId, name, systemName]
+
+    CreateFmeaFailureModeRequest:
+      type: object
+      properties:
+        component:
+          type: string
+        function:
+          type: string
+        failureMode:
+          type: string
+        failureEffect:
+          type: string
+        failureCause:
+          type: string
+        severity:
+          type: integer
+          minimum: 1
+          maximum: 10
+        occurrence:
+          type: integer
+          minimum: 1
+          maximum: 10
+        detection:
+          type: integer
+          minimum: 1
+          maximum: 10
+        currentControls:
+          type: string
+        recommendedActions:
+          type: string
+        responsibility:
+          type: string
+        targetDate:
+          type: string
+          format: date
+      required: [component, function, failureMode, failureEffect, failureCause, severity, occurrence, detection]
+
+    UpdateFmeaFailureModeRequest:
+      type: object
+      properties:
+        component:
+          type: string
+        function:
+          type: string
+        failureMode:
+          type: string
+        failureEffect:
+          type: string
+        failureCause:
+          type: string
+        severity:
+          type: integer
+          minimum: 1
+          maximum: 10
+        occurrence:
+          type: integer
+          minimum: 1
+          maximum: 10
+        detection:
+          type: integer
+          minimum: 1
+          maximum: 10
+        currentControls:
+          type: string
+        recommendedActions:
+          type: string
+        responsibility:
+          type: string
+        targetDate:
+          type: string
+          format: date
+        actionTaken:
+          type: string
+        revisedSeverity:
+          type: integer
+        revisedOccurrence:
+          type: integer
+        revisedDetection:
+          type: integer
+
+    FracasReport:
+      type: object
+      properties:
+        id:
+          type: integer
+        projectId:
+          type: integer
+        reportNumber:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        failureDate:
+          type: string
+          format: date
+        system:
+          type: string
+        subsystem:
+          type: string
+          nullable: true
+        component:
+          type: string
+          nullable: true
+        failureMode:
+          type: string
+          nullable: true
+        rootCause:
+          type: string
+          nullable: true
+        correctiveAction:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [open, investigating, corrective_action, closed]
+        severity:
+          type: string
+          enum: [critical, major, minor]
+        assignedTo:
+          type: string
+          nullable: true
+        closedDate:
+          type: string
+          format: date
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, projectId, reportNumber, title, description, failureDate, system, status, severity, createdAt, updatedAt]
+
+    CreateFracasReportRequest:
+      type: object
+      properties:
+        projectId:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        failureDate:
+          type: string
+          format: date
+        system:
+          type: string
+        subsystem:
+          type: string
+        component:
+          type: string
+        failureMode:
+          type: string
+        severity:
+          type: string
+          enum: [critical, major, minor]
+        assignedTo:
+          type: string
+      required: [projectId, title, description, failureDate, system, severity]
+
+    UpdateFracasReportRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        failureDate:
+          type: string
+          format: date
+        system:
+          type: string
+        subsystem:
+          type: string
+        component:
+          type: string
+        failureMode:
+          type: string
+        rootCause:
+          type: string
+        correctiveAction:
+          type: string
+        status:
+          type: string
+          enum: [open, investigating, corrective_action, closed]
+        severity:
+          type: string
+          enum: [critical, major, minor]
+        assignedTo:
+          type: string
+        closedDate:
+          type: string
+          format: date
+
+    DashboardSummary:
+      type: object
+      properties:
+        totalProjects:
+          type: integer
+        activeProjects:
+          type: integer
+        totalAnalyses:
+          type: integer
+        totalRbdDiagrams:
+          type: integer
+        totalFmeaStudies:
+          type: integer
+        totalFracasReports:
+          type: integer
+        openFracasReports:
+          type: integer
+        criticalFracasReports:
+          type: integer
+        highRpnFailureModes:
+          type: integer
+        recentActivity:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityItem"
+      required: [totalProjects, activeProjects, totalAnalyses, totalRbdDiagrams, totalFmeaStudies, totalFracasReports, openFracasReports, criticalFracasReports, highRpnFailureModes, recentActivity]
+
+    ActivityItem:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [project, life_data, rbd, fmea, fracas]
+        action:
+          type: string
+        name:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+      required: [type, action, name, timestamp]
