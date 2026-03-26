@@ -92,6 +92,17 @@ Express 5 API server for the Reliability Analysis Suite. Routes live in `src/rou
 - Math library: `src/lib/reliability-math.ts` — Weibull/Exp/Lognormal/Normal fitting (MLE + RRX)
 - Python integration: `pyWeibullMle()` helper in `life-data.ts` — calls py-engine for Weibull MLE, falls back to TypeScript
 - Depends on: `@workspace/db`, `@workspace/api-zod`
+### `artifacts/reliability-suite` (ReliaSuite Web App)
+
+React + Vite SPA. Tools organized by DfR lifecycle phase:
+- **Product Planning**: Life Data Analysis (Weibull), RBD, Maintainability
+- **Design & Development**: FMEA, FTA, Stress-Strength, S-N Curve, HALT (Highly Accelerated Life Testing)
+- **Verification & Validation**: MEOST (Multiple Environment OverStress Testing), ALT — Arrhenius, Risk Matrix
+- **Field & Deployment**: FRACAS, Training hub (Process Map, Courses, ASQ CRE prep)
+
+Phase banners in `dfr-dd-banner.tsx`; sidebar in `layout.tsx`.
+HALT and MEOST are client-side only tools (no DB backend).
+
 - `pnpm --filter @workspace/api-server run dev` — run the dev server
 - `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
 - Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest

@@ -3,7 +3,7 @@ import {
   ShieldAlert, GitFork, Sigma, TrendingDown,
   ArrowRight, Lightbulb, Search, Wrench,
   GitMerge, LineChart, Thermometer, LayoutGrid,
-  Activity, Target, FlaskConical, CheckCircle2,
+  Activity, Target, FlaskConical, CheckCircle2, Zap, Layers,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -134,6 +134,7 @@ const DESIGN_DEV_STEPS: PhaseStep[] = [
     tools: [
       { label: "FMEA", href: "/fmea", icon: ShieldAlert },
       { label: "Fault Tree Analysis", href: "/fta", icon: GitFork },
+      { label: "HALT", href: "/halt", icon: Zap },
     ],
   },
   {
@@ -172,8 +173,8 @@ const VV_STEPS: PhaseStep[] = [
     color: "border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800/50",
     labelColor: "text-amber-700 dark:text-amber-300", numBg: "bg-amber-500 text-white",
     icon: FlaskConical,
-    desc: "Run accelerated life tests. Collect failure data at elevated stress conditions using the Arrhenius model.",
-    tools: [{ label: "ALT — Arrhenius", href: "/alt", icon: Thermometer }],
+    desc: "Apply simultaneous multi-environment stress (MEOST) then run Arrhenius ALT to quantify field life.",
+    tools: [{ label: "MEOST", href: "/meost", icon: Layers }, { label: "ALT — Arrhenius", href: "/alt", icon: Thermometer }],
   },
   {
     num: "3", label: "Demonstrate Compliance",

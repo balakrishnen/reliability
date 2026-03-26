@@ -20,6 +20,8 @@ import FaultTreeAnalysis from "@/pages/fta";
 import RiskMatrix from "@/pages/risk-matrix";
 import AltPage from "@/pages/alt";
 import StressStrength from "@/pages/stress-strength";
+import HaltPage from "@/pages/halt";
+import MeostPage from "@/pages/meost";
 import Maintainability from "@/pages/maintainability";
 import Settings from "@/pages/settings";
 import Training from "@/pages/training";
@@ -54,6 +56,8 @@ function Router() {
       <Route path="/risk-matrix" component={RiskMatrix} />
       <Route path="/alt" component={AltPage} />
       <Route path="/stress-strength" component={StressStrength} />
+      <Route path="/halt" component={HaltPage} />
+      <Route path="/meost" component={MeostPage} />
       <Route path="/maintainability" component={Maintainability} />
       <Route path="/settings" component={Settings} />
       <Route path="/training" component={Training} />

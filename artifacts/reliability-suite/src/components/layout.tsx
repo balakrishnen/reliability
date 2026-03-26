@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import {
   Activity, FolderKanban, LayoutDashboard, LineChart, ShieldAlert,
   GitMerge, TrendingDown, Settings, ChevronDown, GraduationCap,
-  GitFork, LayoutGrid, Thermometer, Sigma, Wrench,
+  GitFork, LayoutGrid, Thermometer, Sigma, Wrench, Zap, Layers,
 } from "lucide-react";
 import {
   SidebarProvider, SidebarTrigger, Sidebar, SidebarContent,
@@ -33,12 +33,14 @@ const phases = [
       { name: "Fault Tree Analysis", href: "/fta", icon: GitFork },
       { name: "Stress-Strength", href: "/stress-strength", icon: Sigma },
       { name: "S-N Curve Analysis", href: "/sn-analysis", icon: TrendingDown },
+      { name: "HALT", href: "/halt", icon: Zap },
     ],
   },
   {
     label: "Verification & Validation",
     sublabel: "Test · Accelerate · Assess",
     items: [
+      { name: "MEOST", href: "/meost", icon: Layers },
       { name: "ALT — Arrhenius", href: "/alt", icon: Thermometer },
       { name: "Risk Matrix", href: "/risk-matrix", icon: LayoutGrid },
     ],
