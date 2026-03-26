@@ -4,7 +4,7 @@ import { lifeDataAnalysesTable, lifeDataPointsTable } from "@workspace/db/schema
 import { eq, sql } from "drizzle-orm";
 import {
   fitWeibull, fitExponential, fitNormal, fitLognormal,
-  computeMTTF, computeBLife, buildReliabilityCurve, buildProbabilityPlot,
+  computeMTTF, computeBLife, computeReliability, buildReliabilityCurve, buildProbabilityPlot,
   type DataPoint, type DistributionParams
 } from "../lib/reliability-math.js";
 
@@ -128,13 +128,29 @@ router.post("/life-data/:id/compute", async (req, res) => {
   }
 
   const mttf = computeMTTF(params);
+  const b1Life = computeBLife(params, 1);
+  const b5Life = computeBLife(params, 5);
   const b10Life = computeBLife(params, 10);
+  const b20Life = computeBLife(params, 20);
   const b50Life = computeBLife(params, 50);
-  const reliabilityCurve = buildReliabilityCurve(params);
+  const b90Life = computeBLife(params, 90);
+  const rawCurve = buildReliabilityCurve(params, 100);
+  const reliabilityCurve = rawCurve.map(p => ({ time: p.time, reliability: p.reliability }));
+  const failureRateCurve = rawCurve.map(p => ({ time: p.time, hazard: p.failureRate }));
+  const pdfCurve = rawCurve.map(p => ({ time: p.time, pdf: p.failureRate * p.reliability }));
   const probabilityPlotPoints = buildProbabilityPlot(dataPoints, params);
+
+  const tMin = Math.max(0.01, b1Life * 0.5);
+  const tMax = b90Life * 1.5;
+  const fittedLine = Array.from({ length: 60 }, (_, i) => {
+    const t = tMin * Math.pow(tMax / tMin, i / 59);
+    return { time: parseFloat(t.toFixed(4)), unreliability: parseFloat((1 - computeReliability(params, t)).toFixed(6)) };
+  });
 
   const updateData: Record<string, number | null> = {
     mttf,
+    b10Life,
+    b50Life,
     beta: params.type === "weibull" ? params.beta : null,
     eta: params.type === "weibull" ? params.eta : null,
     mu: (params.type === "normal" || params.type === "lognormal") ? params.mu : null,
@@ -148,11 +164,12 @@ router.post("/life-data/:id/compute", async (req, res) => {
     ...(params.type === "exponential" ? { lambda: params.lambda } : {}),
     ...(params.type === "normal" || params.type === "lognormal" ? { mu: params.mu, sigma: params.sigma } : {}),
     mttf,
-    b10Life,
-    b50Life,
+    b1Life, b5Life, b10Life, b20Life, b50Life, b90Life,
     reliabilityCurve,
+    failureRateCurve,
+    pdfCurve,
     probabilityPlotPoints,
-    r2: null,
+    fittedLine,
   };
 
   res.json(result);
