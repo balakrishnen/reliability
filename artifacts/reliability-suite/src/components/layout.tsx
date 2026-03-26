@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Activity, FolderKanban, LayoutDashboard, LineChart, ShieldAlert, GitMerge, Map, TrendingDown, Settings, Wrench } from "lucide-react";
-import { SidebarProvider, SidebarTrigger, Sidebar, SidebarContent, SidebarGroup, SidebarGroupLabel, SidebarGroupContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from "@/components/ui/sidebar";
+import { Activity, FolderKanban, LayoutDashboard, LineChart, ShieldAlert, GitMerge, TrendingDown, Settings, Wrench, ChevronDown } from "lucide-react";
+import { SidebarProvider, SidebarTrigger, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
 const mainNav = [
@@ -39,6 +40,8 @@ function NavItem({ item, location }: { item: { name: string; href: string; icon:
 
 function AppSidebar() {
   const [location] = useLocation();
+  const anyToolActive = toolsNav.some(item => location === item.href || (item.href !== "/" && location.startsWith(item.href)));
+  const [toolsOpen, setToolsOpen] = useState(anyToolActive);
 
   return (
     <Sidebar className="border-r border-border/50 bg-card">
@@ -61,12 +64,32 @@ function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup className="mt-2">
-          <SidebarGroupLabel className="text-muted-foreground font-mono text-[10px] uppercase tracking-widest mb-1 px-5 flex items-center gap-1.5">
-            <Wrench className="w-3 h-3" /> Tools
-          </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="px-3">
-              {toolsNav.map(item => <NavItem key={item.href} item={item} location={location} />)}
+              <SidebarMenuItem>
+                <button
+                  onClick={() => setToolsOpen(o => !o)}
+                  className={cn(
+                    "w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-mono uppercase tracking-widest transition-colors",
+                    anyToolActive
+                      ? "text-primary"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Wrench className="w-3.5 h-3.5 shrink-0" />
+                  <span className="flex-1 text-left">Tools</span>
+                  <ChevronDown className={cn("w-3.5 h-3.5 transition-transform duration-200", toolsOpen && "rotate-180")} />
+                </button>
+              </SidebarMenuItem>
+
+              <div className={cn(
+                "overflow-hidden transition-all duration-200 ease-in-out",
+                toolsOpen ? "max-h-96 opacity-100" : "max-h-0 opacity-0"
+              )}>
+                <div className="pl-2 border-l border-border/50 ml-4 mt-0.5 space-y-0.5">
+                  {toolsNav.map(item => <NavItem key={item.href} item={item} location={location} />)}
+                </div>
+              </div>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
