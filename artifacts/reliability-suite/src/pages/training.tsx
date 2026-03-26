@@ -11,6 +11,7 @@ import {
   BookOpen, Download, ExternalLink, FileText, Presentation,
   LineChart, GitMerge, ShieldAlert, Activity, TrendingDown,
   CheckCircle2, Clock, ChevronRight, GraduationCap, Star, ChevronDown,
+  Award, FlaskConical, BarChart3, Layers, Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
