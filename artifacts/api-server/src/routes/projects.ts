@@ -54,6 +54,34 @@ router.get("/projects/:id", async (req, res) => {
   });
 });
 
+router.put("/projects/:id", async (req, res) => {
+  const id = parseInt(req.params.id);
+  const { name, description, status } = req.body;
+
+  const updates: Record<string, unknown> = { updatedAt: new Date() };
+  if (name !== undefined) updates.name = name;
+  if (description !== undefined) updates.description = description;
+  if (status !== undefined) updates.status = status;
+
+  await db.update(projectsTable).set(updates).where(eq(projectsTable.id, id));
+
+  const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, id));
+  if (!project) return res.status(404).json({ message: "Not found" });
+
+  const [ldCount] = await db.select({ count: count() }).from(lifeDataAnalysesTable).where(eq(lifeDataAnalysesTable.projectId, id));
+  const [rbdCount] = await db.select({ count: count() }).from(rbdDiagramsTable).where(eq(rbdDiagramsTable.projectId, id));
+  const [fmeaCount] = await db.select({ count: count() }).from(fmeaStudiesTable).where(eq(fmeaStudiesTable.projectId, id));
+  const [fracasCount] = await db.select({ count: count() }).from(fracasReportsTable).where(eq(fracasReportsTable.projectId, id));
+
+  res.json({
+    ...project,
+    analysesCount: Number(ldCount.count),
+    rbdCount: Number(rbdCount.count),
+    fmeaCount: Number(fmeaCount.count),
+    fracasCount: Number(fracasCount.count),
+  });
+});
+
 router.delete("/projects/:id", async (req, res) => {
   const id = parseInt(req.params.id);
   await db.delete(projectsTable).where(eq(projectsTable.id, id));

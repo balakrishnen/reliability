@@ -226,7 +226,7 @@ export default function FmeaDetail() {
   const sortedByRpn = [...modes].sort((a, b) => b.rpn - a.rpn);
   const criticalCount = modes.filter(m => m.rpn >= 200).length;
   const highCount = modes.filter(m => m.rpn >= 100 && m.rpn < 200).length;
-  const avgRpn = modes.length > 0 ? modes.reduce((s, m) => s + m.rpn, 0) / modes.length : 0;
+  const avgRpn = study.averageRpn ?? 0;
 
   return (
     <Layout>

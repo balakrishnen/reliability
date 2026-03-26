@@ -47,6 +47,27 @@ router.get("/fmea/:id", async (req, res) => {
   res.json({ ...study, failureModeCount: failureModes.length, highRpnCount, averageRpn: avgRpn, failureModes });
 });
 
+router.put("/fmea/:id", async (req, res) => {
+  const id = parseInt(req.params.id);
+  const { name, systemName, revision } = req.body;
+
+  const updates: Record<string, unknown> = { updatedAt: new Date() };
+  if (name !== undefined) updates.name = name;
+  if (systemName !== undefined) updates.systemName = systemName;
+  if (revision !== undefined) updates.revision = revision;
+
+  await db.update(fmeaStudiesTable).set(updates).where(eq(fmeaStudiesTable.id, id));
+
+  const [study] = await db.select().from(fmeaStudiesTable).where(eq(fmeaStudiesTable.id, id));
+  if (!study) return res.status(404).json({ message: "Not found" });
+
+  const failureModes = await db.select({ rpn: fmeaFailureModesTable.rpn }).from(fmeaFailureModesTable).where(eq(fmeaFailureModesTable.studyId, id));
+  const highRpnCount = failureModes.filter(m => m.rpn > 200).length;
+  const avgRpn = failureModes.length > 0 ? failureModes.reduce((s, m) => s + m.rpn, 0) / failureModes.length : null;
+
+  res.json({ ...study, failureModeCount: failureModes.length, highRpnCount, averageRpn: avgRpn });
+});
+
 router.delete("/fmea/:id", async (req, res) => {
   const id = parseInt(req.params.id);
   await db.delete(fmeaStudiesTable).where(eq(fmeaStudiesTable.id, id));
