@@ -50,13 +50,32 @@ Every package extends `tsconfig.base.json` which sets `composite: true`. The roo
 
 ## Packages
 
+### `artifacts/reliability-suite` (`@workspace/reliability-suite`)
+
+React + Vite frontend for the Reliability Analysis Suite (dark-mode, professional engineering app).
+
+- Routing: Wouter, all routes declared in `src/App.tsx`
+- Pages: `src/pages/` — dashboard, projects, life-data, life-data-detail, rbd, rbd-detail, fmea, fmea-detail, fracas
+- Layout: `src/components/layout.tsx` — sidebar + top bar shell wrapping all pages
+- Hooks: `src/hooks/` — thin wrappers around generated API client hooks
+- Data fetching: `@workspace/api-client-react` (generated React Query hooks)
+- Charts: Recharts (reliability curves, probability plots, scatter)
+
 ### `artifacts/api-server` (`@workspace/api-server`)
 
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
+Express 5 API server for the Reliability Analysis Suite. Routes live in `src/routes/`.
 
 - Entry: `src/index.ts` — reads `PORT`, starts Express
 - App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
+- Routes: `src/routes/index.ts` mounts all sub-routers:
+  - `health.ts` — `GET /api/health`
+  - `projects.ts` — CRUD for projects with counts
+  - `life-data.ts` — CRUD + `POST /api/life-data/:id/compute` (Weibull/Exp/Lognormal/Normal fitting)
+  - `rbd.ts` — CRUD + `POST /api/rbd/:id/compute` (system reliability, Birnbaum importance)
+  - `fmea.ts` — CRUD for studies and failure modes (RPN computed server-side)
+  - `fracas.ts` — CRUD for failure reports with lifecycle status
+  - `dashboard.ts` — `GET /api/dashboard/summary` (KPI metrics + recent activity)
+- Math library: `src/lib/reliability-math.ts` — Weibull/Exp/Lognormal/Normal fitting (MLE + RRX)
 - Depends on: `@workspace/db`, `@workspace/api-zod`
 - `pnpm --filter @workspace/api-server run dev` — run the dev server
 - `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
