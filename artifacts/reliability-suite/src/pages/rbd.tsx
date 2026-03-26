@@ -3,12 +3,49 @@ import { useLocation } from "wouter";
 import { useListRbdDiagrams } from "@workspace/api-client-react";
 import { useRbdMutations } from "@/hooks/use-rbd";
 import { Layout } from "@/components/layout";
+import { DataTable, ColDef } from "@/components/data-table";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Plus, ChevronRight } from "lucide-react";
+import { Plus } from "lucide-react";
+
+type Diagram = NonNullable<ReturnType<typeof useListRbdDiagrams>["data"]>[number];
+
+const COLUMNS: ColDef<Diagram>[] = [
+  {
+    key: "name",
+    header: "Diagram Name",
+    sortValue: r => r.name,
+    cell: r => <span className="font-medium group-hover:text-primary transition-colors">{r.name}</span>,
+  },
+  {
+    key: "blockCount",
+    header: "Blocks",
+    sortValue: r => r.blockCount ?? 0,
+    cell: r => <span className="font-mono text-xs">{r.blockCount ?? 0}</span>,
+  },
+  {
+    key: "systemReliability",
+    header: "System Reliability",
+    sortValue: r => r.systemReliability ?? 0,
+    cell: r => (
+      <span className={`font-mono text-xs font-semibold ${r.systemReliability ? (r.systemReliability >= 0.99 ? "text-emerald-600 dark:text-emerald-400" : r.systemReliability >= 0.95 ? "text-blue-600 dark:text-blue-400" : "text-amber-600 dark:text-amber-400") : "text-muted-foreground"}`}>
+        {r.systemReliability ? (r.systemReliability * 100).toFixed(4) + "%" : "--"}
+      </span>
+    ),
+  },
+  {
+    key: "systemMttf",
+    header: "System MTTF",
+    sortValue: r => r.systemMttf ?? 0,
+    cell: r => (
+      <span className="font-mono text-xs text-primary font-semibold">
+        {r.systemMttf ? r.systemMttf.toFixed(2) : "--"}
+      </span>
+    ),
+  },
+];
 
 export default function RbdList() {
   const { data: diagrams, isLoading } = useListRbdDiagrams();
@@ -29,70 +66,44 @@ export default function RbdList() {
   return (
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500">
-        <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Reliability Block Diagrams</h1>
-            <p className="text-muted-foreground font-mono text-sm mt-1">System configuration modeling</p>
-          </div>
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogTrigger asChild>
-              <Button className="bg-primary hover:bg-primary/90 shadow-lg shadow-primary/25">
-                <Plus className="w-4 h-4 mr-2" /> New Diagram
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="bg-card border-border">
-              <DialogHeader><DialogTitle>Create RBD</DialogTitle></DialogHeader>
-              <form onSubmit={handleCreate} className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-sm">Diagram Name</label>
-                  <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} required />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm">Description</label>
-                  <Input value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} />
-                </div>
-                <Button type="submit" className="w-full">Create</Button>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
+        <PageHeader
+          title="Reliability Block Diagrams"
+          subtitle="System configuration modeling"
+          action={
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+              <DialogTrigger asChild>
+                <Button className="bg-primary hover:bg-primary/90 shadow-sm">
+                  <Plus className="w-4 h-4 mr-2" /> New Diagram
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader><DialogTitle>Create RBD</DialogTitle></DialogHeader>
+                <form onSubmit={handleCreate} className="space-y-4 pt-2">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Diagram Name</label>
+                    <Input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="e.g. Cessna 172 System Model" required />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Description</label>
+                    <Input value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} placeholder="Optional description" />
+                  </div>
+                  <Button type="submit" className="w-full mt-2">Create Diagram</Button>
+                </form>
+              </DialogContent>
+            </Dialog>
+          }
+        />
 
-        <Card className="border-border/50 shadow-lg overflow-hidden">
-          <Table>
-            <TableHeader className="bg-secondary/30">
-              <TableRow>
-                <TableHead>Diagram Name</TableHead>
-                <TableHead>Blocks</TableHead>
-                <TableHead>System Reliability</TableHead>
-                <TableHead>System MTTF</TableHead>
-                <TableHead className="w-8"></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">Loading...</TableCell></TableRow>
-              ) : diagrams?.length === 0 ? (
-                <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No RBDs found.</TableCell></TableRow>
-              ) : (
-                diagrams?.map((item) => (
-                  <TableRow
-                    key={item.id}
-                    className="hover:bg-secondary/20 cursor-pointer group"
-                    onClick={() => navigate(`/rbd/${item.id}`)}
-                  >
-                    <TableCell className="font-medium text-foreground group-hover:text-primary transition-colors">{item.name}</TableCell>
-                    <TableCell className="font-mono text-xs">{item.blockCount}</TableCell>
-                    <TableCell className="font-mono text-xs">{item.systemReliability ? (item.systemReliability * 100).toFixed(4) + '%' : '--'}</TableCell>
-                    <TableCell className="font-mono text-xs">{item.systemMttf ? item.systemMttf.toFixed(2) : '--'}</TableCell>
-                    <TableCell>
-                      <ChevronRight className="w-4 h-4 text-muted-foreground/30 group-hover:text-primary/60 transition-colors ml-auto" />
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </Card>
+        <DataTable
+          columns={COLUMNS}
+          data={diagrams ?? []}
+          rowKey={r => r.id}
+          isLoading={isLoading}
+          searchPlaceholder="Search diagrams..."
+          searchFn={(r, q) => r.name.toLowerCase().includes(q.toLowerCase())}
+          onRowClick={r => navigate(`/rbd/${r.id}`)}
+          emptyMessage="No diagrams yet. Create your first reliability block diagram."
+        />
       </div>
     </Layout>
   );

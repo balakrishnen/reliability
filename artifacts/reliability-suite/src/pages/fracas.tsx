@@ -3,9 +3,11 @@ import { useLocation } from "wouter";
 import { useListFracasReports } from "@workspace/api-client-react";
 import { useFracasMutations } from "@/hooks/use-fracas";
 import { Layout } from "@/components/layout";
+import { DataTable, ColDef, FilterTab } from "@/components/data-table";
+import { PageHeader } from "@/components/page-header";
+import { StatCard } from "@/components/stat-card";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,7 +16,7 @@ import {
   Tooltip as RechartsTooltip, ResponsiveContainer,
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
 } from "recharts";
-import { Plus, ChevronRight, AlertCircle, Clock, CheckCircle, Search } from "lucide-react";
+import { Plus, AlertCircle, Clock, CheckCircle, Search } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 
@@ -67,11 +69,11 @@ function SvgDonut({ data, total }: { data: { label: string; value: number; color
 
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
-    open: "bg-red-500/10 text-red-400 border-red-500/20",
-    investigating: "bg-orange-500/10 text-orange-400 border-orange-500/20",
-    corrective_action: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-    verification: "bg-blue-500/10 text-blue-500 border-blue-500/20",
-    closed: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+    open: "bg-red-500/10 text-red-600 border-red-500/20 dark:text-red-400",
+    investigating: "bg-orange-500/10 text-orange-600 border-orange-500/20 dark:text-orange-400",
+    corrective_action: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:text-blue-400",
+    verification: "bg-blue-500/10 text-blue-700 border-blue-500/20 dark:text-blue-500",
+    closed: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400",
   };
   return (
     <span className={cn("px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider font-bold border", styles[status] ?? styles.open)}>
@@ -94,12 +96,79 @@ const SEVERITY_COLORS: Record<string, string> = {
   minor: "#3b82f6",
 };
 
+type Report = NonNullable<ReturnType<typeof useListFracasReports>["data"]>[number];
+
+const FILTER_TABS: FilterTab[] = [
+  { label: "All", value: "all" },
+  { label: "Open", value: "open" },
+  { label: "Investigating", value: "investigating" },
+  { label: "Corrective Action", value: "corrective_action" },
+  { label: "Verification", value: "verification" },
+  { label: "Closed", value: "closed" },
+];
+
+const COLUMNS: ColDef<Report>[] = [
+  {
+    key: "reportNumber",
+    header: "Report #",
+    sortValue: r => r.reportNumber ?? "",
+    cell: r => <span className="font-mono text-xs font-bold text-muted-foreground">{r.reportNumber}</span>,
+    headerClassName: "w-32",
+  },
+  {
+    key: "title",
+    header: "Title & System",
+    sortValue: r => r.title,
+    cell: r => (
+      <div>
+        <div className="font-medium group-hover:text-primary transition-colors">{r.title}</div>
+        <div className="text-xs text-muted-foreground mt-0.5 font-mono">{r.system}{r.subsystem ? ` › ${r.subsystem}` : ""}</div>
+      </div>
+    ),
+  },
+  {
+    key: "severity",
+    header: "Severity",
+    sortValue: r => r.severity ?? "",
+    cell: r => (
+      <span className={cn(
+        "text-xs font-mono font-bold",
+        r.severity === "critical" ? "text-red-500 dark:text-red-400" :
+        r.severity === "major" ? "text-orange-500 dark:text-orange-400" : "text-blue-500 dark:text-blue-400"
+      )}>
+        {r.severity?.toUpperCase()}
+      </span>
+    ),
+  },
+  {
+    key: "status",
+    header: "Status",
+    sortValue: r => r.status ?? "",
+    cell: r => <StatusBadge status={r.status} />,
+  },
+  {
+    key: "failureDate",
+    header: "Date",
+    sortValue: r => r.failureDate ?? "",
+    cell: r => (
+      <span className="font-mono text-xs text-muted-foreground">
+        {r.failureDate ? format(new Date(r.failureDate), "MMM d, yyyy") : "—"}
+      </span>
+    ),
+  },
+  {
+    key: "assignedTo",
+    header: "Assigned To",
+    sortValue: r => r.assignedTo ?? "",
+    cell: r => <span className="font-mono text-xs text-muted-foreground">{r.assignedTo || "—"}</span>,
+  },
+];
+
 export default function FracasList() {
   const { data: reports, isLoading } = useListFracasReports();
   const { createReport } = useFracasMutations();
   const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [filterStatus, setFilterStatus] = useState("all");
   const [formData, setFormData] = useState<any>({
     projectId: 1, title: "", description: "",
     failureDate: new Date().toISOString().split("T")[0],
@@ -115,9 +184,6 @@ export default function FracasList() {
   };
 
   const all = reports ?? [];
-  const filtered = filterStatus === "all" ? all : all.filter(r => r.status === filterStatus);
-
-  // Metrics
   const total = all.length;
   const open = all.filter(r => r.status === "open").length;
   const inProgress = all.filter(r => ["investigating", "corrective_action", "verification"].includes(r.status)).length;
@@ -135,7 +201,6 @@ export default function FracasList() {
     { name: "Minor", value: all.filter(r => r.severity === "minor").length, color: "#3b82f6" },
   ].filter(d => d.value > 0);
 
-  // Group by system for bar chart
   const bySystem = Object.entries(
     all.reduce((acc, r) => { const k = r.system || "Unknown"; acc[k] = (acc[k] ?? 0) + 1; return acc; }, {} as Record<string, number>)
   ).map(([system, count]) => ({ system: system.length > 18 ? system.slice(0, 17) + "…" : system, count }))
@@ -144,85 +209,99 @@ export default function FracasList() {
   return (
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500 pb-12">
-        {/* Header */}
-        <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">FRACAS</h1>
-            <p className="text-muted-foreground font-mono text-sm mt-1">Failure Reporting & Corrective Action System</p>
-          </div>
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogTrigger asChild>
-              <Button className="bg-primary hover:bg-primary/90 shadow-lg shadow-primary/25">
-                <Plus className="w-4 h-4 mr-2" /> Report Issue
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-xl bg-card border-border">
-              <DialogHeader><DialogTitle>New FRACAS Report</DialogTitle></DialogHeader>
-              <form onSubmit={handleCreate} className="grid grid-cols-2 gap-4 mt-2">
-                <div className="space-y-2 col-span-2">
-                  <label className="text-xs">Title</label>
-                  <Input value={formData.title} onChange={e => setFormData({ ...formData, title: e.target.value })} required />
-                </div>
-                <div className="space-y-2 col-span-2">
-                  <label className="text-xs">Description</label>
-                  <Textarea value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} required />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-xs">System Affected</label>
-                  <Input value={formData.system} onChange={e => setFormData({ ...formData, system: e.target.value })} required />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-xs">Date of Failure</label>
-                  <Input type="date" value={formData.failureDate} onChange={e => setFormData({ ...formData, failureDate: e.target.value })} required />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-xs">Severity</label>
-                  <Select value={formData.severity} onValueChange={v => setFormData({ ...formData, severity: v })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="critical">Critical</SelectItem>
-                      <SelectItem value="major">Major</SelectItem>
-                      <SelectItem value="minor">Minor</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="col-span-2 pt-2">
-                  <Button type="submit" className="w-full">Submit Report</Button>
-                </div>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
+        <PageHeader
+          title="FRACAS"
+          subtitle="Failure Reporting & Corrective Action System"
+          action={
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+              <DialogTrigger asChild>
+                <Button className="bg-primary hover:bg-primary/90 shadow-sm">
+                  <Plus className="w-4 h-4 mr-2" /> Report Issue
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-xl">
+                <DialogHeader><DialogTitle>New FRACAS Report</DialogTitle></DialogHeader>
+                <form onSubmit={handleCreate} className="grid grid-cols-2 gap-4 mt-2">
+                  <div className="space-y-2 col-span-2">
+                    <label className="text-sm font-medium">Title</label>
+                    <Input value={formData.title} onChange={e => setFormData({ ...formData, title: e.target.value })} placeholder="Brief description of the failure" required />
+                  </div>
+                  <div className="space-y-2 col-span-2">
+                    <label className="text-sm font-medium">Description</label>
+                    <Textarea value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} placeholder="Detailed failure description..." required />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">System Affected</label>
+                    <Input value={formData.system} onChange={e => setFormData({ ...formData, system: e.target.value })} placeholder="e.g. Landing Gear" required />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Date of Failure</label>
+                    <Input type="date" value={formData.failureDate} onChange={e => setFormData({ ...formData, failureDate: e.target.value })} required />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Severity</label>
+                    <Select value={formData.severity} onValueChange={v => setFormData({ ...formData, severity: v })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="critical">Critical</SelectItem>
+                        <SelectItem value="major">Major</SelectItem>
+                        <SelectItem value="minor">Minor</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="col-span-2 pt-2">
+                    <Button type="submit" className="w-full">Submit Report</Button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
+          }
+        />
 
-        {/* Metrics strip */}
+        {/* KPI Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Card className={cn("p-4 border text-center", criticalOpen > 0 ? "border-red-500/30 bg-red-500/5" : "border-border/30 bg-secondary/10")}>
-            <AlertCircle className={cn("w-5 h-5 mx-auto mb-1", criticalOpen > 0 ? "text-red-400" : "text-muted-foreground")} />
-            <div className={cn("text-2xl font-bold font-mono", criticalOpen > 0 ? "text-red-400" : "text-foreground")}>{open}</div>
-            <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider mt-0.5">Open</div>
-          </Card>
-          <Card className="p-4 border border-orange-500/20 bg-orange-500/5 text-center">
-            <Search className="w-5 h-5 mx-auto mb-1 text-orange-400" />
-            <div className="text-2xl font-bold font-mono text-orange-400">{inProgress}</div>
-            <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider mt-0.5">In Progress</div>
-          </Card>
-          <Card className="p-4 border border-emerald-500/20 bg-emerald-500/5 text-center">
-            <CheckCircle className="w-5 h-5 mx-auto mb-1 text-emerald-400" />
-            <div className="text-2xl font-bold font-mono text-emerald-400">{closed}</div>
-            <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider mt-0.5">Closed</div>
-          </Card>
-          <Card className="p-4 border border-cyan-500/20 bg-cyan-500/5 text-center">
-            <Clock className="w-5 h-5 mx-auto mb-1 text-cyan-400" />
-            <div className="text-2xl font-bold font-mono text-cyan-400">{closureRate}%</div>
-            <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider mt-0.5">Closure Rate</div>
-          </Card>
+          <StatCard
+            label="Open"
+            value={open}
+            icon={<AlertCircle className={cn("w-5 h-5", criticalOpen > 0 ? "text-red-500 dark:text-red-400" : "text-muted-foreground")} />}
+            valueColor={criticalOpen > 0 ? "text-red-500 dark:text-red-400" : undefined}
+            borderColor={criticalOpen > 0 ? "border-red-500/30" : "border-border/30"}
+            bgColor={criticalOpen > 0 ? "bg-red-500/5" : "bg-secondary/10"}
+            className="text-center items-center"
+          />
+          <StatCard
+            label="In Progress"
+            value={inProgress}
+            icon={<Search className="w-5 h-5 text-orange-500 dark:text-orange-400" />}
+            valueColor="text-orange-500 dark:text-orange-400"
+            borderColor="border-orange-500/20"
+            bgColor="bg-orange-500/5"
+            className="text-center items-center"
+          />
+          <StatCard
+            label="Closed"
+            value={closed}
+            icon={<CheckCircle className="w-5 h-5 text-emerald-500 dark:text-emerald-400" />}
+            valueColor="text-emerald-500 dark:text-emerald-400"
+            borderColor="border-emerald-500/20"
+            bgColor="bg-emerald-500/5"
+            className="text-center items-center"
+          />
+          <StatCard
+            label="Closure Rate"
+            value={`${closureRate}%`}
+            icon={<Clock className="w-5 h-5 text-cyan-500 dark:text-cyan-400" />}
+            valueColor="text-cyan-500 dark:text-cyan-400"
+            borderColor="border-cyan-500/20"
+            bgColor="bg-cyan-500/5"
+            className="text-center items-center"
+          />
         </div>
 
         {/* Analytics charts */}
         {total > 0 && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {/* Status donut */}
-            <Card className="p-5 border-border/50 shadow-md">
+            <Card className="p-5 border-border/50 shadow-sm">
               <h3 className="font-semibold text-sm mb-3">Status Distribution</h3>
               <div className="flex items-center gap-4">
                 <SvgDonut
@@ -243,8 +322,7 @@ export default function FracasList() {
               </div>
             </Card>
 
-            {/* Severity breakdown */}
-            <Card className="p-5 border-border/50 shadow-md">
+            <Card className="p-5 border-border/50 shadow-sm">
               <h3 className="font-semibold text-sm mb-3">Severity Breakdown</h3>
               <div className="flex items-center gap-4">
                 <SvgDonut
@@ -265,8 +343,7 @@ export default function FracasList() {
               </div>
             </Card>
 
-            {/* Reports by system */}
-            <Card className="p-5 border-border/50 shadow-md">
+            <Card className="p-5 border-border/50 shadow-sm">
               <h3 className="font-semibold text-sm mb-4">Reports by System</h3>
               <div style={{ height: 176 }}>
                 <ResponsiveContainer width="100%" height={176}>
@@ -283,79 +360,27 @@ export default function FracasList() {
           </div>
         )}
 
-        {/* Filter bar */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground font-mono uppercase tracking-wider mr-2">Filter:</span>
-          {["all", "open", "investigating", "corrective_action", "closed"].map(s => (
-            <button
-              key={s}
-              onClick={() => setFilterStatus(s)}
-              className={cn(
-                "px-3 py-1 rounded-full text-[10px] font-mono uppercase tracking-wider border transition-colors",
-                filterStatus === s
-                  ? "bg-primary/20 text-primary border-primary/30"
-                  : "bg-secondary/20 text-muted-foreground border-border/30 hover:border-border"
-              )}
-            >
-              {s.replace("_", " ")}
-            </button>
-          ))}
-        </div>
-
-        {/* Reports table */}
-        <Card className="border-border/50 shadow-lg overflow-hidden">
-          <Table>
-            <TableHeader className="bg-secondary/30">
-              <TableRow>
-                <TableHead className="w-32 font-mono text-xs">Report #</TableHead>
-                <TableHead className="font-mono text-xs">Title & System</TableHead>
-                <TableHead className="font-mono text-xs">Severity</TableHead>
-                <TableHead className="font-mono text-xs">Status</TableHead>
-                <TableHead className="font-mono text-xs">Date</TableHead>
-                <TableHead className="font-mono text-xs">Assigned To</TableHead>
-                <TableHead className="w-8" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground font-mono">Loading...</TableCell></TableRow>
-              ) : filtered.length === 0 ? (
-                <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground font-mono">No reports found.</TableCell></TableRow>
-              ) : (
-                filtered.map(item => (
-                  <TableRow
-                    key={item.id}
-                    className="hover:bg-secondary/20 cursor-pointer group"
-                    onClick={() => navigate(`/fracas/${item.id}`)}
-                  >
-                    <TableCell className="font-mono text-xs font-bold text-muted-foreground">{item.reportNumber}</TableCell>
-                    <TableCell>
-                      <div className="font-medium text-foreground group-hover:text-primary transition-colors">{item.title}</div>
-                      <div className="text-xs text-muted-foreground mt-0.5 font-mono">{item.system}{item.subsystem ? ` › ${item.subsystem}` : ""}</div>
-                    </TableCell>
-                    <TableCell>
-                      <span className={cn(
-                        "text-xs font-mono font-bold",
-                        item.severity === "critical" ? "text-red-400" :
-                        item.severity === "major" ? "text-orange-400" : "text-blue-400"
-                      )}>
-                        {item.severity?.toUpperCase()}
-                      </span>
-                    </TableCell>
-                    <TableCell><StatusBadge status={item.status} /></TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
-                      {item.failureDate ? format(new Date(item.failureDate), "MMM d, yyyy") : "—"}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">{item.assignedTo || "—"}</TableCell>
-                    <TableCell>
-                      <ChevronRight className="w-4 h-4 text-muted-foreground/30 group-hover:text-primary/60 transition-colors" />
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </Card>
+        {/* Reports DataTable */}
+        <DataTable
+          columns={COLUMNS}
+          data={all}
+          rowKey={r => r.id}
+          isLoading={isLoading}
+          searchPlaceholder="Search by title, system, or assignee..."
+          searchFn={(r, q) => {
+            const lq = q.toLowerCase();
+            return (
+              r.title.toLowerCase().includes(lq) ||
+              (r.system ?? "").toLowerCase().includes(lq) ||
+              (r.assignedTo ?? "").toLowerCase().includes(lq) ||
+              (r.reportNumber ?? "").toLowerCase().includes(lq)
+            );
+          }}
+          filterTabs={FILTER_TABS}
+          filterFn={(r, f) => r.status === f}
+          onRowClick={r => navigate(`/fracas/${r.id}`)}
+          emptyMessage="No failure reports yet. Submit your first FRACAS report."
+        />
       </div>
     </Layout>
   );

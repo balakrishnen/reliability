@@ -3,25 +3,69 @@ import { useLocation } from "wouter";
 import { useListLifeDataAnalyses } from "@workspace/api-client-react";
 import { useLifeDataMutations } from "@/hooks/use-life-data";
 import { Layout } from "@/components/layout";
+import { DataTable, ColDef } from "@/components/data-table";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, ChevronRight } from "lucide-react";
+import { Plus } from "lucide-react";
 import { format } from "date-fns";
+
+type Analysis = NonNullable<ReturnType<typeof useListLifeDataAnalyses>["data"]>[number];
+
+const COLUMNS: ColDef<Analysis>[] = [
+  {
+    key: "name",
+    header: "Name",
+    sortValue: r => r.name,
+    cell: r => <span className="font-medium group-hover:text-primary transition-colors">{r.name}</span>,
+  },
+  {
+    key: "distributionType",
+    header: "Distribution",
+    sortValue: r => r.distributionType,
+    cell: r => <span className="font-mono text-xs capitalize">{r.distributionType}</span>,
+  },
+  {
+    key: "estimationMethod",
+    header: "Method",
+    cell: r => <span className="font-mono text-xs uppercase">{r.estimationMethod}</span>,
+  },
+  {
+    key: "dataPointCount",
+    header: "Points",
+    sortValue: r => r.dataPointCount ?? 0,
+    cell: r => <span className="font-mono text-xs">{r.dataPointCount ?? 0}</span>,
+  },
+  {
+    key: "mttf",
+    header: "MTTF",
+    sortValue: r => r.mttf ?? 0,
+    cell: r => (
+      <span className="font-mono text-xs text-primary font-semibold">
+        {r.mttf ? r.mttf.toFixed(2) : "--"}
+      </span>
+    ),
+  },
+  {
+    key: "updatedAt",
+    header: "Updated",
+    sortValue: r => r.updatedAt,
+    cell: r => <span className="font-mono text-xs text-muted-foreground">{format(new Date(r.updatedAt), "yyyy-MM-dd")}</span>,
+  },
+];
 
 export default function LifeData() {
   const { data: analyses, isLoading } = useListLifeDataAnalyses();
-  const { createAnalysis, isCreating } = useLifeDataMutations();
+  const { createAnalysis } = useLifeDataMutations();
   const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formData, setFormData] = useState({
     projectId: 1,
     name: "",
     distributionType: "weibull" as any,
-    estimationMethod: "mle" as any
+    estimationMethod: "mle" as any,
   });
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -36,90 +80,65 @@ export default function LifeData() {
   return (
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500">
-        <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Life Data Analysis</h1>
-            <p className="text-muted-foreground font-mono text-sm mt-1">Weibull++ / Distribution Fitting</p>
-          </div>
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogTrigger asChild>
-              <Button className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/25">
-                <Plus className="w-4 h-4 mr-2" /> New Analysis
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="bg-card border-border">
-              <DialogHeader><DialogTitle>Create Analysis</DialogTitle></DialogHeader>
-              <form onSubmit={handleCreate} className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-sm text-foreground">Analysis Name</label>
-                  <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} required />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm text-foreground">Distribution</label>
-                  <Select value={formData.distributionType} onValueChange={(v:any) => setFormData({...formData, distributionType: v})}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="weibull">Weibull</SelectItem>
-                      <SelectItem value="exponential">Exponential</SelectItem>
-                      <SelectItem value="lognormal">Lognormal</SelectItem>
-                      <SelectItem value="normal">Normal</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm text-foreground">Estimation Method</label>
-                  <Select value={formData.estimationMethod} onValueChange={(v:any) => setFormData({...formData, estimationMethod: v})}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="mle">Maximum Likelihood (MLE)</SelectItem>
-                      <SelectItem value="rrank">Rank Regression (X)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Button type="submit" disabled={isCreating} className="w-full">Create</Button>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
+        <PageHeader
+          title="Life Data Analysis"
+          subtitle="Weibull++ / Distribution Fitting"
+          action={
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+              <DialogTrigger asChild>
+                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm">
+                  <Plus className="w-4 h-4 mr-2" /> New Analysis
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader><DialogTitle>Create Analysis</DialogTitle></DialogHeader>
+                <form onSubmit={handleCreate} className="space-y-4 pt-2">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Analysis Name</label>
+                    <Input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="e.g. Bearing Lifetime Study" required />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Distribution</label>
+                    <Select value={formData.distributionType} onValueChange={(v: any) => setFormData({ ...formData, distributionType: v })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="weibull">Weibull</SelectItem>
+                        <SelectItem value="exponential">Exponential</SelectItem>
+                        <SelectItem value="lognormal">Lognormal</SelectItem>
+                        <SelectItem value="normal">Normal</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Estimation Method</label>
+                    <Select value={formData.estimationMethod} onValueChange={(v: any) => setFormData({ ...formData, estimationMethod: v })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="mle">MLE</SelectItem>
+                        <SelectItem value="rank_regression">Rank Regression</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button type="submit" className="w-full mt-2">Create Analysis</Button>
+                </form>
+              </DialogContent>
+            </Dialog>
+          }
+        />
 
-        <Card className="border-border/50 shadow-lg overflow-hidden">
-          <Table>
-            <TableHeader className="bg-secondary/30">
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Distribution</TableHead>
-                <TableHead>Method</TableHead>
-                <TableHead>Points</TableHead>
-                <TableHead>MTTF</TableHead>
-                <TableHead className="w-8"></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">Loading...</TableCell></TableRow>
-              ) : analyses?.length === 0 ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No analyses found.</TableCell></TableRow>
-              ) : (
-                analyses?.map((item) => (
-                  <TableRow
-                    key={item.id}
-                    className="hover:bg-secondary/20 cursor-pointer group"
-                    onClick={() => navigate(`/life-data/${item.id}`)}
-                  >
-                    <TableCell className="font-medium text-foreground group-hover:text-primary transition-colors">{item.name}</TableCell>
-                    <TableCell className="capitalize font-mono text-xs">{item.distributionType}</TableCell>
-                    <TableCell className="uppercase font-mono text-xs">{item.estimationMethod}</TableCell>
-                    <TableCell className="font-mono text-xs">{item.dataPointsCount}</TableCell>
-                    <TableCell className="font-mono text-xs">{item.mttf ? item.mttf.toFixed(2) : '--'}</TableCell>
-                    <TableCell className="text-right">
-                      <ChevronRight className="w-4 h-4 text-muted-foreground/30 group-hover:text-primary/60 transition-colors ml-auto" />
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </Card>
+        <DataTable
+          columns={COLUMNS}
+          data={analyses ?? []}
+          rowKey={r => r.id}
+          isLoading={isLoading}
+          searchPlaceholder="Search by name or distribution..."
+          searchFn={(r, q) =>
+            r.name.toLowerCase().includes(q.toLowerCase()) ||
+            r.distributionType.toLowerCase().includes(q.toLowerCase())
+          }
+          onRowClick={r => navigate(`/life-data/${r.id}`)}
+          emptyMessage="No analyses yet. Create your first life data analysis."
+        />
       </div>
     </Layout>
   );

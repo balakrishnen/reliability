@@ -3,13 +3,60 @@ import { useLocation } from "wouter";
 import { useListFmeaStudies } from "@workspace/api-client-react";
 import { useFmeaMutations } from "@/hooks/use-fmea";
 import { Layout } from "@/components/layout";
+import { DataTable, ColDef } from "@/components/data-table";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Plus, ChevronRight } from "lucide-react";
+import { Plus } from "lucide-react";
 import { format } from "date-fns";
+
+type Study = NonNullable<ReturnType<typeof useListFmeaStudies>["data"]>[number];
+
+const COLUMNS: ColDef<Study>[] = [
+  {
+    key: "name",
+    header: "Study Name",
+    sortValue: r => r.name,
+    cell: r => <span className="font-medium group-hover:text-primary transition-colors">{r.name}</span>,
+  },
+  {
+    key: "systemName",
+    header: "System",
+    sortValue: r => r.systemName ?? "",
+    cell: r => <span className="text-sm text-muted-foreground">{r.systemName}</span>,
+  },
+  {
+    key: "revision",
+    header: "Rev",
+    cell: r => <span className="font-mono text-xs font-bold">{r.revision}</span>,
+  },
+  {
+    key: "failureModeCount",
+    header: "Failure Modes",
+    sortValue: r => r.failureModeCount ?? 0,
+    cell: r => <span className="font-mono text-xs">{r.failureModeCount ?? 0}</span>,
+  },
+  {
+    key: "highRpnCount",
+    header: "High RPNs",
+    sortValue: r => r.highRpnCount ?? 0,
+    cell: r =>
+      (r.highRpnCount ?? 0) > 0 ? (
+        <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive border border-destructive/20 text-xs font-mono font-medium">
+          {r.highRpnCount} Critical
+        </span>
+      ) : (
+        <span className="text-muted-foreground font-mono text-xs">0</span>
+      ),
+  },
+  {
+    key: "updatedAt",
+    header: "Updated",
+    sortValue: r => r.updatedAt,
+    cell: r => <span className="font-mono text-xs text-muted-foreground">{format(new Date(r.updatedAt), "yyyy-MM-dd")}</span>,
+  },
+];
 
 export default function FmeaList() {
   const { data: studies, isLoading } = useListFmeaStudies();
@@ -30,84 +77,51 @@ export default function FmeaList() {
   return (
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500">
-        <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">FMEA Studies</h1>
-            <p className="text-muted-foreground font-mono text-sm mt-1">Failure Mode and Effects Analysis</p>
-          </div>
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogTrigger asChild>
-              <Button className="bg-primary hover:bg-primary/90 shadow-lg shadow-primary/25">
-                <Plus className="w-4 h-4 mr-2" /> New Study
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="bg-card border-border">
-              <DialogHeader><DialogTitle>Create FMEA Study</DialogTitle></DialogHeader>
-              <form onSubmit={handleCreate} className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-sm">Study Name</label>
-                  <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} required />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm">System Name</label>
-                  <Input value={formData.systemName} onChange={e => setFormData({...formData, systemName: e.target.value})} required />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm">Revision</label>
-                  <Input value={formData.revision} onChange={e => setFormData({...formData, revision: e.target.value})} />
-                </div>
-                <Button type="submit" className="w-full">Create</Button>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
+        <PageHeader
+          title="FMEA Studies"
+          subtitle="Failure Mode and Effects Analysis"
+          action={
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+              <DialogTrigger asChild>
+                <Button className="bg-primary hover:bg-primary/90 shadow-sm">
+                  <Plus className="w-4 h-4 mr-2" /> New Study
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader><DialogTitle>Create FMEA Study</DialogTitle></DialogHeader>
+                <form onSubmit={handleCreate} className="space-y-4 pt-2">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Study Name</label>
+                    <Input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="e.g. Landing Gear FMEA" required />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">System Name</label>
+                    <Input value={formData.systemName} onChange={e => setFormData({ ...formData, systemName: e.target.value })} placeholder="e.g. Cessna 172S Skyhawk" required />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Revision</label>
+                    <Input value={formData.revision} onChange={e => setFormData({ ...formData, revision: e.target.value })} placeholder="A" />
+                  </div>
+                  <Button type="submit" className="w-full mt-2">Create Study</Button>
+                </form>
+              </DialogContent>
+            </Dialog>
+          }
+        />
 
-        <Card className="border-border/50 shadow-lg overflow-hidden">
-          <Table>
-            <TableHeader className="bg-secondary/30">
-              <TableRow>
-                <TableHead>Study Name</TableHead>
-                <TableHead>System</TableHead>
-                <TableHead>Rev</TableHead>
-                <TableHead>Failure Modes</TableHead>
-                <TableHead>High RPNs</TableHead>
-                <TableHead>Updated</TableHead>
-                <TableHead className="w-8"></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">Loading...</TableCell></TableRow>
-              ) : studies?.length === 0 ? (
-                <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">No studies found.</TableCell></TableRow>
-              ) : (
-                studies?.map((item) => (
-                  <TableRow
-                    key={item.id}
-                    className="hover:bg-secondary/20 cursor-pointer group"
-                    onClick={() => navigate(`/fmea/${item.id}`)}
-                  >
-                    <TableCell className="font-medium text-foreground group-hover:text-primary transition-colors">{item.name}</TableCell>
-                    <TableCell className="text-muted-foreground">{item.systemName}</TableCell>
-                    <TableCell className="font-mono text-xs">{item.revision}</TableCell>
-                    <TableCell className="font-mono text-xs">{item.failureModeCount}</TableCell>
-                    <TableCell>
-                      {item.highRpnCount > 0 ? (
-                        <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive border border-destructive/20 text-xs font-mono font-medium">{item.highRpnCount} Critical</span>
-                      ) : (
-                        <span className="text-muted-foreground font-mono text-xs">0</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">{format(new Date(item.updatedAt), "yyyy-MM-dd")}</TableCell>
-                    <TableCell>
-                      <ChevronRight className="w-4 h-4 text-muted-foreground/30 group-hover:text-primary/60 transition-colors ml-auto" />
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </Card>
+        <DataTable
+          columns={COLUMNS}
+          data={studies ?? []}
+          rowKey={r => r.id}
+          isLoading={isLoading}
+          searchPlaceholder="Search by name or system..."
+          searchFn={(r, q) =>
+            r.name.toLowerCase().includes(q.toLowerCase()) ||
+            (r.systemName ?? "").toLowerCase().includes(q.toLowerCase())
+          }
+          onRowClick={r => navigate(`/fmea/${r.id}`)}
+          emptyMessage="No FMEA studies yet. Create your first study."
+        />
       </div>
     </Layout>
   );
