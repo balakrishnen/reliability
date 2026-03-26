@@ -32,7 +32,7 @@ interface Module {
   subtitle: string;
   icon: React.ElementType;
   color: string;
-  level: "Beginner" | "Intermediate" | "Advanced";
+  level: "Beginner" | "Intermediate" | "Advanced" | "CRE Part I" | "CRE Part II" | "CRE Part III" | "CRE Part IV" | "CRE Part V";
   duration: string;
   lessons: Lesson[];
   toolHref: string;
@@ -747,7 +747,1024 @@ const LEVEL_COLOR: Record<string, string> = {
   Beginner: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400",
   Intermediate: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400",
   Advanced: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-400",
+  "CRE Part I":   "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400",
+  "CRE Part II":  "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400",
+  "CRE Part III": "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400",
+  "CRE Part IV":  "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-400",
+  "CRE Part V":   "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-400",
 };
+
+const ASQ_MODULES: Module[] = [
+  {
+    id: "cre-1",
+    title: "Part I — Reliability Fundamentals",
+    subtitle: "Leadership foundations & reliability basics",
+    icon: Award,
+    color: "text-amber-600 bg-amber-50 dark:bg-amber-950/40",
+    level: "CRE Part I",
+    duration: "3 h 10 min",
+    description: "Covers reliability leadership roles, ethical responsibilities, basic terminology (MTTF, MTBF, availability), root cause analysis, CAPA, product lifecycle stages, cost of poor reliability, Six Sigma, and systems engineering — as defined in the ASQ CRE Body of Knowledge §I.",
+    toolHref: "/",
+    resources: [],
+    lessons: [
+      {
+        id: "cre-1-1", title: "Benefits of Reliability Engineering", duration: "12 min",
+        summary: "Reliability engineering delivers value across the entire product lifecycle by preventing failures, reducing warranty costs, and building customer trust. Understanding these business benefits is essential for justifying reliability investment to management.",
+        keyPoints: [
+          "Provides capable products that meet customer needs in their actual application environment — avoiding both under-engineering (failures) and over-engineering (cost).",
+          "Minimises unscheduled downtime through predictive and preventive practices, reducing cost of ownership.",
+          "Reduces warranty costs: reliability improvements directly cut the largest post-sale expense category.",
+          "Eliminates/minimises liability exposure from mission failures, injury, or loss of life.",
+          "Spares stocking optimisation based on MTBF data reduces inventory costs and prevents stockouts.",
+          "Competitive differentiation: higher product reliability is a marketable quality that drives brand preference.",
+          "CRE exam tip: benefits questions focus on the business case — tie every benefit to cost, safety, or customer satisfaction.",
+        ],
+        takeaway: "Reliability engineering is a profit centre, not a cost centre. Frame every investment in terms of warranty savings, liability reduction, or customer retention.",
+      },
+      {
+        id: "cre-1-2", title: "Interrelationship of Safety, Quality & Reliability", duration: "10 min",
+        summary: "Safety, quality, and reliability are distinct but deeply interconnected disciplines. The CRE must understand how they overlap and where they differ to communicate effectively across functions.",
+        keyPoints: [
+          "Quality: conformance to specification at a point in time (static). Reliability: conformance over time (dynamic). Safety: freedom from unacceptable risk of harm.",
+          "The quality triangle: quality, cost, and schedule are interdependent — improving one affects the others.",
+          "Safety is the subset of reliability where failure consequences include injury or death — S=9/10 in FMEA.",
+          "Operations: maintenance, inspections, preventive measures, and restoration all link to reliability targets.",
+          "Environmental: reliability analysis must consider end-of-life disposal and environmental impact.",
+          "Legal: reliability data creates a defensible record against product liability claims.",
+          "Reliability acts as 'mission effectiveness integrator' — connecting design, manufacturing, operations, and safety.",
+        ],
+        takeaway: "Safety ⊂ Reliability ⊂ Quality in terms of scope — but safety failures are non-negotiable and always take priority regardless of cost or schedule.",
+      },
+      {
+        id: "cre-1-3", title: "Reliability Engineer Leadership Responsibilities", duration: "12 min",
+        summary: "The CRE acts as a reliability champion — influencing decisions, communicating risk, and facilitating cross-functional communication across design, manufacturing, and operations teams.",
+        keyPoints: [
+          "Primary role: identify and manage asset reliability risks that could adversely affect plant or business operations.",
+          "Three sub-roles: loss elimination, risk management, and life cycle asset management (LCAM).",
+          "Data interpretation and unbiased presentation — CREs translate probability into business language.",
+          "Influence behaviour of individuals and groups to achieve reliability goals — often without direct authority.",
+          "Explain reliability and safety risks clearly so management can make informed decisions.",
+          "Remind associates of ethical responsibilities and support reliability decisions to management.",
+          "CREs typically report to Quality and sit in the middle of the organisation — making influence skills as important as technical skills.",
+        ],
+        takeaway: "A CRE without communication skills cannot lead. The ability to translate technical risk into business impact is what separates good reliability engineers from great ones.",
+      },
+      {
+        id: "cre-1-4", title: "Reliability Engineer Role in the Product Lifecycle", duration: "14 min",
+        summary: "The CRE's role changes significantly at each lifecycle phase. Understanding when to apply which tools — and when to escalate — is a core exam topic.",
+        keyPoints: [
+          "Concept phase: reliability targets set, reliability programme plan (RPP) written, preliminary risk analysis.",
+          "Design phase: FMEA, RBD, stress-strength analysis, design reviews (PDR, CDR) with reliability exit criteria.",
+          "Development phase: reliability growth testing, DV testing, failure analysis, FRACAS open.",
+          "Production phase: PFMEA, process control, burn-in/HASS, supplier reliability assessments.",
+          "Operations phase: field failure data collection, FRACAS feedback loop, spare parts strategy.",
+          "Disposal phase: reliability data archive, lessons-learned capture, end-of-life failure analysis.",
+          "Reliability activities are not sequential — they overlap. FRACAS should run from development through disposal.",
+        ],
+        takeaway: "The earlier a reliability issue is found in the lifecycle, the cheaper it is to fix. The cost of fixing a failure grows by roughly 10× per lifecycle phase.",
+      },
+      {
+        id: "cre-1-5", title: "Function of Reliability in Engineering", duration: "10 min",
+        summary: "Reliability engineering serves multiple analytical and programme functions beyond simply predicting failure rates. The CRE must understand all functions and their interrelationships.",
+        keyPoints: [
+          "Analysis: improve product/process designs (e.g., redundancy, derating, material selection).",
+          "Prediction: probabilistic guidance on component selection, system architecture, and life targets.",
+          "Warranty avoidance: reliability analysis directly reduces warranty claims and warranty reserve costs.",
+          "Life testing: determines expected end-of-life and supports product disposition decisions.",
+          "Manufacturing impact: quantifies how process variability affects product reliability.",
+          "Training: ensures reliability tools and methods are understood and correctly applied across functions.",
+          "Competitive marketing: verified reliability metrics differentiate products in market communications.",
+        ],
+        takeaway: "Reliability engineering is both a technical and a business function. The CRE must be comfortable operating in both domains simultaneously.",
+      },
+      {
+        id: "cre-1-6", title: "Ethics in Reliability Engineering", duration: "10 min",
+        summary: "ASQ's Code of Ethics defines the professional obligations of reliability engineers to employers, clients, colleagues, and the public. Ethics questions appear on the CRE exam.",
+        keyPoints: [
+          "Fundamental principle: be honest, impartial, and serve with devotion — employer, clients, and the public.",
+          "Use knowledge and skill for the advancement of human welfare and promoting safety and reliability of products.",
+          "Relations with the public: promote reliability and safety of all products within your jurisdiction.",
+          "Relations with employers/clients: act as a faithful agent; disclose any conflicts of interest.",
+          "Indicate adverse consequences to employer/client when your professional judgement is overruled.",
+          "Do not disclose confidential business or technical information of any present or former employer without consent.",
+          "Do not accept compensation from more than one party for the same service without consent of all parties.",
+        ],
+        takeaway: "When a reliability finding conflicts with schedule or cost pressure, the CRE's ethical obligation is to clearly document and communicate the risk — regardless of outcome.",
+      },
+      {
+        id: "cre-1-7", title: "Supplier Reliability Assessments", duration: "12 min",
+        summary: "Suppliers are a leading source of field failures. The CRE is responsible for establishing supplier reliability requirements and assessing supplier capability to meet them.",
+        keyPoints: [
+          "Supplier reliability assessments evaluate the supplier's processes, data, and track record for reliability.",
+          "Key inputs: supplier FMEA review, component failure rate data, qualification test reports, FRACAS data.",
+          "Approved supplier list (ASL): component selection should favour parts with verified MTBF data from credible sources.",
+          "Parts derating: specifying components derated from their rated stress levels significantly improves reliability.",
+          "Parts standardisation: reducing the number of unique part types reduces supplier risk and simplifies qualification.",
+          "Long-term supply chain risk: component obsolescence and counterfeit parts are reliability threats.",
+          "PPAP (Production Part Approval Process in automotive) and DCI (Design Control and Integration) are frameworks for supplier reliability qualification.",
+        ],
+        takeaway: "Require suppliers to provide qualification test data and failure rate data as part of the part approval process — not just dimensional inspection reports.",
+      },
+      {
+        id: "cre-1-8", title: "Performance Monitoring", duration: "10 min",
+        summary: "Reliability performance monitoring tracks key metrics over time to identify trends, validate reliability predictions, and trigger corrective actions when targets are missed.",
+        keyPoints: [
+          "Key reliability metrics: MTTF, MTBF, MTTR, availability, field failure rate (λ), warranty return rate (WRR).",
+          "Rolling MTBF: computed over a sliding window (e.g., 90 days) to detect improvement or degradation trends.",
+          "Warranty return rate (WRR): number of returns per 1000 units in service per month — a primary OEM KPI.",
+          "Reliability scorecard: aggregates multiple metrics into a management dashboard.",
+          "Alarm thresholds: pre-defined metric limits that trigger formal corrective action when exceeded.",
+          "Performance monitoring feeds the FRACAS closed loop — field data validates or challenges design predictions.",
+          "Leading vs. lagging indicators: failure rates are lagging; process compliance metrics (Cpk, DVT pass rates) are leading.",
+        ],
+        takeaway: "Define performance monitoring KPIs and alarm thresholds before product launch, not after the first batch of warranty claims arrives.",
+      },
+      {
+        id: "cre-1-9", title: "Basic Reliability Terminology", duration: "18 min",
+        summary: "The CRE exam tests precise knowledge of reliability terminology. Misusing terms like MTTF vs. MTBF or availability vs. reliability is a common exam mistake.",
+        keyPoints: [
+          "Reliability R(t): probability that an item performs its required function without failure for time t under stated conditions.",
+          "MTTF (Mean Time To Failure): expected value of time-to-failure for non-repairable items. MTTF = ∫₀∞ R(t) dt.",
+          "MTBF (Mean Time Between Failures): applies to repairable systems. MTBF = MTTF + MTTR for exponential failures.",
+          "Failure rate λ(t): instantaneous rate of failure = f(t)/R(t) = –dR/dt / R(t). For exponential: λ = 1/MTTF (constant).",
+          "Availability A = MTBF / (MTBF + MTTR). Steady-state inherent availability ignores logistics and admin time.",
+          "Maintainability: probability that an item is restored to specified conditions within a given time using prescribed procedures.",
+          "Mission reliability vs. basic reliability: mission reliability considers only mission-critical failures; basic reliability counts all failures.",
+        ],
+        takeaway: "Know the exact definitions. MTBF ≠ MTTF ≠ 1/λ unless the distribution is exponential. The exam exploits these confusions frequently.",
+      },
+      {
+        id: "cre-1-10", title: "Drivers of Reliability Requirements & Targets", duration: "12 min",
+        summary: "Reliability requirements flow from customer needs, regulatory mandates, competitive benchmarking, and physics-of-failure analysis. Understanding their sources is essential for setting achievable targets.",
+        keyPoints: [
+          "Customer requirements: explicit (contractual MTBF, warranty terms) and implicit (expected product life in use environment).",
+          "Regulatory/safety requirements: MIL-HDBK-217, DO-178, IEC 60601, FDA 21 CFR Part 11 for medical devices.",
+          "Competitive benchmarking: field data from competitors sets market expectations for product life.",
+          "Physics of failure: material endurance limits, wear rates, and fatigue life constrain achievable reliability.",
+          "Cost drivers: warranty cost models link target failure rate to warranty reserve and profitability.",
+          "Design heritage: demonstrated reliability of predecessor products is the most credible starting point.",
+          "Top-down allocation: system reliability target → subsystem → component requirements (equal allocation or AGREE method).",
+        ],
+        takeaway: "Always trace reliability targets back to a customer requirement or safety standard. Arbitrary MTBF targets without justification lead to under- or over-designed systems.",
+      },
+      {
+        id: "cre-1-11", title: "Corrective & Preventive Action (CAPA)", duration: "14 min",
+        summary: "CAPA is the formal closed-loop process for addressing failures and preventing their recurrence. It is required by ISO 9001, IATF 16949, AS9100, and FDA 21 CFR Part 820.",
+        keyPoints: [
+          "Corrective Action (CA): eliminates the cause of a detected non-conformity. Reactive.",
+          "Preventive Action (PA): eliminates the cause of a potential non-conformity before it occurs. Proactive.",
+          "CAPA process: identify → document → contain → analyse root cause → develop action → implement → verify effectiveness.",
+          "Effectiveness verification is mandatory — a CAPA is not closed until recurrence is confirmed absent.",
+          "CAPA data feeds back into FMEA, control plans, design standards, and training materials.",
+          "Timeliness KPIs: critical issues require action within 24–48h; non-critical within agreed SLA.",
+          "Regulatory risk: FDA 483 observations and warning letters frequently cite inadequate CAPA systems.",
+        ],
+        takeaway: "A CAPA without an effectiveness criterion is just a to-do list. Define how you will verify the fix worked before closing the record.",
+      },
+      {
+        id: "cre-1-12", title: "Root Cause Analysis (RCA)", duration: "16 min",
+        summary: "RCA is the systematic process of identifying the fundamental cause of a failure — not just the symptom. The CRE must know multiple RCA tools and when to apply each.",
+        keyPoints: [
+          "5 Whys: asks 'Why?' iteratively until the root cause is reached. Fast, simple, best for simple failures.",
+          "Ishikawa (fishbone) diagram: maps causes across 6M categories — Machine, Method, Material, Man, Measurement, Mother Nature.",
+          "Fault Tree Analysis (FTA): top-down logic model using AND/OR gates. Best for complex systems with multiple causal paths.",
+          "Is/Is Not analysis: narrows the problem by contrasting what fails vs. what does not — highly effective for intermittent issues.",
+          "Physical root cause: the material or mechanical cause (e.g., fatigue crack, contamination). Must be confirmed by evidence.",
+          "Latent (systemic) root cause: the management or process gap that allowed the physical cause to exist (e.g., missing design checklist).",
+          "Corrective action must address the latent cause — fixing only the physical cause allows recurrence from a different path.",
+        ],
+        takeaway: "Never accept 'human error' as a root cause. Always ask why the human error was possible — the answer is the latent cause that must be corrected.",
+      },
+      {
+        id: "cre-1-13", title: "Product Lifecycle Engineering Stages", duration: "12 min",
+        summary: "The product lifecycle defines the context and constraints for reliability engineering activities. Different tools and analyses are appropriate at each stage.",
+        keyPoints: [
+          "Concept: define reliability requirements, RPP, boundary diagrams, preliminary risk assessment.",
+          "Design: DFMEA, FTA, RBD, stress-strength analysis, design reviews.",
+          "Development: DVT, HALT, reliability growth testing, FRACAS initiation, design iteration.",
+          "Qualification: formal testing to demonstrate reliability requirements met (MIL-PRF, DO-160, etc.).",
+          "Production: PFMEA, process control (SPC, Cpk), burn-in/HASS, supplier control.",
+          "Operations: field failure data collection, spare parts management, predictive maintenance.",
+          "Disposal: failure data archive, lessons-learned, environmental disposition.",
+        ],
+        takeaway: "The CRE exam maps specific tools to specific lifecycle phases. Know which tool belongs where — FMEAs in design, HASS in production, FRACAS throughout.",
+      },
+      {
+        id: "cre-1-14", title: "Economics of Maintainability & Availability", duration: "14 min",
+        summary: "Maintainability and availability have direct economic consequences. The CRE must be able to quantify the cost of downtime and trade it against design and support costs.",
+        keyPoints: [
+          "Life Cycle Cost (LCC): total cost of ownership = acquisition + operations + maintenance + disposal.",
+          "MTTR (Mean Time To Repair): affects availability. A = MTBF / (MTBF + MTTR).",
+          "Improving MTTR (maintainability) often costs less than improving MTBF (reliability) for a given availability gain.",
+          "Downtime cost = (revenue per hour) × (downtime hours) + labour + parts + goodwill/contractual penalties.",
+          "Availability targets drive both reliability (MTBF) and maintainability (MTTR) requirements simultaneously.",
+          "Design for Maintainability (DfM): accessibility, modularity, built-in test (BIT), standard fasteners.",
+          "Spare parts strategy: based on MTBF, MTTR, and criticality — excess spares = wasted capital; too few = missed availability.",
+        ],
+        takeaway: "For high-availability systems (A > 0.999), improving MTTR by 50% is often cheaper and more effective than doubling MTBF.",
+      },
+      {
+        id: "cre-1-15", title: "Cost of Poor Reliability", duration: "12 min",
+        summary: "Poor reliability generates direct and indirect costs that far exceed the cost of reliability engineering investment. The CRE must quantify these costs to build the business case.",
+        keyPoints: [
+          "Direct costs: warranty claims, repair parts, field service labour, product recalls, liability settlements.",
+          "Indirect costs: brand damage, customer defection, lost future revenue, regulatory penalties.",
+          "Cost of poor quality (COPQ) = internal failures + external failures + appraisal + prevention. Reliability is a subset.",
+          "Warranty reserve: OEMs typically reserve 1–5% of revenue for warranty — directly tied to MTBF predictions.",
+          "Recall cost: automotive recalls average $500–$1,000 per unit. A 1M unit recall = $500M–$1B direct cost.",
+          "Prevention cost is always less than failure cost: a $50K FMEA prevents a $5M warranty campaign.",
+          "Reliability ROI = (warranty savings + liability reduction + brand value) / (reliability programme cost).",
+        ],
+        takeaway: "Use warranty data and recall history to build the business case for reliability investment. Hard numbers in dollars always outperform theoretical reliability arguments.",
+      },
+      {
+        id: "cre-1-16", title: "Quality Triangle & Six Sigma", duration: "12 min",
+        summary: "The quality triangle (cost-quality-schedule) and Six Sigma methodologies provide the management and improvement frameworks within which reliability engineering operates.",
+        keyPoints: [
+          "Quality triangle: cost, quality (reliability), and schedule are interdependent — you can optimise two at the expense of the third.",
+          "Six Sigma: data-driven methodology to reduce variation to 3.4 defects per million opportunities (DPMO). σ level = quality level.",
+          "DMAIC: Define, Measure, Analyse, Improve, Control — the Six Sigma improvement roadmap for existing processes.",
+          "DMADV (DFSS): Define, Measure, Analyse, Design, Verify — for new product/process design.",
+          "Process capability: Cp = (USL – LSL) / (6σ). Cpk = min[(USL–μ)/3σ, (μ–LSL)/3σ]. Cpk ≥ 1.33 is typically required.",
+          "Reliability and Six Sigma: Six Sigma reduces manufacturing variation; reliability engineering ensures design adequacy over time.",
+          "Design for Six Sigma (DFSS) integrates reliability tools (FMEA, RBD, ALT) into the Six Sigma design framework.",
+        ],
+        takeaway: "Six Sigma improves process quality at a point in time. Reliability engineering ensures that quality is maintained across the product's entire mission life.",
+      },
+      {
+        id: "cre-1-17", title: "Systems Engineering & Integration", duration: "14 min",
+        summary: "Reliability engineering is a key discipline within systems engineering. Understanding the systems engineering framework helps the CRE integrate reliability activities into programme workflows.",
+        keyPoints: [
+          "Systems engineering: interdisciplinary approach to enable successful realisation of complex systems — from concept to disposal.",
+          "System requirements: reliability requirements (MTBF, R(t), availability) are system-level requirements alongside performance and cost.",
+          "V-model: left side = decomposition (system → subsystem → component); right side = verification (component → subsystem → system).",
+          "Interface management: system failures frequently occur at interfaces — boundaries between subsystems — not within them.",
+          "Functional analysis: defines what the system must do. Failure of a function is the starting point for FTA and functional FMEA.",
+          "MBSE (Model-Based Systems Engineering): digital models replace documents — reliability models can be embedded directly.",
+          "System of systems: reliability of a system embedded in a larger system of systems requires analysis at both levels.",
+        ],
+        takeaway: "The CRE should be embedded in the systems engineering team from day one — not called in after the design is fixed. Late reliability analysis is a reliability programme plan failure.",
+      },
+      {
+        id: "cre-1-18", title: "CRE Exam Overview & Study Strategy", duration: "10 min",
+        summary: "Understanding the CRE exam structure, eligibility requirements, and study approach before beginning preparation maximises the probability of passing on the first attempt.",
+        keyPoints: [
+          "Exam format: 165 questions (150 scored + 15 unscored), 4.5 hours, open-book, computer-delivered.",
+          "Eligibility: 8 years on-the-job experience, minimum 3 years in decision-making role. Degree waivers: Bachelor's = 4 years, Master's/PhD = 5 years.",
+          "Scoring: Modified Angoff method — cut score varies by exam form difficulty. Scale score typically 550/750 to pass.",
+          "Open-book strategy: tab and annotate your references before the exam. You will not have time to search during the exam.",
+          "BoK weighting: Part I ~12%, Part II ~10%, Part III ~20%, Part IV ~28%, Part V ~30% (approximate).",
+          "Study resources: ASQ CRE Handbook (Durivage), ReliaSoft Reliability Reference, MIL-HDBK-338, past exam questions.",
+          "CRE is offered twice per year (typically March and September). Register 3–6 months in advance.",
+        ],
+        takeaway: "Weight your study time to the BoK section weights — Parts IV and V together account for ~58% of the exam. Don't over-invest in Part I at the expense of life data and testing.",
+      },
+    ],
+  },
+  {
+    id: "cre-2",
+    title: "Part II — Risk Management",
+    subtitle: "FTA, FMEA, hazard analysis & risk mitigation",
+    icon: ShieldAlert,
+    color: "text-orange-600 bg-orange-50 dark:bg-orange-950/40",
+    level: "CRE Part II",
+    duration: "1 h 45 min",
+    description: "Covers risk identification (risk management techniques, types of risk), risk analysis tools (FTA, FMEA, common mode failure, hazard analysis, risk matrix, system safety), and risk mitigation strategies — as defined in ASQ CRE BoK §II.",
+    toolHref: "/fmea",
+    resources: [],
+    lessons: [
+      {
+        id: "cre-2-1", title: "Risk Management Techniques", duration: "12 min",
+        summary: "Risk management is a systematic process for identifying, analysing, evaluating, and mitigating risks throughout the product lifecycle. The CRE must know the principal techniques and their applications.",
+        keyPoints: [
+          "Risk = Probability of occurrence × Severity of consequence. Risk management reduces one or both factors.",
+          "Proactive techniques (design phase): FMEA, FTA, hazard analysis, reliability allocation, design reviews.",
+          "Reactive techniques (post-failure): FRACAS, 8D problem solving, root cause analysis, CAPA.",
+          "Predictive techniques: accelerated life testing, degradation modelling, condition monitoring.",
+          "Risk register: documents identified risks, their probability, severity, and assigned mitigation owner.",
+          "Residual risk: risk remaining after mitigation. Must be accepted by appropriate level of management.",
+          "ISO 31000 provides the international framework for risk management processes and principles.",
+        ],
+        takeaway: "Risk management is not a one-time activity — it is a continuous loop of identification, analysis, mitigation, and monitoring across the full product lifecycle.",
+      },
+      {
+        id: "cre-2-2", title: "Types of Risk", duration: "10 min",
+        summary: "Different types of risk require different analysis approaches. The CRE must classify risk correctly to select the appropriate management tool.",
+        keyPoints: [
+          "Technical risk: risk that the design will not meet performance or reliability requirements.",
+          "Schedule risk: risk that programme delays will compromise testing completeness or corrective action effectiveness.",
+          "Cost risk: risk that reliability programme spending will exceed budget or that failures will drive unexpected cost.",
+          "Safety risk: risk of injury, death, or environmental harm — always addressed as highest priority.",
+          "Supply chain risk: component obsolescence, counterfeit parts, single-source suppliers.",
+          "Operational risk: risk arising from human factors, maintenance errors, or use outside design intent.",
+          "Acceptable risk is organisation- and application-specific — defined in the risk matrix and accepted at an appropriate authority level.",
+        ],
+        takeaway: "Safety risk is non-negotiable — it must be reduced regardless of cost. All other risk types are subject to cost-benefit trade-offs.",
+      },
+      {
+        id: "cre-2-3", title: "Fault Tree Analysis (FTA)", duration: "18 min",
+        summary: "FTA is a top-down, deductive logic model that traces from a defined top-level failure event to its basic causes using Boolean logic gates. It is particularly suited to complex systems with multiple failure paths.",
+        keyPoints: [
+          "Top event: the system-level failure or hazard being analysed (e.g., 'Engine fails to start').",
+          "Gates: AND gate (all inputs must fail for output to fail), OR gate (any input failure causes output failure).",
+          "Basic events: component-level failures with known probability. Undeveloped events: not further analysed.",
+          "Minimal cut sets: smallest combinations of basic events whose simultaneous occurrence causes the top event. Single-event cut sets are single points of failure.",
+          "Top event probability: AND gate reduces probability (P₁ × P₂); OR gate increases it (1 – (1–P₁)(1–P₂)).",
+          "Qualitative FTA: identifies failure paths and single points of failure. Quantitative FTA: computes top event probability.",
+          "FTA is complementary to FMEA: FTA is top-down (what causes this system failure?); FMEA is bottom-up (what does this component failure cause?).",
+        ],
+        takeaway: "Any single-event minimal cut set is a single point of failure requiring elimination or mitigation. This is the most critical output of a qualitative FTA.",
+      },
+      {
+        id: "cre-2-4", title: "Failure Mode & Effects Analysis (FMEA)", duration: "18 min",
+        summary: "FMEA is the primary bottom-up risk analysis tool in the CRE's toolkit. The exam tests both the process and the specific rating criteria for Severity, Occurrence, and Detection.",
+        keyPoints: [
+          "FMEA is inductive (bottom-up): for each component failure mode, what is the effect on the system?",
+          "RPN = Severity × Occurrence × Detection. Range 1–1000. Higher = higher priority.",
+          "Severity: impact on customer. Occurrence: likelihood of cause. Detection: ability to detect before customer impact.",
+          "AIAG-VDA 2019 introduced Action Priority (AP = High/Medium/Low), which better handles high-severity items than RPN alone.",
+          "DFMEA: design-related failure modes and controls. PFMEA: manufacturing process failure modes and controls.",
+          "FMECA adds criticality analysis (MIL-STD-1629A): Criticality = failure rate × failure mode ratio × conditional probability × mission duration.",
+          "FMEA must be updated when design or process changes occur — it is a living document, not a one-time deliverable.",
+        ],
+        takeaway: "All S=9/10 failure modes require action regardless of RPN. The Action Priority system in AIAG-VDA 2019 was specifically designed to prevent high-severity failures from being buried under low-RPN reasoning.",
+      },
+      {
+        id: "cre-2-5", title: "Common Mode Failure Analysis", duration: "12 min",
+        summary: "Common mode (or common cause) failures are failures of multiple redundant elements due to a single shared root cause. They are the most dangerous threat to redundant system reliability.",
+        keyPoints: [
+          "Definition: a single event that simultaneously causes multiple independent channels to fail — invalidating redundancy assumptions.",
+          "Examples: software bug in redundant processors, corrosion from shared environment, shared power supply failure.",
+          "β (beta) factor model: P_CCF = β × P_single. β is the fraction of total failure rate attributable to common cause.",
+          "Typical β values: 0.01–0.10 for well-designed redundant systems; higher for poorly separated channels.",
+          "IEC 61508 and IEC 61511 require systematic analysis of common cause failures for safety-instrumented systems.",
+          "Mitigation: physical separation, diversity (different designs/technologies), functional independence, EMI shielding.",
+          "Common mode failure analysis is a required step before claiming credit for redundancy in a safety argument.",
+        ],
+        takeaway: "Never trust redundancy without analysing common cause failures. Two redundant channels sharing a power supply, software base, or physical location may provide less protection than assumed.",
+      },
+      {
+        id: "cre-2-6", title: "Hazard Analysis", duration: "12 min",
+        summary: "Hazard analysis identifies conditions or events that could lead to harm. It is the starting point for safety-critical system design and a mandatory input to system safety programmes.",
+        keyPoints: [
+          "Hazard: condition with the potential for injury, death, environmental damage, or property loss.",
+          "Preliminary Hazard Analysis (PHA): performed early in design to identify hazards and severity before detailed design begins.",
+          "Hazard and Operability Study (HAZOP): structured 'guide word' technique for process systems (What-if/What-if-not).",
+          "FMEA vs. hazard analysis: FMEA identifies failure modes; hazard analysis identifies hazardous states (including misuse).",
+          "System hazard analysis: considers interactions between subsystems that individually are safe but are hazardous in combination.",
+          "Operating & Support Hazard Analysis (O&SHA): examines hazards during maintenance, transportation, and disposal.",
+          "MIL-STD-882E severity categories: Catastrophic (death/major damage), Critical, Marginal, Negligible.",
+        ],
+        takeaway: "Hazard analysis must be performed by a cross-functional team — operators, maintainers, and designers all see different hazardous scenarios that others miss.",
+      },
+      {
+        id: "cre-2-7", title: "Risk Matrix", duration: "10 min",
+        summary: "The risk matrix (or risk acceptance matrix) maps probability and severity of identified risks into risk levels that determine the required response and acceptance authority.",
+        keyPoints: [
+          "Risk matrix axes: Severity (consequence) on one axis, Probability (likelihood) on the other.",
+          "Typical severity categories: Catastrophic, Critical, Marginal, Negligible (4-level). Some matrices use 5 levels.",
+          "Typical probability categories: Frequent, Probable, Occasional, Remote, Improbable, Incredible (6-level per MIL-STD-882E).",
+          "Risk acceptance zones: unacceptable (red), ALARP — as low as reasonably practicable (yellow), acceptable (green).",
+          "ALARP principle: risk must be reduced to ALARP regardless of whether it is in the acceptable zone.",
+          "Risk matrix outputs feed into FMEA (as hazard severity inputs), FTA (as top-event probability targets), and design requirements.",
+          "Quantitative risk matrices: assign probability values to each cell — enables comparison of different hazard scenarios.",
+        ],
+        takeaway: "ALARP is not the same as 'acceptable'. Even risks in the green zone must be reduced further if it is reasonably practicable to do so.",
+      },
+      {
+        id: "cre-2-8", title: "System Safety", duration: "14 min",
+        summary: "System safety is a formal engineering discipline that applies risk analysis methods to ensure hazards are identified and mitigated to an acceptable level throughout the system lifecycle.",
+        keyPoints: [
+          "MIL-STD-882E: the definitive US standard for system safety programme requirements.",
+          "Safety integrity levels (SIL): IEC 61508 defines SIL 1–4. SIL 4 requires PFD < 10⁻⁵ — nuclear and aerospace applications.",
+          "ASIL (Automotive Safety Integrity Level): ISO 26262. ASIL A–D. ASIL D requires the most rigorous analysis and architecture.",
+          "Fault tolerance: SIL 3/4 and ASIL C/D typically require hardware fault tolerance of 1 (two independent channels needed).",
+          "Safety case: a structured argument, supported by evidence, that a system is safe for a specific use in a specific context.",
+          "Functional safety vs. physical safety: functional safety addresses failures of control systems; physical safety addresses mechanical/chemical hazards.",
+          "System safety is a lifecycle discipline — the safety case must be updated at each programme phase and maintained through operations.",
+        ],
+        takeaway: "A safety case is not complete at product launch. It must be updated with field evidence and re-evaluated whenever the system is modified or used in a new context.",
+      },
+      {
+        id: "cre-2-9", title: "Risk Mitigation Strategies", duration: "10 min",
+        summary: "Risk mitigation reduces the probability or severity of identified risks. The CRE must know the hierarchy of mitigation strategies and their relative effectiveness.",
+        keyPoints: [
+          "Elimination: design out the hazard entirely. Most effective. Example: remove flammable material from design.",
+          "Substitution: replace hazardous element with a less hazardous alternative.",
+          "Engineering controls: interlocks, redundancy, safety valves, guards. Preferred over administrative controls.",
+          "Warning systems: alarms, indicators, automatic shutdown — reduce exposure time but do not eliminate the hazard.",
+          "Administrative controls: procedures, training, PPE. Least reliable — depend on human compliance.",
+          "Mitigation hierarchy (best to worst): eliminate > substitute > engineer > warn > administrate > PPE.",
+          "Residual risk documentation: all accepted residual risk must be formally documented and accepted at an appropriate authority level.",
+        ],
+        takeaway: "Always apply the highest feasible level of the mitigation hierarchy first. Adding a warning label to a design with a known hazard is not an acceptable primary mitigation strategy.",
+      },
+    ],
+  },
+  {
+    id: "cre-3",
+    title: "Part III — Probability & Statistics",
+    subtitle: "Distributions, data analysis & statistical inference",
+    icon: BarChart3,
+    color: "text-rose-600 bg-rose-50 dark:bg-rose-950/40",
+    level: "CRE Part III",
+    duration: "2 h 40 min",
+    description: "Covers probability fundamentals, reliability distributions (Weibull, Lognormal, Exponential, Normal), statistical inference (confidence intervals, hypothesis tests), sampling plans, SPC, process capability, failure data analysis, and FRACAS — as defined in ASQ CRE BoK §III.",
+    toolHref: "/life-data",
+    resources: [],
+    lessons: [
+      {
+        id: "cre-3-1", title: "Basic Statistics Review", duration: "14 min",
+        summary: "A solid foundation in descriptive and inferential statistics is essential for the CRE exam. Approximately 20% of exam questions involve statistical calculation.",
+        keyPoints: [
+          "Measures of central tendency: mean (μ), median, mode. Mean is most affected by outliers.",
+          "Measures of dispersion: variance σ² = Σ(xᵢ–μ)²/N, standard deviation σ = √σ², range, IQR.",
+          "Normal distribution: 68.27% within ±1σ, 95.45% within ±2σ, 99.73% within ±3σ.",
+          "Standard normal: Z = (X–μ)/σ. Z-table gives cumulative probability P(X ≤ x).",
+          "Sample statistics: x̄ (sample mean), s (sample std dev), n (sample size). s = √[Σ(xᵢ–x̄)²/(n–1)].",
+          "Central Limit Theorem: sample mean x̄ is approximately normally distributed for large n regardless of population distribution.",
+          "CRE exam: bring a statistics reference and a calculator with ln, Γ, and χ² functions.",
+        ],
+        takeaway: "Know how to use a Z-table, t-table, χ²-table, and F-table under open-book conditions. Practice locating the right table quickly — exam time is limited.",
+      },
+      {
+        id: "cre-3-2", title: "Basic Probability Concepts", duration: "12 min",
+        summary: "Reliability analysis is built on probability theory. The CRE must be comfortable with conditional probability, independence, and the laws of probability.",
+        keyPoints: [
+          "Addition rule: P(A∪B) = P(A) + P(B) – P(A∩B). If mutually exclusive: P(A∪B) = P(A) + P(B).",
+          "Multiplication rule: P(A∩B) = P(A) × P(B|A). If independent: P(A∩B) = P(A) × P(B).",
+          "Conditional probability: P(A|B) = P(A∩B)/P(B). Bayes' theorem: P(A|B) = P(B|A)P(A)/P(B).",
+          "Series system: R_sys = P(all work) = ∏Rᵢ (if independent).",
+          "Parallel system: R_sys = 1 – P(all fail) = 1 – ∏(1–Rᵢ).",
+          "k-of-n system: R_sys = Σᵢ₌ₖⁿ C(n,i) Rⁱ (1–R)^(n–i) (binomial, for identical components).",
+          "Independence assumption: most reliability models assume statistically independent failures. This must be validated.",
+        ],
+        takeaway: "Master the series and parallel reliability formulas — they appear in nearly every CRE exam in some form, from straightforward system calculations to complex RBD problems.",
+      },
+      {
+        id: "cre-3-3", title: "Probability Distributions in Reliability", duration: "18 min",
+        summary: "Different failure mechanisms follow different distributions. Selecting the correct distribution is the most critical step in life data analysis — and the most heavily tested area of Part III.",
+        keyPoints: [
+          "Exponential: f(t) = λe^(–λt), R(t) = e^(–λt). Constant failure rate. Memoryless. Parameter: λ (or η = 1/λ).",
+          "Weibull 2-parameter: f(t) = (β/η)(t/η)^(β–1)exp[–(t/η)^β]. Most versatile. β<1 IFR→DFR, β=1 exponential, β>1 wear-out.",
+          "Lognormal: ln(T) ~ N(μ,σ²). Appropriate for fatigue, corrosion, crack growth. Right-skewed, long tail.",
+          "Normal: symmetric, appropriate for wear-out with well-defined mean life. CDF uses Z-table.",
+          "Gamma: generalises exponential. Used for time to k-th failure (Erlang distribution).",
+          "Binomial: discrete distribution for pass/fail tests. P(x failures in n trials) = C(n,x) pˣ(1–p)^(n–x).",
+          "Poisson: discrete, for rare events. P(x events) = e^(–λ) λˣ/x!. Used for warranty claims per unit per year.",
+        ],
+        takeaway: "Know the CDF and reliability function for each distribution. The exam gives you the formula sheet — practise applying the formulas to numerical problems, not memorising derivations.",
+      },
+      {
+        id: "cre-3-4", title: "Probability Functions: PDF, CDF, Hazard Rate", duration: "14 min",
+        summary: "The four key probability functions — f(t), F(t), R(t), and h(t) — are interrelated. The CRE must be able to derive one from another and interpret each physically.",
+        keyPoints: [
+          "PDF f(t): density of failures at time t. Not a probability — probability requires integration. ∫₀∞ f(t) dt = 1.",
+          "CDF F(t) = ∫₀ᵗ f(u) du = P(T ≤ t) = 1 – R(t). Probability of failure before time t.",
+          "Reliability R(t) = 1 – F(t) = P(T > t). Probability of survival to time t.",
+          "Hazard rate h(t) = f(t)/R(t) = –d[ln R(t)]/dt. Instantaneous failure rate given survival to time t.",
+          "Cumulative hazard H(t) = ∫₀ᵗ h(u) du = –ln R(t). R(t) = exp[–H(t)].",
+          "MTTF = ∫₀∞ R(t) dt = ∫₀∞ t f(t) dt.",
+          "Bathtub curve: h(t) decreasing (infant mortality) → constant (useful life) → increasing (wear-out).",
+        ],
+        takeaway: "Given any one of f(t), F(t), R(t), or h(t) for a distribution, you must be able to derive the others. This type of conversion is tested directly on the CRE exam.",
+      },
+      {
+        id: "cre-3-5", title: "Sampling Plans for Reliability Testing", duration: "14 min",
+        summary: "Sampling plans define how many units to test and how many failures are acceptable to make a reliability decision with a specified confidence level.",
+        keyPoints: [
+          "Attributes sampling (accept/reject): based on number of failures. C=0 plans require zero failures.",
+          "Reliability demonstration: confirm R ≥ R₀ at confidence C. Sample size n = ln(1–C) / ln(R₀) for C=0 plan.",
+          "Example: demonstrate R=0.9 at 90% confidence with zero failures → n = ln(0.1)/ln(0.9) ≈ 22 units.",
+          "Sequential sampling: test one unit at a time, accept/reject at each step using cumulative evidence.",
+          "Time-terminated vs. failure-terminated tests: time-terminated tests are more common (test n units for T hours).",
+          "MIL-HDBK-781: standard for reliability test plans for military systems.",
+          "Binomial and chi-squared distributions are used to compute confidence bounds on reliability estimates from test data.",
+        ],
+        takeaway: "For C=0 demonstration plans, memorise n = ln(1–C)/ln(R₀). This formula is frequently used in CRE exam problems.",
+      },
+      {
+        id: "cre-3-6", title: "Statistical Process Control & Process Capability", duration: "14 min",
+        summary: "SPC and process capability studies connect manufacturing variation to product reliability. The CRE must understand both concepts and their reliability implications.",
+        keyPoints: [
+          "Control charts: monitor process mean (X̄-chart) and variation (R or S chart) over time. Control limits ≠ specification limits.",
+          "Control limits: UCL = μ + 3σ/√n, LCL = μ – 3σ/√n. Points outside limits signal a special cause.",
+          "Western Electric rules: additional rules for detecting non-random patterns within control limits.",
+          "Process capability Cp = (USL – LSL) / (6σ). Assumes process is centred. Cp ≥ 1.33 means ≤ 64 ppm defective.",
+          "Cpk = min[(USL–μ)/3σ, (μ–LSL)/3σ]. Accounts for process centering. Cpk < Cp when process is off-centre.",
+          "Reliability implication: a process with Cpk < 1.33 produces parts with parameter distributions wide enough to create reliability risk at temperature extremes.",
+          "Gage R&R (MSA): measurement system variation must be < 10% of spec range for reliable SPC data.",
+        ],
+        takeaway: "A Cpk = 1.00 allows approximately 2,700 ppm defective (normal distribution). For safety-critical parameters, require Cpk ≥ 1.67 (19 ppm) minimum.",
+      },
+      {
+        id: "cre-3-7", title: "Confidence & Tolerance Intervals", duration: "12 min",
+        summary: "Confidence and tolerance intervals quantify statistical uncertainty in reliability estimates. Distinguishing between the two types is a common source of CRE exam errors.",
+        keyPoints: [
+          "Confidence interval (CI): bounds on a population parameter (e.g., MTTF, Weibull β). 90% CI means the interval captures the true parameter 90% of the time in repeated experiments.",
+          "One-sided lower confidence bound on R(t): the key value for reliability demonstration. R ≥ lower bound with stated confidence.",
+          "Chi-squared CI for exponential MTTF: MTTF_lower = 2nT / χ²_(α, 2r+2) where r = failures, T = total unit-hours.",
+          "Tolerance interval: bounds that contain at least proportion p of the population with confidence γ. Example: 95/95 bound.",
+          "Tolerance interval ≠ confidence interval: CI bounds a parameter; tolerance interval bounds future observations.",
+          "Larger sample → narrower intervals. Doubling n reduces interval width by √2.",
+          "CRE exam: know how to look up χ² and t critical values from tables provided in exam reference.",
+        ],
+        takeaway: "When a contract requires 'R ≥ 0.9 at 90% confidence', it requires the one-sided lower confidence bound — not the point estimate. Always quote confidence bounds with reliability estimates.",
+      },
+      {
+        id: "cre-3-8", title: "Sources & Types of Reliability Data", duration: "10 min",
+        summary: "Reliability analysis is only as good as its data. The CRE must know how to classify, collect, and critically evaluate reliability data from various sources.",
+        keyPoints: [
+          "Complete data: every unit tested to failure. Rarely available for high-reliability items.",
+          "Censored (suspended) data: Right-censored — unit removed before failure (most common). Left-censored — failure known to have occurred before observation. Interval-censored — failure occurred within a time interval.",
+          "Attribute data: pass/fail. Variable data: continuous measurements (time to failure, strength).",
+          "Data sources: in-house test data, field warranty data, supplier data, published failure rate handbooks (MIL-HDBK-217, OREDA, RAC).",
+          "Handbook data caution: MIL-HDBK-217 predictions are widely known to be pessimistic for modern components — use for comparison, not absolute prediction.",
+          "Operational data: most realistic but often incomplete. Failure mode identification may be poor.",
+          "Physics of failure data: laboratory coupon tests, accelerated aging — provides mechanism-specific failure rates.",
+        ],
+        takeaway: "Field warranty data is the most valuable source of reliability data but requires careful correction for reporting lag, unreported failures, and exposure time calculation.",
+      },
+      {
+        id: "cre-3-9", title: "Data Collection Methods", duration: "10 min",
+        summary: "Systematic data collection is essential for valid reliability analysis. The CRE must design data collection systems that capture the right information at the right time.",
+        keyPoints: [
+          "Define data requirements before testing begins — what failure modes, operating conditions, and metrics need to be captured.",
+          "Test data: automated data loggers capture high-frequency data more accurately than manual logging.",
+          "Field data: warranty management systems, dealer or service technician reports, call centre records.",
+          "Suspension data: record removal time for all units, not just failures — missing suspensions bias the failure rate upward.",
+          "Failure mode identification: every failure must be confirmed by teardown/lab analysis — 'could not duplicate' (NFF/NTF) is not a root cause.",
+          "Data integrity: time in service and operating conditions must be recorded accurately. Calendar time ≠ operating time.",
+          "No fault found (NFF): typically 10–30% of returned products — systematic tracking prevents warranty fraud and identifies intermittent issues.",
+        ],
+        takeaway: "Design data collection as part of the test plan, not as an afterthought. Retroactively trying to reconstruct missing operating hours or failure modes always results in bias.",
+      },
+      {
+        id: "cre-3-10", title: "Data Summary & Failure Analysis Methods", duration: "14 min",
+        summary: "Once reliability data is collected, it must be summarised, visualised, and analysed. The CRE must know the standard tools for each step.",
+        keyPoints: [
+          "Probability plot: plots empirical CDF on distribution-specific paper. A straight line confirms the distribution assumption.",
+          "Median rank: F_i ≈ (i–0.3)/(n+0.4) for complete data. Kaplan-Meier estimator handles censored data.",
+          "Weibull plot: log-log axes. Slope = β. x-intercept at 63.2% line = η.",
+          "Pareto analysis: rank failure modes by frequency × cost. Focus corrective action on the vital few (80/20 rule).",
+          "Failure mode tabulation: count failures by mode, location, and operating time bracket — enables trend analysis.",
+          "Hazard plot: empirical hazard rate h(t) plotted vs. time. Increasing h(t) confirms wear-out mechanism.",
+          "Maximum Likelihood Estimation (MLE): preferred method for parameter fitting — handles censored data correctly.",
+        ],
+        takeaway: "Always plot data before fitting a distribution. Outliers, bimodal patterns, and mixed populations are visible on a probability plot but masked in summary statistics.",
+      },
+      {
+        id: "cre-3-11", title: "FRACAS — Failure Reporting System", duration: "12 min",
+        summary: "FRACAS is the data management backbone of a reliability programme. It captures failures, drives root cause analysis, and tracks corrective actions to closure.",
+        keyPoints: [
+          "FRACAS = Failure Reporting, Analysis, and Corrective Action System. Required by MIL-HDBK-785B and most quality standards.",
+          "Closed-loop: a FRACAS is only effective if the corrective action effectiveness is verified and the loop is closed.",
+          "Failure report elements: date, system/part, failure description, operating conditions, failure mode, root cause, corrective action, verification.",
+          "FRACAS feeds: reliability growth models (Crow-AMSAA), FMEA updates, spare parts decisions, design guidelines.",
+          "Mean time to close (MTTC): key KPI. Long MTTC means slow learning and continued field failures.",
+          "NFF (No Fault Found) tracking: systematic NFF analysis reveals intermittent failures, field misdiagnosis, or measurement system issues.",
+          "FRACAS must be culturally supported — organisations that punish failure reporting destroy the system's effectiveness.",
+        ],
+        takeaway: "FRACAS is the most important single reliability programme element. Without systematic failure capture and correction, every reliability analysis is working with incomplete data.",
+      },
+      {
+        id: "cre-3-12", title: "Hypothesis Testing for Reliability", duration: "14 min",
+        summary: "Hypothesis testing provides a statistical framework for making decisions about reliability based on test data. The CRE must know the key tests and when to apply each.",
+        keyPoints: [
+          "Null hypothesis H₀: no effect or difference (e.g., H₀: MTTF₁ = MTTF₂). Alternative H₁: there is a difference.",
+          "Type I error (α): reject H₀ when true (false alarm). Significance level α = P(Type I error). Typically 0.05.",
+          "Type II error (β): fail to reject H₀ when false (miss). Power = 1–β = probability of correctly detecting a real difference.",
+          "t-test: compare means of two groups. F-test: compare variances. χ²-test: goodness of fit or contingency tables.",
+          "Likelihood ratio test: compare fit of two competing distribution models to the same dataset.",
+          "Anderson-Darling and Kolmogorov-Smirnov tests: goodness-of-fit tests for distribution selection.",
+          "Sample size determination: n depends on desired α, power (1–β), and minimum detectable effect size.",
+        ],
+        takeaway: "Statistical significance does not mean practical significance. A statistically significant difference in MTTF may be too small to matter. Always report effect size alongside p-values.",
+      },
+      {
+        id: "cre-3-13", title: "Regression & Correlation in Reliability", duration: "10 min",
+        summary: "Regression and correlation analysis identify relationships between variables, enabling reliability prediction from stress levels, material properties, or manufacturing parameters.",
+        keyPoints: [
+          "Linear regression: y = β₀ + β₁x + ε. Least-squares fit minimises Σε². R² measures proportion of variance explained.",
+          "Rank regression (RRX/RRY) in Weibull: fits a line to the probability plot. Not the same as OLS regression.",
+          "Correlation coefficient r: –1 ≤ r ≤ 1. |r| close to 1 = strong linear relationship. r ≈ 0 = no linear relationship.",
+          "Correlation ≠ causation: a strong r does not prove a causal relationship.",
+          "Accelerated life model regression: ln(life) = a + b×(1/T) for Arrhenius model. Slope b = Ea/k.",
+          "Residual analysis: plot residuals vs. fitted values to check linearity, constant variance, and normality assumptions.",
+          "CRE exam: rank regression is tested in the context of Weibull probability plots — know how to compute median ranks and plot points.",
+        ],
+        takeaway: "Always validate regression assumptions with residual plots before using the model for prediction. Regression outside the range of the data (extrapolation) carries high uncertainty.",
+      },
+    ],
+  },
+  {
+    id: "cre-4",
+    title: "Part IV — Reliability Testing & Modeling",
+    subtitle: "ALT, HALT, RBD, prediction & physics of failure",
+    icon: FlaskConical,
+    color: "text-cyan-600 bg-cyan-50 dark:bg-cyan-950/40",
+    level: "CRE Part IV",
+    duration: "3 h 05 min",
+    description: "Covers reliability test planning, accelerated life testing (ALT), HALT/HASS, qualification and demonstration testing, degradation testing, reliability block diagrams, physics-of-failure models, reliability prediction methods, and design prototyping — as defined in ASQ CRE BoK §IV.",
+    toolHref: "/rbd",
+    resources: [],
+    lessons: [
+      {
+        id: "cre-4-1", title: "Reliability Test Strategies", duration: "14 min",
+        summary: "A reliability test strategy defines the types of tests, sequence, sample sizes, and decision criteria to efficiently validate product reliability within programme cost and schedule.",
+        keyPoints: [
+          "Test objectives: demonstrate reliability target, characterise failure mode, find design margin, screen manufacturing defects.",
+          "Test-analyse-fix (TAF): iterative design improvement cycle driven by test failures — the basis of reliability growth testing.",
+          "Test levels: component, subsystem, system, vehicle/platform. Failures found at lower levels are cheaper to fix.",
+          "Test types hierarchy: unit → bench → environmental → reliability growth → qualification → acceptance.",
+          "Sample size trade-off: larger n → narrower confidence intervals but higher test cost. Use statistical tables to determine n.",
+          "Test duration trade-off: longer test → more wear-out failures detected but higher programme schedule risk.",
+          "DVP&R (Design Verification Plan & Report): structured document listing all tests, acceptance criteria, and results. Common in automotive (IATF 16949).",
+        ],
+        takeaway: "Write the test plan before starting design, not after. Test objectives drive design decisions — if you don't know what you need to test, you don't know what you need to design.",
+      },
+      {
+        id: "cre-4-2", title: "Environmental & Use Condition Factors", duration: "12 min",
+        summary: "Reliability tests must replicate the actual operational environment. Failing to account for environmental stressors is the leading cause of field failures not seen in laboratory tests.",
+        keyPoints: [
+          "Environmental stressors: temperature, humidity, vibration, shock, EMI, UV, corrosive atmosphere, pressure.",
+          "Thermal cycling (ΔT and ramp rate) is the primary driver of solder joint fatigue in electronics (Coffin-Manson model).",
+          "Use profile: defines the distribution of operating conditions across the product's mission. Inputs to ALT design.",
+          "Composite environment: real products experience simultaneous stressors. Combined environments (e.g., temp + vibe) can reveal failure modes not seen from each stressor individually.",
+          "Test standards: MIL-STD-810 (environmental), IEC 60068 (electronic components), ASTM (materials), DO-160 (avionics).",
+          "Latent defects are activated by environmental stress — HALT and ESS exploit this to precipitate hidden defects.",
+          "Customer use variability: not all customers use products the same way. Use profile must cover the P90–P99 user.",
+        ],
+        takeaway: "Test to the worst-case customer use profile, not the typical use profile. The customer who generates most warranty claims uses the product at extreme conditions, not typical conditions.",
+      },
+      {
+        id: "cre-4-3", title: "Failure Consequence & Failure Criteria", duration: "10 min",
+        summary: "Before testing, the CRE must define exactly what constitutes a test failure and how to classify failure consequences. Ambiguous failure criteria make test results unusable.",
+        keyPoints: [
+          "Failure criterion: the specific parameter value or functional state that defines a failure. Must be defined before testing begins.",
+          "Hard failure: complete loss of function. Soft failure: degraded performance outside specification.",
+          "Failure consequence classification: safety-critical, mission-critical, operational, non-operational.",
+          "Scoring rules: which failures count against the reliability demonstration? Typically, only relevant failures count.",
+          "Non-relevant failures: failures of test equipment, test-induced failures, pre-existing damage. Must be documented and justified.",
+          "Failure mode delineation: different failure modes may have different relevance criteria in a multi-stress ALT.",
+          "Test escape: a failure mode not detected during testing that appears in the field — typically due to incomplete failure criteria definition.",
+        ],
+        takeaway: "Write failure criteria with enough specificity that two independent engineers viewing the same test result would make the same pass/fail decision.",
+      },
+      {
+        id: "cre-4-4", title: "Test Environment & Facilities", duration: "10 min",
+        summary: "The test environment must faithfully reproduce field stresses. Environmental test chambers, vibration tables, and data acquisition systems must be properly calibrated and qualified.",
+        keyPoints: [
+          "Environmental chambers: temperature/humidity chambers (–70°C to +180°C typical), thermal shock chambers (DELTA-T > 100°C).",
+          "Vibration: electrodynamic shakers (sine, random, combined) per MIL-STD-810/IEC 60068-2-6.",
+          "HALT chambers: combined pneumatic vibration + rapid thermal cycling (–100°C to +200°C). Unique capability.",
+          "Calibration: all measurement equipment must be calibrated to traceable standards. Out-of-calibration instruments invalidate test data.",
+          "Test fixturing: must not introduce artificial stress concentrations or dampen stresses that products experience in the field.",
+          "Data acquisition: sample rate must be sufficient to capture transient events. Anti-aliasing filters required for high-frequency data.",
+          "Test facility qualification: repeatability of environmental conditions must be verified. Chamber uniformity surveys are mandatory.",
+        ],
+        takeaway: "Test equipment calibration and fixture design are as important as the test plan itself. Invalid test equipment produces invalid reliability data — and gives false confidence.",
+      },
+      {
+        id: "cre-4-5", title: "Accelerated Life Testing (ALT)", duration: "20 min",
+        summary: "ALT applies elevated stress levels to compress product life and observe failures in a feasible test duration. The key challenge is choosing the right acceleration model and validating that the field failure mechanism is reproduced.",
+        keyPoints: [
+          "Acceleration models: Arrhenius (temperature), Inverse Power Law (voltage/stress), Eyring (combined temp + another stress), Coffin-Manson (thermal cycling).",
+          "Arrhenius AF = exp[Ea/k (1/T_use – 1/T_stress)]. Ea = activation energy (eV). k = Boltzmann's constant = 8.617×10⁻⁵ eV/K.",
+          "Typical Ea: 0.3–0.5 eV for surface contamination, 0.6–0.8 eV for most semiconductors, 1.0–1.2 eV for oxide breakdown.",
+          "Inverse Power Law AF = (S_stress/S_use)ⁿ. Used for voltage, load, current. n is material/mechanism-specific.",
+          "ALT validity check: confirm same failure mechanism in accelerated test and field. Different mechanism → AF is meaningless.",
+          "ALT sample size: determined by acceleration factor, target reliability, confidence level, and allowable test duration.",
+          "Step-stress ALT: increase stress in steps to find failures faster. More complex analysis — use only with validated step-stress models.",
+        ],
+        takeaway: "Never use an ALT result to claim field reliability unless the failure mechanism in the accelerated test matches the expected field failure mechanism. Mechanism validation is non-negotiable.",
+      },
+      {
+        id: "cre-4-6", title: "HALT & HASS", duration: "14 min",
+        summary: "HALT finds design margin by stressing beyond specification limits. HASS screens production units to precipitate latent defects without inducing wearout. Both are complementary to, not replacements for, ALT.",
+        keyPoints: [
+          "HALT (Highly Accelerated Life Test): applied during design to find failure modes and improve design robustness. Not a quantitative reliability demonstration.",
+          "HALT stresses: thermal step stress (up/down), vibration step stress, combined thermal + vibration, power cycling.",
+          "Operating limit (OL): highest stress level at which product still functions. Destruct limit (DL): stress level causing permanent damage.",
+          "Design margin = (DL – spec limit). Goal is to maximise margin. HALT narrows the gap between OL and DL.",
+          "HASS (Highly Accelerated Stress Screen): production screen applied to every unit. Stress level is between OL and DL — induces latent defect failure without wearing out good units.",
+          "HASS validation: a HASS screen is valid only if it does not consume significant life from a healthy population unit.",
+          "ESS (Environmental Stress Screening): less aggressive than HASS. Typically temperature cycling ± random vibration on 100% of production.",
+        ],
+        takeaway: "HALT is the single most cost-effective reliability improvement activity you can do during design. Every failure found in HALT costs $1 to fix; the same failure in the field costs $1,000 or more.",
+      },
+      {
+        id: "cre-4-7", title: "Qualification & Demonstration Testing", duration: "16 min",
+        summary: "Qualification testing verifies that a design meets its requirements. Reliability demonstration testing statistically proves that a reliability target is achieved. Both require rigorous planning.",
+        keyPoints: [
+          "Qualification test: pass/fail test conducted under specified environmental conditions. One failure = redesign required.",
+          "Reliability demonstration: statistical test designed to demonstrate R ≥ R₀ at confidence C with a specified sample size and duration.",
+          "C=0 demonstration plan: n = ln(1–C)/ln(R₀). Example: demonstrate R=0.95 at 90% confidence → n = ln(0.1)/ln(0.95) = 44 units to test failure-free.",
+          "Success run: time-terminated test with zero failures. Accepted failure hypothesis uses chi-squared distribution.",
+          "MTTF lower bound (exponential, r=0): MTTF_L = 2T_total / χ²_(1–α, 2) where T_total = total unit-hours.",
+          "Sequential test: allows early termination on accept or reject. More efficient than fixed-n but requires sequential probability ratio test (SPRT) planning.",
+          "MIL-HDBK-781A: standard test plans for military reliability demonstration including sequential and fixed-time plans.",
+        ],
+        takeaway: "Before committing to a demonstration test, compute the required sample size and duration. Discovering mid-test that the plan is infeasible wastes programme time and money.",
+      },
+      {
+        id: "cre-4-8", title: "Degradation & Wear-to-Failure Testing", duration: "12 min",
+        summary: "Degradation testing monitors a performance parameter over time to predict time-to-failure without waiting for actual failure. It is especially valuable for high-reliability items.",
+        keyPoints: [
+          "Degradation model: performance parameter Y(t) degrades over time. Failure is defined as Y(t) crossing a threshold.",
+          "Advantage: failure time can be predicted from degradation data before actual failure — enabling much smaller sample sizes.",
+          "Applications: battery capacity, LED luminosity, bearing vibration, coating thickness, catalytic converter efficiency.",
+          "Acceleration: degradation tests are also accelerated using elevated temperature, humidity, or use rate.",
+          "Wiener process and gamma process: stochastic models for monotonic degradation paths with random variability.",
+          "Pseudo-failure time: extrapolate each unit's degradation path to the failure threshold — treat extrapolated times as failure data.",
+          "Mixed degradation/failure data: some units may fail during testing; others reach end-of-test without crossing threshold (suspensions).",
+        ],
+        takeaway: "For high-reliability items (MTTF > 10× mission duration), degradation testing is the only practical alternative to astronomical sample sizes in a conventional demonstration test.",
+      },
+      {
+        id: "cre-4-9", title: "Software Reliability Testing", duration: "10 min",
+        summary: "Software reliability is a CRE BoK topic that requires different methods than hardware reliability. Software 'failures' are defects in code activated by specific input conditions.",
+        keyPoints: [
+          "Software reliability: probability that a software system performs without failure for a specified time under specified conditions.",
+          "Software failure modes: incorrect output, unexpected termination, performance degradation, security vulnerability.",
+          "Software reliability models: Jelinski-Moranda, Musa execution time model, NHPP models. Estimate remaining defect count and time to next failure.",
+          "Testing types: unit testing (module level), integration testing (interface level), system testing, regression testing, stress testing.",
+          "Code coverage metrics: statement coverage, branch coverage, MC/DC (Modified Condition/Decision Coverage — required for DO-178C Level A).",
+          "Defect seeding: intentionally insert known defects to calibrate test effectiveness (how many of N seeded defects were found?).",
+          "Software FMEA: analyses software functions and failure modes. Required by IEC 61508 and ISO 26262 for safety-related software.",
+        ],
+        takeaway: "Software reliability cannot be tested in — only designed in. Static analysis, formal methods, and rigorous design reviews are more effective than testing alone.",
+      },
+      {
+        id: "cre-4-10", title: "Reliability Block Diagrams & Models", duration: "18 min",
+        summary: "RBDs are the primary quantitative tool for computing system reliability from component reliabilities. The CRE must be able to build and compute RBDs for series, parallel, k-of-n, and bridge configurations.",
+        keyPoints: [
+          "Series: R_sys = ∏Rᵢ. Weakest-link logic — one failure brings down the system.",
+          "Parallel (active redundancy): R_sys = 1 – ∏(1–Rᵢ). System fails only when all paths fail.",
+          "k-of-n: R_sys = Σᵢ₌ₖⁿ C(n,i) Rⁱ(1–R)^(n–i). System works if at least k of n components work.",
+          "Standby redundancy (cold): λ_sys = λ (switching failure rate dominates if switch is unreliable).",
+          "Bridge configuration: non-reducible. Solved by conditional decomposition or path tracing.",
+          "System MTTF (exponential components, series): MTTF_sys = 1/(λ₁+λ₂+…+λₙ).",
+          "System MTTF (exponential, 2-parallel): MTTF_sys = 1/λ + 1/λ – 1/(2λ) = 3/(2λ).",
+          "Importance measures: Birnbaum, Criticality, RAW, RRW. Direct design decisions and maintenance priorities.",
+        ],
+        takeaway: "Know the series and parallel MTTF formulas for exponential components by heart. These are the most commonly tested RBD calculations on the CRE exam.",
+      },
+      {
+        id: "cre-4-11", title: "Physics of Failure & Failure Mechanisms", duration: "16 min",
+        summary: "Physics-of-failure (PoF) models predict reliability from fundamental material and mechanical properties rather than from historical failure rate data. They are essential for novel designs with no field history.",
+        keyPoints: [
+          "Fatigue: cyclic stress causes crack initiation and propagation. Predicted by S-N curves (stress-life) or Miner's rule.",
+          "Corrosion: electrochemical oxidation degrades material properties. Modelled by Arrhenius (temperature-activated).",
+          "Electromigration: metal ion migration in conductors under high current density. Predicted by Black's equation: MTTF = A × J^(–n) × exp(Ea/kT).",
+          "Dielectric breakdown: electric field degrades gate oxide in MOSFETs. Time-dependent dielectric breakdown (TDDB).",
+          "Creep: high-temperature plastic deformation under sustained stress. Power-law creep model.",
+          "Fretting: micro-slip at connector interfaces under vibration — causes high-resistance connections.",
+          "PoF advantage: mechanism-specific predictions are more accurate than generic handbook predictions for novel technologies.",
+        ],
+        takeaway: "PoF models require knowing the dominant failure mechanism for your design. Wrong mechanism = wrong model = wrong reliability prediction. Confirm mechanism by failure analysis before modelling.",
+      },
+      {
+        id: "cre-4-12", title: "Reliability Prediction Methods", duration: "14 min",
+        summary: "Reliability prediction estimates product failure rates before testing or field data is available. Multiple methods exist — each with different accuracy, data requirements, and appropriate applications.",
+        keyPoints: [
+          "Parts count method (MIL-HDBK-217): sum of generic failure rates × part quality factor. Fast but pessimistic for modern components.",
+          "Parts stress method: applies detailed stress factors (temperature, voltage, environment) to each component. More accurate than parts count but requires detailed design data.",
+          "Similar equipment method: extrapolates from known reliability of similar fielded products — most accurate when heritage is directly comparable.",
+          "Physics-of-failure prediction: mechanism-specific models from material properties and stress levels.",
+          "Bayesian reliability prediction: combines prior information (handbook or heritage) with test data using Bayes' theorem.",
+          "Prediction accuracy: MIL-HDBK-217 predictions are typically 3–10× pessimistic for modern semiconductors. Use with caution.",
+          "Prediction use: relative comparison between design alternatives (which is better?) is more reliable than absolute prediction (what is the MTTF?).",
+        ],
+        takeaway: "Use reliability predictions for relative comparison and design trade-offs, not as the sole basis for contractual reliability claims. Always validate predictions with test data.",
+      },
+      {
+        id: "cre-4-13", title: "Failure Models: Stress-Strength & Derating", duration: "12 min",
+        summary: "Stress-strength analysis quantifies the probability of failure when stress and strength overlap. Derating is the primary design tool for preventing overstress failures.",
+        keyPoints: [
+          "Stress-strength interference: P_f = P(stress > strength) = ∫ f_S(x) × [1–F_T(x)] dx. Requires knowing both distributions.",
+          "Gaussian interference: P_f = Φ[–(μ_T – μ_S)/√(σ²_T + σ²_S)]. Safety margin z = (μ_T – μ_S)/√(σ²_T + σ²_S).",
+          "Safety factor = μ_T/μ_S. A safety factor of 2.0 does not mean zero probability of failure if there is variability in both.",
+          "Derating: operating a component below its maximum rated stress level. Reduces failure rate significantly.",
+          "Typical derating levels: resistors 50% power, capacitors 60% voltage, semiconductors 70–80% voltage/current.",
+          "MIL-HDBK-338 and NAVSEA derating guidelines provide quantitative derating factors by component type.",
+          "Parts derating specification (PDS): document that defines maximum allowable stress levels for each component in a design.",
+        ],
+        takeaway: "Always check stress-strength overlap for safety-critical components. A high mean safety factor with high variability can still have unacceptable failure probability.",
+      },
+      {
+        id: "cre-4-14", title: "Design Prototyping & Virtual Testing", duration: "10 min",
+        summary: "Prototyping and simulation enable reliability evaluation earlier in the design process, when changes are cheapest. Virtual testing is increasingly replacing physical prototypes for initial validation.",
+        keyPoints: [
+          "Rapid prototyping: 3D printing, CNC machining of prototype hardware for early mechanical validation.",
+          "FEA (Finite Element Analysis): simulates structural stress, thermal gradients, and fatigue life in virtual models.",
+          "CFD (Computational Fluid Dynamics): models thermal management, airflow, and fluid system behaviour.",
+          "Solder joint fatigue simulation: combines FEA thermal analysis with Coffin-Manson model to predict solder joint life.",
+          "Virtual HALT: FEA simulation of HALT stresses to predict failure locations before physical HALT is conducted.",
+          "Digital twin: a continuously updated virtual model of the physical product — enables real-time condition monitoring and life prediction.",
+          "Model validation: simulation results must be validated against physical test data before the model is used for reliability prediction.",
+        ],
+        takeaway: "Simulation results are only as good as their input material properties and boundary conditions. Always validate models against physical tests before using them for reliability decisions.",
+      },
+      {
+        id: "cre-4-15", title: "Reliability Growth Modelling", duration: "16 min",
+        summary: "Reliability growth models track the improvement in system reliability over time as failures are found and fixed during development testing. They enable prediction of achieved MTBF at programme end.",
+        keyPoints: [
+          "Crow-AMSAA (NHPP Power Law): cumulative failures E[N(t)] = λtᵝ. β<1 indicates growth (decreasing failure intensity).",
+          "Reliability growth rate: α = 1–β. Higher α = faster growth. α = 0.5 is a typical planning value.",
+          "Plotting: cumulative failures vs. cumulative test time on log-log scale. A straight line confirms the model.",
+          "Current MTBF estimate: θ_c = 1/(λβt^(β–1)). Projected MTBF at end of programme: θ_f = 1/(λβT_f^(β–1)).",
+          "Fix effectiveness factor (FEF): fraction of a failure mode's failure rate eliminated by the corrective action. Typical FEF = 0.7.",
+          "Reliability growth planning (AMSAA planning model): defines required test time and initial MTBF to achieve target MTBF with specified confidence.",
+          "MTBF tracking chart: management tool showing achieved MTBF vs. planned growth curve — flags when growth is lagging.",
+        ],
+        takeaway: "Plot your Crow-AMSAA curve after every test cycle. If the slope steepens (β increases), reliability growth has stalled — escalate immediately to review corrective action effectiveness.",
+      },
+    ],
+  },
+  {
+    id: "cre-5",
+    title: "Part V — Life-Cycle Reliability",
+    subtitle: "DfR, maintainability & lifecycle optimisation",
+    icon: Layers,
+    color: "text-teal-600 bg-teal-50 dark:bg-teal-950/40",
+    level: "CRE Part V",
+    duration: "2 h 30 min",
+    description: "Covers design for reliability (DfR) techniques, validation and verification, stress-strength analysis, Design of Experiments (DOE), human factors, Design for X (DfX), materials and components selection, parts standardisation, and maintainability analysis — as defined in ASQ CRE BoK §V.",
+    toolHref: "/",
+    resources: [],
+    lessons: [
+      {
+        id: "cre-5-1", title: "Design Evaluation: Validation & Verification", duration: "14 min",
+        summary: "Verification confirms the design meets its specifications. Validation confirms the product meets customer needs. Both are required for a complete reliability programme.",
+        keyPoints: [
+          "Verification: 'Did we build the design right?' Tests against specification (DVT — Design Verification Test).",
+          "Validation: 'Did we build the right design?' Tests in real-world use conditions (DVP — Design Validation Plan).",
+          "V-model: design decomposition (left side) and verification/validation (right side) mirror each other.",
+          "Design review gates: PDR (Preliminary Design Review), CDR (Critical Design Review), PRR (Production Readiness Review).",
+          "Checklists: formal design review checklists reduce the chance of overlooking known failure mechanisms.",
+          "Test coverage matrix: maps each requirement to the test(s) that verify it. Every requirement must be traceable to at least one test.",
+          "First Article Inspection (FAI): verifies the first production article matches the design intent before full production begins.",
+        ],
+        takeaway: "Validation must be done in the actual use environment, not the lab environment. Lab validation only catches specification compliance — it misses human factors and real-world variability.",
+      },
+      {
+        id: "cre-5-2", title: "Stress-Strength Analysis", duration: "14 min",
+        summary: "Stress-strength analysis quantifies the probability of failure when applied stress and material/component strength are probabilistic rather than deterministic values.",
+        keyPoints: [
+          "Failure occurs when stress (S) > strength (T) for that unit at that moment in time.",
+          "Both stress and strength have distributions: f_S(s) and f_T(t). Overlap region = probability of failure.",
+          "Gaussian interference model: P_f = Φ[–(μ_T–μ_S)/√(σ²_T+σ²_S)]. The z-score is the safety margin.",
+          "Increasing the safety margin: increase μ_T (stronger material), decrease μ_S (reduce load), or reduce σ_T/σ_S (tighter control).",
+          "Design margin validation: physical testing should confirm that the actual mean and variance of both stress and strength match the analysis assumptions.",
+          "Dynamic stress-strength: strength degrades over time (fatigue, corrosion). Time-dependent P_f must be integrated over mission life.",
+          "Probabilistic design tools: Monte Carlo simulation handles non-Gaussian and correlated stress/strength distributions.",
+        ],
+        takeaway: "A safety factor of 2.0 in the mean is not 'safe' if the standard deviations of stress and strength are large. Always compute P_f, not just the mean safety factor.",
+      },
+      {
+        id: "cre-5-3", title: "Design of Experiments (DOE)", duration: "18 min",
+        summary: "DOE is a systematic method for identifying which design parameters most affect reliability, and for optimising those parameters with a minimum number of tests.",
+        keyPoints: [
+          "Full factorial: tests all combinations of factor levels. 2^k design for k factors at 2 levels each. Complete but expensive.",
+          "Fractional factorial: 2^(k–p) design. Tests a fraction of all combinations — assumes higher-order interactions are negligible.",
+          "Main effect: effect of one factor averaged across all levels of other factors.",
+          "Interaction effect: effect of one factor depends on the level of another factor. Cannot be detected without factorial design.",
+          "Taguchi methods: parameter design (optimise nominal), tolerance design (set tolerances to minimise sensitivity). Uses signal-to-noise (S/N) ratios.",
+          "Response Surface Methodology (RSM): finds the optimal combination of continuous factors using a mathematical model of the response surface.",
+          "ANOVA: partitions total variation into contributions from each factor and interactions. F-test determines which effects are statistically significant.",
+        ],
+        takeaway: "Use DOE to optimise reliability — not just to demonstrate it. A well-designed reliability DOE can find the combination of design parameters that maximises life with fewer tests than trial-and-error.",
+      },
+      {
+        id: "cre-5-4", title: "Reliability Optimisation", duration: "12 min",
+        summary: "Reliability optimisation finds the design configuration that maximises system reliability subject to constraints (cost, weight, power). The CRE must know the key optimisation approaches.",
+        keyPoints: [
+          "Reliability allocation: distribute system reliability target to components. Methods: equal allocation, AGREE, minimum effort.",
+          "Redundancy optimisation: determine optimal number and type of redundant units to maximise system reliability for a given cost.",
+          "Component selection: choose components with highest reliability for given cost, stress level, and application environment.",
+          "Derating optimisation: the optimal derating level balances the reliability improvement against size/cost penalties.",
+          "Sensitivity analysis: determine which design parameters most affect system reliability — concentrate improvement effort here.",
+          "Lagrange multiplier method: classic optimisation for reliability allocation subject to a total cost constraint.",
+          "Genetic algorithms and simulation: used for complex, multi-constraint optimisation problems beyond analytical methods.",
+        ],
+        takeaway: "Reliability optimisation is not just about maximising reliability — it is about maximising reliability per unit cost. Constraint-aware optimisation produces better real-world results than unconstrained maximisation.",
+      },
+      {
+        id: "cre-5-5", title: "Human Factors in Reliability", duration: "12 min",
+        summary: "Human error is a significant contributor to system unreliability in operation and maintenance. Designing systems to be tolerant of predictable human errors is a key DfR technique.",
+        keyPoints: [
+          "Human Reliability Analysis (HRA): quantifies the probability of human error in a task sequence. THERP (Technique for Human Error Rate Prediction) is the standard method.",
+          "Typical human error rate: 1 error per 1,000 operations for routine tasks under normal conditions. Rates rise sharply under stress, time pressure, or novel conditions.",
+          "Error types: omission (step skipped), commission (wrong action), substitution (right action on wrong item), reversal.",
+          "Poka-yoke (error-proofing): design features that make errors impossible or immediately obvious. Examples: asymmetric connectors, lockout/tagout, software interlocks.",
+          "Anthropometrics: physical design must accommodate the range of users (5th–95th percentile). Ill-fitting interfaces increase error rate.",
+          "Training effectiveness: trained tasks have error rates 10–100× lower than untrained tasks — but training decays without refresher programmes.",
+          "Human factors in maintenance: accessibility, labelling, standardised tools, and lighting are the primary drivers of MTTR.",
+        ],
+        takeaway: "Never accept 'human error' as a final root cause. Always ask: what design or process change would make this error impossible, or immediately detectable?",
+      },
+      {
+        id: "cre-5-6", title: "Design for X (DFX)", duration: "12 min",
+        summary: "Design for X is a family of concurrent engineering techniques that optimise the design for specific lifecycle requirements simultaneously with performance requirements.",
+        keyPoints: [
+          "Design for Reliability (DfR): incorporates reliability requirements from concept. FMEA, RBD, ALT planning.",
+          "Design for Manufacturability (DFM): minimises manufacturing variability that degrades reliability.",
+          "Design for Testability (DFT): built-in test (BIT) enables rapid failure detection and isolation in the field.",
+          "Design for Maintainability (DfMaint): accessibility, modularity, standard fasteners, minimal special tools.",
+          "Design for Availability (DfA): balances MTBF and MTTR requirements. A = MTBF/(MTBF+MTTR).",
+          "Design for Sustainability: reliability over the full product life reduces replacement frequency and environmental impact.",
+          "DFX is applied simultaneously — a design that optimises DFR at the expense of DFM may have worse field reliability.",
+        ],
+        takeaway: "DFX requires all disciplines to collaborate from day one. A reliability engineer who works in isolation from manufacturing, test, and service will produce designs that look reliable on paper but fail in practice.",
+      },
+      {
+        id: "cre-5-7", title: "Design for Reliability (DfR) Programme", duration: "16 min",
+        summary: "DfR is a structured approach to embedding reliability requirements into the design process from concept through qualification. It integrates tools, processes, and management gates.",
+        keyPoints: [
+          "DfR programme elements: reliability requirements definition, FMEA, FTA, RBD, ALT planning, design reviews, reliability growth testing.",
+          "Reliability programme plan (RPP): defines which DfR activities are required, when they are due, and who is responsible.",
+          "Reliability target allocation: system target → subsystem → component requirements. Documented in component specifications.",
+          "Physics-of-failure integration: PoF models applied at design stage to identify and mitigate dominant failure mechanisms.",
+          "Thermal management: adequate heat dissipation is the most impactful DfR investment for electronics — Arrhenius shows 10°C reduction doubles life.",
+          "Margin management: design margin is eroded by manufacturing variation, ageing, and environmental extremes. Manage margin explicitly.",
+          "DfR vs. test-to-pass: testing to pass a specification is not DfR. DfR is about designing in robustness so that tests are confirming what was designed in.",
+        ],
+        takeaway: "The most valuable DfR tool is the FMEA written early by a cross-functional team. Everything else in the DfR programme flows from a well-executed FMEA.",
+      },
+      {
+        id: "cre-5-8", title: "Materials & Components Selection", duration: "12 min",
+        summary: "The choice of materials and components is a primary determinant of product reliability. The CRE must establish a process for selecting and qualifying components that meet reliability requirements.",
+        keyPoints: [
+          "Preferred parts list (PPL): approved, pre-qualified components from vetted suppliers. Reduces qualification burden for new designs.",
+          "Materials selection criteria: strength, fatigue life, corrosion resistance, thermal properties, compatibility with process chemicals.",
+          "Ashby materials selection charts: plot two material properties against each other to identify optimal material families for a given requirement.",
+          "Component quality levels: JAN (military), Commercial, Industrial, Space. Higher quality = better screening, tighter tolerances, higher cost.",
+          "COTS (Commercial Off-The-Shelf) components: lower cost but may lack mil-spec screening. Require uprating analysis before use in harsh environments.",
+          "Counterfeit parts: a growing threat. Mitigation: approved supplier list, incoming inspection, XRF analysis, traceability.",
+          "Lead-free (RoHS) impact: Sn-Ag-Cu solder has lower fatigue life than SnPb in thermal cycling — requires updated reliability models.",
+        ],
+        takeaway: "Component selection is a reliability decision, not just a purchasing decision. The materials engineer, reliability engineer, and procurement team must collaborate on every critical component.",
+      },
+      {
+        id: "cre-5-9", title: "Parts Standardisation & System Simplification", duration: "10 min",
+        summary: "Reducing part count and standardising components simplifies the design, reduces failure opportunities, and improves the reliability of both the product and the supply chain.",
+        keyPoints: [
+          "Parts count reduction: fewer parts = fewer failure modes = higher system reliability (for series systems).",
+          "Parts standardisation: using the same part in multiple locations reduces the number of unique part types to qualify and stock.",
+          "Modular design: replaceable modules with defined interfaces reduce repair time (MTTR) and enable design flexibility.",
+          "Simplification paradox: adding a redundant component increases part count but may increase system reliability. Analyse net effect.",
+          "Tolerance stack-up: simplified interfaces reduce assembly tolerance stack-up, which improves yield and reduces variability.",
+          "Supplier consolidation: fewer unique parts → fewer suppliers → less supply chain risk.",
+          "Design-to-cost: simplification reduces design, manufacturing, and service costs simultaneously with reliability improvement.",
+        ],
+        takeaway: "For series systems, every part added to a design reduces system reliability. Justify every part — if it does not serve a unique function, it should not be in the design.",
+      },
+      {
+        id: "cre-5-10", title: "Maintenance Strategies", duration: "14 min",
+        summary: "The maintenance strategy defines how failures are detected, prevented, and corrected during product operation. The right strategy depends on failure mode, consequence, and cost.",
+        keyPoints: [
+          "Corrective maintenance (CM): run-to-failure. Economical for low-consequence, low-cost-to-repair failures.",
+          "Preventive maintenance (PM): time-based replacement or service. Economical for wear-out failures with predictable life.",
+          "Predictive maintenance (PdM): condition monitoring triggers maintenance when degradation exceeds threshold. Most cost-effective for expensive assets.",
+          "Reliability-centred maintenance (RCM): MIL-HDBK-1522. Systematic analysis to select the most appropriate maintenance strategy for each failure mode.",
+          "RCM decision logic: Is the failure evident? Is it safety-critical? Does PM restore function? If not → run-to-failure or redesign.",
+          "Proactive maintenance: eliminates root causes of failure before they occur (contamination control, lubrication analysis).",
+          "Maintenance interval optimisation: PM interval that minimises total cost (PM cost + failure cost) using the bathtub curve.",
+        ],
+        takeaway: "Time-based PM is only cost-effective for wear-out failures (β > 1). Applying time-based PM to random-failure (exponential) failure modes wastes money without improving reliability.",
+      },
+      {
+        id: "cre-5-11", title: "Preventive Maintenance Analysis", duration: "12 min",
+        summary: "PM analysis determines the optimal maintenance interval and task list for a given failure mode. It uses reliability data and cost models to minimise total maintenance cost.",
+        keyPoints: [
+          "PM effectiveness: PM is only effective for failure modes with an increasing failure rate (β > 1 in Weibull).",
+          "Age replacement policy: replace at fixed interval T regardless of condition. Optimal T minimises cost/unit time.",
+          "Optimal PM interval: T* = arg min [(C_p + C_f R̄(T)) / MTTF restricted to (0,T)]. C_p = PM cost, C_f = failure cost.",
+          "Block replacement: replace all units at fixed intervals (even if recently replaced after failure). Simpler to administer.",
+          "Maintenance task analysis (MTA): identifies maintenance tasks, tools, skills, time, and parts required for each task.",
+          "PM task types: inspection, lubrication, calibration, cleaning, adjustment, replacement.",
+          "FMEA input to PM: FMEA Detection column identifies the detection method — PM tasks should target failure modes with poor detection.",
+        ],
+        takeaway: "Calculate the cost ratio C_f/C_p before prescribing PM. If failure cost is only 2–3× the PM cost, frequent PM may not be economical. Run-to-failure may be the right strategy.",
+      },
+      {
+        id: "cre-5-12", title: "Corrective Maintenance Analysis", duration: "10 min",
+        summary: "Corrective maintenance analysis defines the tasks, resources, and time required to restore a failed system to operation. It directly determines MTTR and system availability.",
+        keyPoints: [
+          "MTTR components: fault detection time, administrative delay, logistic delay, active repair time, checkout time.",
+          "Active repair time: driven by design (accessibility, diagnostics, modularity). The only component the designer controls.",
+          "Lognormal distribution: MTTR is typically lognormally distributed across a population of maintenance actions.",
+          "M_max (maximum maintenance time): the 95th percentile of MTTR — the metric often specified in availability contracts.",
+          "BIT (Built-In Test): detects and isolates faults automatically. Reduces detection + isolation time. Target: ≥ 95% fault coverage.",
+          "Spares provisioning: if a spare part is not available, logistics delay dominates MTTR — eliminating all active repair time savings.",
+          "LRU (Line Replaceable Unit) design: modular design that allows replace-and-return rather than board-level repair in the field.",
+        ],
+        takeaway: "Design for maintainability from day one. Accessibility, clear labelling, and LRU modularity are always cheaper to design in than to retrofit after field feedback.",
+      },
+    ],
+  },
+];
 
 function loadProgress(): Set<string> {
   try {
@@ -948,13 +1965,18 @@ function ModuleDetail({ mod, done, toggle, onBack }: { mod: Module; done: Set<st
 
 export default function Training() {
   const [selected, setSelected] = useState<Module | null>(null);
+  const [section, setSection] = useState<"courses" | "asq">("courses");
   const [tab, setTab] = useState("all");
+  const [asqTab, setAsqTab] = useState("all");
   const { done, toggle } = useProgress();
 
-  const totalLessons = MODULES.reduce((s, m) => s + m.lessons.length, 0);
-  const completedLessons = MODULES.reduce((s, m) => s + m.lessons.filter(l => done.has(l.id)).length, 0);
+  const allModules = [...MODULES, ...ASQ_MODULES];
+  const totalLessons = allModules.reduce((s, m) => s + m.lessons.length, 0);
+  const completedLessons = allModules.reduce((s, m) => s + m.lessons.filter(l => done.has(l.id)).length, 0);
   const overallPct = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
+
   const filtered = tab === "all" ? MODULES : MODULES.filter(m => m.level.toLowerCase() === tab);
+  const asqFiltered = asqTab === "all" ? ASQ_MODULES : ASQ_MODULES.filter(m => m.level === asqTab);
 
   if (selected) {
     return (
@@ -970,6 +1992,7 @@ export default function Training() {
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500 pb-12">
         <PageHeader title="Training" subtitle="Reliability engineering courses & quick reference materials" />
+
         <Card className="p-5 bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center shrink-0">
@@ -985,21 +2008,81 @@ export default function Training() {
             </div>
           </div>
         </Card>
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="bg-secondary/50">
-            <TabsTrigger value="all">All Courses</TabsTrigger>
-            <TabsTrigger value="beginner">Beginner</TabsTrigger>
-            <TabsTrigger value="intermediate">Intermediate</TabsTrigger>
-            <TabsTrigger value="advanced">Advanced</TabsTrigger>
-          </TabsList>
-          <TabsContent value={tab} className="mt-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filtered.map(mod => (
-                <ModuleCard key={mod.id} mod={mod} done={done} onClick={() => setSelected(mod)} />
-              ))}
+
+        <div className="flex gap-2 p-1 bg-secondary/50 rounded-lg w-fit">
+          <button
+            onClick={() => setSection("courses")}
+            className={cn(
+              "flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all",
+              section === "courses" ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <BookOpen className="w-4 h-4" />
+            Engineering Courses
+          </button>
+          <button
+            onClick={() => setSection("asq")}
+            className={cn(
+              "flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all",
+              section === "asq" ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Award className="w-4 h-4" />
+            ASQ CRE Exam Prep
+          </button>
+        </div>
+
+        {section === "courses" && (
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList className="bg-secondary/50">
+              <TabsTrigger value="all">All Courses</TabsTrigger>
+              <TabsTrigger value="beginner">Beginner</TabsTrigger>
+              <TabsTrigger value="intermediate">Intermediate</TabsTrigger>
+              <TabsTrigger value="advanced">Advanced</TabsTrigger>
+            </TabsList>
+            <TabsContent value={tab} className="mt-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filtered.map(mod => (
+                  <ModuleCard key={mod.id} mod={mod} done={done} onClick={() => setSelected(mod)} />
+                ))}
+              </div>
+            </TabsContent>
+          </Tabs>
+        )}
+
+        {section === "asq" && (
+          <div className="space-y-4">
+            <div className="rounded-lg border border-amber-200 dark:border-amber-800/50 bg-amber-50 dark:bg-amber-950/20 p-4">
+              <div className="flex gap-3 items-start">
+                <Award className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">ASQ Certified Reliability Engineer (CRE) Exam Prep</p>
+                  <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
+                    Five modules aligned to the ASQ CRE Body of Knowledge. Exam: 165 questions, 4.5 hours, open-book.
+                    Requires 8 years experience (4 waived with Bachelor's degree), 3 years in a decision-making role.
+                  </p>
+                </div>
+              </div>
             </div>
-          </TabsContent>
-        </Tabs>
+            <Tabs value={asqTab} onValueChange={setAsqTab}>
+              <TabsList className="bg-secondary/50 flex-wrap h-auto gap-1">
+                <TabsTrigger value="all">All Parts</TabsTrigger>
+                <TabsTrigger value="CRE Part I">Part I</TabsTrigger>
+                <TabsTrigger value="CRE Part II">Part II</TabsTrigger>
+                <TabsTrigger value="CRE Part III">Part III</TabsTrigger>
+                <TabsTrigger value="CRE Part IV">Part IV</TabsTrigger>
+                <TabsTrigger value="CRE Part V">Part V</TabsTrigger>
+              </TabsList>
+              <TabsContent value={asqTab} className="mt-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {asqFiltered.map(mod => (
+                    <ModuleCard key={mod.id} mod={mod} done={done} onClick={() => setSelected(mod)} />
+                  ))}
+                </div>
+              </TabsContent>
+            </Tabs>
+          </div>
+        )}
       </div>
     </Layout>
   );
