@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { GitFork, Plus, Trash2, Calculator, AlertTriangle, ShieldCheck, Info } from "lucide-react";
+import { DfrDdBanner } from "@/components/dfr-dd-banner";
 import { cn } from "@/lib/utils";
 
 interface BasicEvent {
@@ -96,6 +97,7 @@ export default function FaultTreeAnalysis() {
   return (
     <Layout>
       <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <DfrDdBanner activeHref="/fta" />
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-3 mb-1">

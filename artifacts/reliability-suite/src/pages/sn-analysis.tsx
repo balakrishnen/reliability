@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Plus, FlaskConical } from "lucide-react";
+import { DfrDdBanner } from "@/components/dfr-dd-banner";
 import type { SnAnalysis } from "@/hooks/use-sn-analysis";
 import { useSimulate } from "@/hooks/use-simulate";
 
@@ -97,6 +98,7 @@ export default function SnAnalysisList() {
   return (
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500">
+        <DfrDdBanner activeHref="/sn-analysis" />
         <PageHeader
           title="S-N Curve Analysis"
           subtitle="Wöhler fatigue curve fitting powered by pylife"

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Plus, FlaskConical } from "lucide-react";
 import { format } from "date-fns";
 import { useSimulate } from "@/hooks/use-simulate";
+import { DfrDdBanner } from "@/components/dfr-dd-banner";
 
 type Study = NonNullable<ReturnType<typeof useListFmeaStudies>["data"]>[number];
 
@@ -83,6 +84,7 @@ export default function FmeaList() {
   return (
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500">
+        <DfrDdBanner activeHref="/fmea" />
         <PageHeader
           title="FMEA Studies"
           subtitle="Failure Mode and Effects Analysis"

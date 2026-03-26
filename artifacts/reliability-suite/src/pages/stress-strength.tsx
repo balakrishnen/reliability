@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Sigma, Calculator, ShieldCheck, AlertTriangle } from "lucide-react";
+import { DfrDdBanner } from "@/components/dfr-dd-banner";
 import { cn } from "@/lib/utils";
 
 interface SSResult {
@@ -70,6 +71,7 @@ export default function StressStrength() {
   return (
     <Layout>
       <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <DfrDdBanner activeHref="/stress-strength" />
         <div>
           <div className="flex items-center gap-3 mb-1">
             <Sigma className="w-6 h-6 text-primary" />
