@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "wouter";
+import { useLocation } from "wouter";
 import { useListRbdDiagrams } from "@workspace/api-client-react";
 import { useRbdMutations } from "@/hooks/use-rbd";
 import { Layout } from "@/components/layout";
@@ -8,20 +8,22 @@ import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { GitMerge, Plus, ArrowRight } from "lucide-react";
+import { Plus, ChevronRight } from "lucide-react";
 
 export default function RbdList() {
   const { data: diagrams, isLoading } = useListRbdDiagrams();
-  const { createRbd, isComputing } = useRbdMutations();
+  const { createRbd } = useRbdMutations();
+  const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formData, setFormData] = useState({ projectId: 1, name: "", description: "" });
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name) return;
-    await createRbd({ data: formData });
+    const result = await createRbd({ data: formData });
     setIsDialogOpen(false);
     setFormData({ ...formData, name: "", description: "" });
+    if ((result as any)?.id) navigate(`/rbd/${(result as any).id}`);
   };
 
   return (
@@ -63,7 +65,7 @@ export default function RbdList() {
                 <TableHead>Blocks</TableHead>
                 <TableHead>System Reliability</TableHead>
                 <TableHead>System MTTF</TableHead>
-                <TableHead></TableHead>
+                <TableHead className="w-8"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -73,15 +75,17 @@ export default function RbdList() {
                 <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No RBDs found.</TableCell></TableRow>
               ) : (
                 diagrams?.map((item) => (
-                  <TableRow key={item.id} className="hover:bg-secondary/20">
-                    <TableCell className="font-medium text-foreground">{item.name}</TableCell>
+                  <TableRow
+                    key={item.id}
+                    className="hover:bg-secondary/20 cursor-pointer group"
+                    onClick={() => navigate(`/rbd/${item.id}`)}
+                  >
+                    <TableCell className="font-medium text-foreground group-hover:text-primary transition-colors">{item.name}</TableCell>
                     <TableCell className="font-mono text-xs">{item.blockCount}</TableCell>
                     <TableCell className="font-mono text-xs">{item.systemReliability ? (item.systemReliability * 100).toFixed(4) + '%' : '--'}</TableCell>
                     <TableCell className="font-mono text-xs">{item.systemMttf ? item.systemMttf.toFixed(2) : '--'}</TableCell>
-                    <TableCell className="text-right">
-                      <Link href={`/rbd/${item.id}`} className="inline-flex items-center justify-center px-3 py-1.5 text-xs font-medium rounded-md bg-primary/10 text-primary hover:bg-primary/20 transition-colors">
-                        Open <ArrowRight className="w-3 h-3 ml-1" />
-                      </Link>
+                    <TableCell>
+                      <ChevronRight className="w-4 h-4 text-muted-foreground/30 group-hover:text-primary/60 transition-colors ml-auto" />
                     </TableCell>
                   </TableRow>
                 ))

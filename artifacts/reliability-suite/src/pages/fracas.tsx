@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { useListFracasReports } from "@workspace/api-client-react";
 import { useFracasMutations } from "@/hooks/use-fracas";
 import { Layout } from "@/components/layout";
@@ -9,16 +10,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Activity, Plus, FileText, ChevronRight } from "lucide-react";
+import { Plus, ChevronRight } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
-    open: "bg-red-500/10 text-red-500 border-red-500/20",
-    investigating: "bg-orange-500/10 text-orange-500 border-orange-500/20",
-    corrective_action: "bg-blue-500/10 text-blue-500 border-blue-500/20",
-    closed: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
+    open: "bg-red-500/10 text-red-400 border-red-500/20",
+    investigating: "bg-orange-500/10 text-orange-400 border-orange-500/20",
+    corrective_action: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+    closed: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
   };
   return <span className={cn("px-2.5 py-1 rounded-full text-[10px] font-mono uppercase tracking-wider font-bold border", styles[status])}>{status.replace('_', ' ')}</span>;
 }
@@ -26,14 +27,18 @@ function StatusBadge({ status }: { status: string }) {
 export default function FracasList() {
   const { data: reports, isLoading } = useListFracasReports();
   const { createReport } = useFracasMutations();
+  const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [formData, setFormData] = useState<any>({ projectId: 1, title: "", description: "", failureDate: new Date().toISOString().split('T')[0], system: "", severity: "minor" });
+  const [formData, setFormData] = useState<any>({
+    projectId: 1, title: "", description: "", failureDate: new Date().toISOString().split('T')[0], system: "", severity: "minor"
+  });
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    await createReport({ data: formData });
+    const result = await createReport({ data: formData });
     setIsDialogOpen(false);
     setFormData({ projectId: 1, title: "", description: "", failureDate: new Date().toISOString().split('T')[0], system: "", severity: "minor" });
+    if ((result as any)?.id) navigate(`/fracas/${(result as any).id}`);
   };
 
   return (
@@ -52,8 +57,8 @@ export default function FracasList() {
             </DialogTrigger>
             <DialogContent className="max-w-xl bg-card border-border">
               <DialogHeader><DialogTitle>New FRACAS Report</DialogTitle></DialogHeader>
-              <form onSubmit={handleCreate} className="space-y-4 grid grid-cols-2 gap-4">
-                <div className="space-y-2 col-span-2 mt-2">
+              <form onSubmit={handleCreate} className="grid grid-cols-2 gap-4 mt-2">
+                <div className="space-y-2 col-span-2">
                   <label className="text-xs">Title</label>
                   <Input value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} required />
                 </div>
@@ -80,7 +85,7 @@ export default function FracasList() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="col-span-2 pt-4">
+                <div className="col-span-2 pt-2">
                   <Button type="submit" className="w-full">Submit Report</Button>
                 </div>
               </form>
@@ -97,7 +102,7 @@ export default function FracasList() {
                 <TableHead>Severity</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Date</TableHead>
-                <TableHead></TableHead>
+                <TableHead className="w-8"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -107,22 +112,25 @@ export default function FracasList() {
                 <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No reports found.</TableCell></TableRow>
               ) : (
                 reports?.map((item) => (
-                  <TableRow key={item.id} className="hover:bg-secondary/20">
+                  <TableRow
+                    key={item.id}
+                    className="hover:bg-secondary/20 cursor-pointer group"
+                    onClick={() => navigate(`/fracas/${item.id}`)}
+                  >
                     <TableCell className="font-mono text-xs font-bold text-muted-foreground">{item.reportNumber}</TableCell>
                     <TableCell>
-                      <div className="font-medium text-foreground">{item.title}</div>
+                      <div className="font-medium text-foreground group-hover:text-primary transition-colors">{item.title}</div>
                       <div className="text-xs text-muted-foreground mt-0.5">{item.system}</div>
                     </TableCell>
                     <TableCell>
-                      <span className={cn("text-xs font-mono font-medium", item.severity==='critical'?'text-red-500':item.severity==='major'?'text-orange-500':'text-blue-500')}>
+                      <span className={cn("text-xs font-mono font-medium", item.severity==='critical'?'text-red-400':item.severity==='major'?'text-orange-400':'text-blue-400')}>
                         {item.severity.toUpperCase()}
                       </span>
                     </TableCell>
                     <TableCell><StatusBadge status={item.status} /></TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">{format(new Date(item.failureDate), "MMM d, yyyy")}</TableCell>
-                    <TableCell className="text-right">
-                       {/* Real app would route to detail page, using dummy dialog for speed and completeness of workflow */}
-                      <Button variant="ghost" size="sm" className="text-primary"><FileText className="w-4 h-4 mr-2" /> Details</Button>
+                    <TableCell>
+                      <ChevronRight className="w-4 h-4 text-muted-foreground/30 group-hover:text-primary/60 transition-colors ml-auto" />
                     </TableCell>
                   </TableRow>
                 ))

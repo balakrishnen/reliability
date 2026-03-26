@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 import Dashboard from "@/pages/dashboard";
 import Projects from "@/pages/projects";
+import ProjectDetail from "@/pages/project-detail";
 import LifeData from "@/pages/life-data";
 import LifeDataDetail from "@/pages/life-data-detail";
 import RbdList from "@/pages/rbd";
@@ -12,6 +13,7 @@ import RbdDetail from "@/pages/rbd-detail";
 import FmeaList from "@/pages/fmea";
 import FmeaDetail from "@/pages/fmea-detail";
 import FracasList from "@/pages/fracas";
+import FracasDetail from "@/pages/fracas-detail";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -28,6 +30,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/projects" component={Projects} />
+      <Route path="/projects/:id" component={ProjectDetail} />
       <Route path="/life-data" component={LifeData} />
       <Route path="/life-data/:id" component={LifeDataDetail} />
       <Route path="/rbd" component={RbdList} />
@@ -35,6 +38,7 @@ function Router() {
       <Route path="/fmea" component={FmeaList} />
       <Route path="/fmea/:id" component={FmeaDetail} />
       <Route path="/fracas" component={FracasList} />
+      <Route path="/fracas/:id" component={FracasDetail} />
       <Route component={NotFound} />
     </Switch>
   );

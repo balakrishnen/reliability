@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "wouter";
+import { useLocation } from "wouter";
 import { useListLifeDataAnalyses } from "@workspace/api-client-react";
 import { useLifeDataMutations } from "@/hooks/use-life-data";
 import { Layout } from "@/components/layout";
@@ -9,26 +9,28 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { LineChart, Plus, ArrowRight } from "lucide-react";
+import { Plus, ChevronRight } from "lucide-react";
 import { format } from "date-fns";
 
 export default function LifeData() {
   const { data: analyses, isLoading } = useListLifeDataAnalyses();
   const { createAnalysis, isCreating } = useLifeDataMutations();
+  const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [formData, setFormData] = useState({ 
-    projectId: 1, // hardcoded for demo, normally from context
-    name: "", 
-    distributionType: "weibull" as any, 
-    estimationMethod: "mle" as any 
+  const [formData, setFormData] = useState({
+    projectId: 1,
+    name: "",
+    distributionType: "weibull" as any,
+    estimationMethod: "mle" as any
   });
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name) return;
-    await createAnalysis({ data: formData });
+    const result = await createAnalysis({ data: formData });
     setIsDialogOpen(false);
     setFormData({ ...formData, name: "" });
+    if ((result as any)?.id) navigate(`/life-data/${(result as any).id}`);
   };
 
   return (
@@ -89,7 +91,7 @@ export default function LifeData() {
                 <TableHead>Method</TableHead>
                 <TableHead>Points</TableHead>
                 <TableHead>MTTF</TableHead>
-                <TableHead></TableHead>
+                <TableHead className="w-8"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -99,16 +101,18 @@ export default function LifeData() {
                 <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No analyses found.</TableCell></TableRow>
               ) : (
                 analyses?.map((item) => (
-                  <TableRow key={item.id} className="hover:bg-secondary/20">
-                    <TableCell className="font-medium text-foreground">{item.name}</TableCell>
+                  <TableRow
+                    key={item.id}
+                    className="hover:bg-secondary/20 cursor-pointer group"
+                    onClick={() => navigate(`/life-data/${item.id}`)}
+                  >
+                    <TableCell className="font-medium text-foreground group-hover:text-primary transition-colors">{item.name}</TableCell>
                     <TableCell className="capitalize font-mono text-xs">{item.distributionType}</TableCell>
                     <TableCell className="uppercase font-mono text-xs">{item.estimationMethod}</TableCell>
                     <TableCell className="font-mono text-xs">{item.dataPointsCount}</TableCell>
                     <TableCell className="font-mono text-xs">{item.mttf ? item.mttf.toFixed(2) : '--'}</TableCell>
                     <TableCell className="text-right">
-                      <Link href={`/life-data/${item.id}`} className="inline-flex items-center justify-center px-3 py-1.5 text-xs font-medium rounded-md bg-primary/10 text-primary hover:bg-primary/20 transition-colors">
-                        Open <ArrowRight className="w-3 h-3 ml-1" />
-                      </Link>
+                      <ChevronRight className="w-4 h-4 text-muted-foreground/30 group-hover:text-primary/60 transition-colors ml-auto" />
                     </TableCell>
                   </TableRow>
                 ))

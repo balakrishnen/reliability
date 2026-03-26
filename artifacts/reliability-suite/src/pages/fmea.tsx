@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "wouter";
+import { useLocation } from "wouter";
 import { useListFmeaStudies } from "@workspace/api-client-react";
 import { useFmeaMutations } from "@/hooks/use-fmea";
 import { Layout } from "@/components/layout";
@@ -8,21 +8,23 @@ import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ShieldAlert, Plus, ArrowRight } from "lucide-react";
+import { Plus, ChevronRight } from "lucide-react";
 import { format } from "date-fns";
 
 export default function FmeaList() {
   const { data: studies, isLoading } = useListFmeaStudies();
   const { createStudy } = useFmeaMutations();
+  const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formData, setFormData] = useState({ projectId: 1, name: "", systemName: "", revision: "A" });
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name) return;
-    await createStudy({ data: formData });
+    const result = await createStudy({ data: formData });
     setIsDialogOpen(false);
     setFormData({ ...formData, name: "", systemName: "" });
+    if ((result as any)?.id) navigate(`/fmea/${(result as any).id}`);
   };
 
   return (
@@ -70,7 +72,7 @@ export default function FmeaList() {
                 <TableHead>Failure Modes</TableHead>
                 <TableHead>High RPNs</TableHead>
                 <TableHead>Updated</TableHead>
-                <TableHead></TableHead>
+                <TableHead className="w-8"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -80,8 +82,12 @@ export default function FmeaList() {
                 <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">No studies found.</TableCell></TableRow>
               ) : (
                 studies?.map((item) => (
-                  <TableRow key={item.id} className="hover:bg-secondary/20">
-                    <TableCell className="font-medium text-foreground">{item.name}</TableCell>
+                  <TableRow
+                    key={item.id}
+                    className="hover:bg-secondary/20 cursor-pointer group"
+                    onClick={() => navigate(`/fmea/${item.id}`)}
+                  >
+                    <TableCell className="font-medium text-foreground group-hover:text-primary transition-colors">{item.name}</TableCell>
                     <TableCell className="text-muted-foreground">{item.systemName}</TableCell>
                     <TableCell className="font-mono text-xs">{item.revision}</TableCell>
                     <TableCell className="font-mono text-xs">{item.failureModeCount}</TableCell>
@@ -93,10 +99,8 @@ export default function FmeaList() {
                       )}
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">{format(new Date(item.updatedAt), "yyyy-MM-dd")}</TableCell>
-                    <TableCell className="text-right">
-                      <Link href={`/fmea/${item.id}`} className="inline-flex items-center justify-center px-3 py-1.5 text-xs font-medium rounded-md bg-primary/10 text-primary hover:bg-primary/20 transition-colors">
-                        Worksheet <ArrowRight className="w-3 h-3 ml-1" />
-                      </Link>
+                    <TableCell>
+                      <ChevronRight className="w-4 h-4 text-muted-foreground/30 group-hover:text-primary/60 transition-colors ml-auto" />
                     </TableCell>
                   </TableRow>
                 ))
