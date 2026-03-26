@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus } from "lucide-react";
+import { Plus, FlaskConical } from "lucide-react";
 import type { SnAnalysis } from "@/hooks/use-sn-analysis";
+import { useSimulate } from "@/hooks/use-simulate";
 
 const COLUMNS: ColDef<SnAnalysis>[] = [
   {
@@ -75,6 +76,7 @@ const COLUMNS: ColDef<SnAnalysis>[] = [
 export default function SnAnalysisList() {
   const { data: analyses, isLoading } = useListSnAnalyses();
   const { createAnalysis, isCreating } = useSnMutations();
+  const simulate = useSimulate("sn-analysis");
   const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formData, setFormData] = useState({ name: "", material: "", description: "" });
@@ -99,12 +101,17 @@ export default function SnAnalysisList() {
           title="S-N Curve Analysis"
           subtitle="Wöhler fatigue curve fitting powered by pylife"
           action={
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-              <DialogTrigger asChild>
-                <Button className="bg-primary hover:bg-primary/90 shadow-sm">
-                  <Plus className="w-4 h-4 mr-2" /> New Analysis
-                </Button>
-              </DialogTrigger>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => simulate.mutate()} disabled={simulate.isPending} className="text-muted-foreground">
+                <FlaskConical className="w-4 h-4 mr-1.5" />
+                {simulate.isPending ? "Loading…" : "Simulate Data"}
+              </Button>
+              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button className="bg-primary hover:bg-primary/90 shadow-sm">
+                    <Plus className="w-4 h-4 mr-2" /> New Analysis
+                  </Button>
+                </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Create S-N Analysis</DialogTitle>
@@ -145,7 +152,8 @@ export default function SnAnalysisList() {
                   </div>
                 </form>
               </DialogContent>
-            </Dialog>
+              </Dialog>
+            </div>
           }
         />
 

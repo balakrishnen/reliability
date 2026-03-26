@@ -16,7 +16,8 @@ import {
   Tooltip as RechartsTooltip, ResponsiveContainer,
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
 } from "recharts";
-import { Plus, AlertCircle, Clock, CheckCircle, Search } from "lucide-react";
+import { Plus, AlertCircle, Clock, CheckCircle, Search, FlaskConical } from "lucide-react";
+import { useSimulate } from "@/hooks/use-simulate";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 
@@ -164,6 +165,7 @@ const COLUMNS: ColDef<Report>[] = [
 export default function FracasList() {
   const { data: reports, isLoading } = useListFracasReports();
   const { createReport } = useFracasMutations();
+  const simulate = useSimulate("fracas");
   const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formData, setFormData] = useState<any>({
@@ -210,7 +212,12 @@ export default function FracasList() {
           title="FRACAS"
           subtitle="Failure Reporting & Corrective Action System"
           action={
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => simulate.mutate()} disabled={simulate.isPending} className="text-muted-foreground">
+                <FlaskConical className="w-4 h-4 mr-1.5" />
+                {simulate.isPending ? "Loading…" : "Simulate Data"}
+              </Button>
+              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
               <DialogTrigger asChild>
                 <Button className="bg-primary hover:bg-primary/90 shadow-sm">
                   <Plus className="w-4 h-4 mr-2" /> Report Issue
@@ -251,7 +258,8 @@ export default function FracasList() {
                   </div>
                 </form>
               </DialogContent>
-            </Dialog>
+              </Dialog>
+            </div>
           }
         />
 

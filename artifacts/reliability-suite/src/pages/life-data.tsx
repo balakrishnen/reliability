@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus } from "lucide-react";
+import { Plus, FlaskConical } from "lucide-react";
 import { format } from "date-fns";
+import { useSimulate } from "@/hooks/use-simulate";
 
 type Analysis = NonNullable<ReturnType<typeof useListLifeDataAnalyses>["data"]>[number];
 
@@ -63,6 +64,7 @@ const COLUMNS: ColDef<Analysis>[] = [
 export default function LifeData() {
   const { data: analyses, isLoading } = useListLifeDataAnalyses();
   const { createAnalysis } = useLifeDataMutations();
+  const simulate = useSimulate("life-data");
   const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formData, setFormData] = useState({
@@ -88,12 +90,17 @@ export default function LifeData() {
           title="Life Data Analysis"
           subtitle="Weibull++ / Distribution Fitting"
           action={
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-              <DialogTrigger asChild>
-                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm">
-                  <Plus className="w-4 h-4 mr-2" /> New Analysis
-                </Button>
-              </DialogTrigger>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => simulate.mutate()} disabled={simulate.isPending} className="text-muted-foreground">
+                <FlaskConical className="w-4 h-4 mr-1.5" />
+                {simulate.isPending ? "Loading…" : "Simulate Data"}
+              </Button>
+              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm">
+                    <Plus className="w-4 h-4 mr-2" /> New Analysis
+                  </Button>
+                </DialogTrigger>
               <DialogContent>
                 <DialogHeader><DialogTitle>Create Analysis</DialogTitle></DialogHeader>
                 <form onSubmit={handleCreate} className="space-y-4 pt-2">
@@ -126,7 +133,8 @@ export default function LifeData() {
                   <Button type="submit" className="w-full mt-2">Create Analysis</Button>
                 </form>
               </DialogContent>
-            </Dialog>
+              </Dialog>
+            </div>
           }
         />
 

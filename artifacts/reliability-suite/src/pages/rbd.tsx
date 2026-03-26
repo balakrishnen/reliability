@@ -8,7 +8,8 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Plus } from "lucide-react";
+import { Plus, FlaskConical } from "lucide-react";
+import { useSimulate } from "@/hooks/use-simulate";
 
 type Diagram = NonNullable<ReturnType<typeof useListRbdDiagrams>["data"]>[number];
 
@@ -52,6 +53,7 @@ const COLUMNS: ColDef<Diagram>[] = [
 export default function RbdList() {
   const { data: diagrams, isLoading } = useListRbdDiagrams();
   const { createRbd } = useRbdMutations();
+  const simulate = useSimulate("rbd");
   const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formData, setFormData] = useState({ projectId: 1, name: "", description: "" });
@@ -72,12 +74,17 @@ export default function RbdList() {
           title="Reliability Block Diagrams"
           subtitle="System configuration modeling"
           action={
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-              <DialogTrigger asChild>
-                <Button className="bg-primary hover:bg-primary/90 shadow-sm">
-                  <Plus className="w-4 h-4 mr-2" /> New Diagram
-                </Button>
-              </DialogTrigger>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => simulate.mutate()} disabled={simulate.isPending} className="text-muted-foreground">
+                <FlaskConical className="w-4 h-4 mr-1.5" />
+                {simulate.isPending ? "Loading…" : "Simulate Data"}
+              </Button>
+              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button className="bg-primary hover:bg-primary/90 shadow-sm">
+                    <Plus className="w-4 h-4 mr-2" /> New Diagram
+                  </Button>
+                </DialogTrigger>
               <DialogContent>
                 <DialogHeader><DialogTitle>Create RBD</DialogTitle></DialogHeader>
                 <form onSubmit={handleCreate} className="space-y-4 pt-2">
@@ -92,7 +99,8 @@ export default function RbdList() {
                   <Button type="submit" className="w-full mt-2">Create Diagram</Button>
                 </form>
               </DialogContent>
-            </Dialog>
+              </Dialog>
+            </div>
           }
         />
 

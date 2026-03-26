@@ -8,8 +8,9 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Plus } from "lucide-react";
+import { Plus, FlaskConical } from "lucide-react";
 import { format } from "date-fns";
+import { useSimulate } from "@/hooks/use-simulate";
 
 type Study = NonNullable<ReturnType<typeof useListFmeaStudies>["data"]>[number];
 
@@ -65,6 +66,7 @@ const COLUMNS: ColDef<Study>[] = [
 export default function FmeaList() {
   const { data: studies, isLoading } = useListFmeaStudies();
   const { createStudy } = useFmeaMutations();
+  const simulate = useSimulate("fmea");
   const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formData, setFormData] = useState({ projectId: 1, name: "", systemName: "", revision: "A" });
@@ -85,12 +87,17 @@ export default function FmeaList() {
           title="FMEA Studies"
           subtitle="Failure Mode and Effects Analysis"
           action={
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-              <DialogTrigger asChild>
-                <Button className="bg-primary hover:bg-primary/90 shadow-sm">
-                  <Plus className="w-4 h-4 mr-2" /> New Study
-                </Button>
-              </DialogTrigger>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => simulate.mutate()} disabled={simulate.isPending} className="text-muted-foreground">
+                <FlaskConical className="w-4 h-4 mr-1.5" />
+                {simulate.isPending ? "Loading…" : "Simulate Data"}
+              </Button>
+              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button className="bg-primary hover:bg-primary/90 shadow-sm">
+                    <Plus className="w-4 h-4 mr-2" /> New Study
+                  </Button>
+                </DialogTrigger>
               <DialogContent>
                 <DialogHeader><DialogTitle>Create FMEA Study</DialogTitle></DialogHeader>
                 <form onSubmit={handleCreate} className="space-y-4 pt-2">
@@ -109,7 +116,8 @@ export default function FmeaList() {
                   <Button type="submit" className="w-full mt-2">Create Study</Button>
                 </form>
               </DialogContent>
-            </Dialog>
+              </Dialog>
+            </div>
           }
         />
 

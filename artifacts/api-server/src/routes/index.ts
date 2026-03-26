@@ -7,6 +7,7 @@ import fmeaRouter from "./fmea";
 import fracasRouter from "./fracas";
 import dashboardRouter from "./dashboard";
 import snAnalysisRouter from "./sn-analysis";
+import simulateRouter from "./simulate";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(fmeaRouter);
 router.use(fracasRouter);
 router.use(dashboardRouter);
 router.use(snAnalysisRouter);
+router.use(simulateRouter);
 
 export default router;

@@ -1,26 +1,49 @@
 import { Link, useLocation } from "wouter";
-import { Activity, FolderKanban, LayoutDashboard, LineChart, ShieldAlert, GitMerge, Map, TrendingDown } from "lucide-react";
+import { Activity, FolderKanban, LayoutDashboard, LineChart, ShieldAlert, GitMerge, Map, TrendingDown, Settings, Wrench } from "lucide-react";
 import { SidebarProvider, SidebarTrigger, Sidebar, SidebarContent, SidebarGroup, SidebarGroupLabel, SidebarGroupContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
-const navigation = [
+const mainNav = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
   { name: "Projects", href: "/projects", icon: FolderKanban },
+];
+
+const toolsNav = [
   { name: "Life Data Analysis", href: "/life-data", icon: LineChart },
   { name: "RBD", href: "/rbd", icon: GitMerge },
   { name: "FMEA", href: "/fmea", icon: ShieldAlert },
   { name: "FRACAS", href: "/fracas", icon: Activity },
   { name: "S-N Curve Analysis", href: "/sn-analysis", icon: TrendingDown },
-  { name: "Settings", href: "/settings", icon: Map },
 ];
+
+const bottomNav = [
+  { name: "Settings", href: "/settings", icon: Settings },
+];
+
+function NavItem({ item, location }: { item: { name: string; href: string; icon: React.ElementType }; location: string }) {
+  const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
+  return (
+    <SidebarMenuItem key={item.name}>
+      <SidebarMenuButton asChild isActive={isActive} className={cn(
+        "transition-all duration-200 ease-in-out hover:bg-secondary/50",
+        isActive ? "bg-primary/10 text-primary font-medium shadow-sm" : "text-muted-foreground"
+      )}>
+        <Link href={item.href} className="flex items-center gap-3 py-2.5 px-3 rounded-lg">
+          <item.icon className={cn("w-4 h-4 shrink-0", isActive ? "text-primary" : "text-muted-foreground")} />
+          <span>{item.name}</span>
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
 
 function AppSidebar() {
   const [location] = useLocation();
 
   return (
     <Sidebar className="border-r border-border/50 bg-card">
-      <SidebarContent>
-        <div className="p-5 pb-4">
+      <SidebarContent className="flex flex-col h-full">
+        <div className="p-5 pb-4 shrink-0">
           <div className="flex items-center gap-3 font-mono font-bold text-xl text-primary tracking-tight">
             <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-primary-foreground shrink-0">
               <Activity className="w-5 h-5" />
@@ -28,29 +51,35 @@ function AppSidebar() {
             ReliaSuite
           </div>
         </div>
+
         <SidebarGroup>
-          <SidebarGroupLabel className="text-muted-foreground font-mono text-xs uppercase tracking-wider mb-2 px-5">Modules</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="px-3">
-              {navigation.map((item) => {
-                const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
-                return (
-                  <SidebarMenuItem key={item.name}>
-                    <SidebarMenuButton asChild isActive={isActive} className={cn(
-                      "transition-all duration-200 ease-in-out hover:bg-secondary/50",
-                      isActive ? "bg-primary/10 text-primary font-medium shadow-sm" : "text-muted-foreground"
-                    )}>
-                      <Link href={item.href} className="flex items-center gap-3 py-2.5 px-3 rounded-lg">
-                        <item.icon className={cn("w-5 h-5 shrink-0", isActive ? "text-primary" : "text-muted-foreground")} />
-                        <span>{item.name}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
+              {mainNav.map(item => <NavItem key={item.href} item={item} location={location} />)}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        <SidebarGroup className="mt-2">
+          <SidebarGroupLabel className="text-muted-foreground font-mono text-[10px] uppercase tracking-widest mb-1 px-5 flex items-center gap-1.5">
+            <Wrench className="w-3 h-3" /> Tools
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu className="px-3">
+              {toolsNav.map(item => <NavItem key={item.href} item={item} location={location} />)}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <div className="mt-auto">
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu className="px-3">
+                {bottomNav.map(item => <NavItem key={item.href} item={item} location={location} />)}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </div>
       </SidebarContent>
     </Sidebar>
   );
@@ -58,7 +87,7 @@ function AppSidebar() {
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const style = {
-    "--sidebar-width": "18rem",
+    "--sidebar-width": "17rem",
     "--sidebar-width-icon": "4rem",
   };
 
