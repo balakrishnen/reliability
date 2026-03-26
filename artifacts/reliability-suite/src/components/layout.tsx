@@ -18,34 +18,34 @@ const mainNav = [
 
 const phases = [
   {
-    label: "Design & Risk",
-    sublabel: "Identify · Analyse · Mitigate",
-    items: [
-      { name: "FMEA", href: "/fmea", icon: ShieldAlert },
-      { name: "Fault Tree Analysis", href: "/fta", icon: GitFork },
-      { name: "Risk Matrix", href: "/risk-matrix", icon: LayoutGrid },
-    ],
-  },
-  {
-    label: "System Modeling",
+    label: "Product Planning",
     sublabel: "Model · Predict · Allocate",
     items: [
       { name: "RBD", href: "/rbd", icon: GitMerge },
-      { name: "Stress-Strength", href: "/stress-strength", icon: Sigma },
+      { name: "Life Data Analysis", href: "/life-data", icon: LineChart },
     ],
   },
   {
-    label: "Testing & Life Data",
-    sublabel: "Test · Fit · Extrapolate",
+    label: "Design & Development",
+    sublabel: "Identify · Analyse · Derate",
     items: [
-      { name: "Life Data Analysis", href: "/life-data", icon: LineChart },
-      { name: "ALT — Arrhenius", href: "/alt", icon: Thermometer },
+      { name: "FMEA", href: "/fmea", icon: ShieldAlert },
+      { name: "Fault Tree Analysis", href: "/fta", icon: GitFork },
+      { name: "Stress-Strength", href: "/stress-strength", icon: Sigma },
       { name: "S-N Curve Analysis", href: "/sn-analysis", icon: TrendingDown },
     ],
   },
   {
-    label: "Field & Operations",
-    sublabel: "Monitor · Report · Improve",
+    label: "Verification & Validation",
+    sublabel: "Test · Accelerate · Assess",
+    items: [
+      { name: "ALT — Arrhenius", href: "/alt", icon: Thermometer },
+      { name: "Risk Matrix", href: "/risk-matrix", icon: LayoutGrid },
+    ],
+  },
+  {
+    label: "Field & Deployment",
+    sublabel: "Track · Report · Improve",
     items: [
       { name: "FRACAS", href: "/fracas", icon: Activity },
       { name: "Maintainability", href: "/maintainability", icon: Wrench },

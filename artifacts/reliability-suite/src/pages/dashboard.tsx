@@ -4,72 +4,63 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   Activity, AlertCircle, FolderKanban, ShieldAlert,
-  LineChart, GitMerge, Award, BarChart3, FlaskConical, Layers,
-  ArrowRight, AlertTriangle,
+  LineChart, GitMerge, BarChart3, FlaskConical, Layers,
+  ArrowRight, AlertTriangle, GitFork, LayoutGrid, Thermometer, Sigma, Wrench, Rocket,
 } from "lucide-react";
 import { format } from "date-fns";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 
-const BOK_SECTIONS = [
+const DFR_PHASES = [
   {
-    part: "§I",
-    title: "Reliability Fundamentals",
-    color: "border-amber-400/40 bg-amber-50/50 dark:bg-amber-950/20",
-    labelColor: "text-amber-700 dark:text-amber-400",
-    icon: Award,
-    tools: [],
-    gaps: ["Leadership & ethics", "CAPA / RCA", "Cost of poor reliability"],
+    phase: "1",
+    label: "Product Planning",
+    color: "border-violet-400/40 bg-violet-50/50 dark:bg-violet-950/20",
+    labelColor: "text-violet-700 dark:text-violet-400",
+    icon: GitMerge,
+    tools: [
+      { label: "RBD", href: "/rbd", desc: "Reliability modeling, allocation & prediction" },
+      { label: "Life Data Analysis", href: "/life-data", desc: "Reliability history analysis & Weibull fitting" },
+    ],
+    gaps: ["QFD", "Reliability allocation worksheet", "Reliability prediction (MIL-HDBK-217)"],
   },
   {
-    part: "§II",
-    title: "Risk Management",
-    color: "border-orange-400/40 bg-orange-50/50 dark:bg-orange-950/20",
-    labelColor: "text-orange-700 dark:text-orange-400",
+    phase: "2",
+    label: "Design & Development",
+    color: "border-blue-400/40 bg-blue-50/50 dark:bg-blue-950/20",
+    labelColor: "text-blue-700 dark:text-blue-400",
     icon: ShieldAlert,
     tools: [
-      { label: "FMEA", href: "/fmea", desc: "II.B.2 — Failure Modes & Effects Analysis" },
-      { label: "Fault Tree Analysis", href: "/fta", desc: "II.B.1 — Top-down deductive failure analysis" },
-      { label: "Risk Matrix", href: "/risk-matrix", desc: "II.B — Severity × Likelihood risk assessment" },
+      { label: "FMEA", href: "/fmea", desc: "Failure Modes & Effects Analysis" },
+      { label: "Fault Tree Analysis", href: "/fta", desc: "Top-down deductive failure analysis" },
+      { label: "Stress-Strength", href: "/stress-strength", desc: "Stress derating & interference analysis" },
+      { label: "S-N Curve Analysis", href: "/sn-analysis", desc: "Fatigue & degradation modeling" },
     ],
-    gaps: ["Hazard analysis (HAZOP)"],
+    gaps: ["Robust design / Taguchi", "Warranty cost prediction"],
   },
   {
-    part: "§III",
-    title: "Probability & Statistics",
-    color: "border-rose-400/40 bg-rose-50/50 dark:bg-rose-950/20",
-    labelColor: "text-rose-700 dark:text-rose-400",
-    icon: BarChart3,
-    tools: [
-      { label: "Life Data Analysis", href: "/life-data", desc: "III.A.3 — Probability distributions & Weibull" },
-      { label: "FRACAS", href: "/fracas", desc: "III.B.6 — Failure reporting & corrective action" },
-    ],
-    gaps: ["SPC / process capability"],
-  },
-  {
-    part: "§IV",
-    title: "Testing & Modeling",
+    phase: "3",
+    label: "Verification & Validation",
     color: "border-cyan-400/40 bg-cyan-50/50 dark:bg-cyan-950/20",
     labelColor: "text-cyan-700 dark:text-cyan-400",
     icon: FlaskConical,
     tools: [
-      { label: "RBD", href: "/rbd", desc: "IV.C.1 — Reliability block diagrams & models" },
-      { label: "S-N Curve Analysis", href: "/sn-analysis", desc: "IV.C.2/3 — Fatigue & physics-of-failure models" },
-      { label: "ALT — Arrhenius", href: "/alt", desc: "IV.B — Accelerated Life Testing model" },
+      { label: "ALT — Arrhenius", href: "/alt", desc: "Accelerated Life Testing — thermal model" },
+      { label: "Risk Matrix", href: "/risk-matrix", desc: "Risk Analysis — severity × likelihood" },
     ],
-    gaps: ["Qualification testing planning"],
+    gaps: ["Process capability (Cpk)", "Acceptance sampling plans"],
   },
   {
-    part: "§V",
-    title: "Life-Cycle Reliability",
-    color: "border-teal-400/40 bg-teal-50/50 dark:bg-teal-950/20",
-    labelColor: "text-teal-700 dark:text-teal-400",
-    icon: Layers,
+    phase: "4",
+    label: "Field & Deployment",
+    color: "border-emerald-400/40 bg-emerald-50/50 dark:bg-emerald-950/20",
+    labelColor: "text-emerald-700 dark:text-emerald-400",
+    icon: Rocket,
     tools: [
-      { label: "Stress-Strength", href: "/stress-strength", desc: "V.A — Statistical interference analysis" },
-      { label: "Maintainability", href: "/maintainability", desc: "V.C — MTBF · MTTR · Availability" },
+      { label: "FRACAS", href: "/fracas", desc: "Field failure tracking & corrective action" },
+      { label: "Maintainability", href: "/maintainability", desc: "MTBF · MTTR · Availability analysis" },
     ],
-    gaps: ["Design of Experiments (DOE)", "DfR programme planning"],
+    gaps: ["Warranty data analysis", "Six-Sigma process improvement"],
   },
 ];
 
@@ -173,32 +164,32 @@ export default function Dashboard() {
         <div>
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="text-xl font-bold">Tools by ASQ CRE BoK Section</h2>
-              <p className="text-sm text-muted-foreground mt-0.5 font-mono">ReliaSuite coverage mapped to the Certified Reliability Engineer Body of Knowledge</p>
+              <h2 className="text-xl font-bold">Design for Reliability — Toolkit Coverage</h2>
+              <p className="text-sm text-muted-foreground mt-0.5 font-mono">Tools mapped to the DfR product life-cycle process</p>
             </div>
             <button
               onClick={() => navigate("/training")}
               className="flex items-center gap-1.5 text-sm text-primary hover:underline font-medium"
             >
-              CRE Exam Prep <ArrowRight className="w-3.5 h-3.5" />
+              CRE Training <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
-            {BOK_SECTIONS.map(section => {
-              const Icon = section.icon;
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+            {DFR_PHASES.map(phase => {
+              const Icon = phase.icon;
               return (
-                <div key={section.part} className={cn("rounded-xl border p-4 flex flex-col gap-3", section.color)}>
+                <div key={phase.phase} className={cn("rounded-xl border p-4 flex flex-col gap-3", phase.color)}>
                   <div className="flex items-center gap-2">
-                    <Icon className={cn("w-4 h-4 shrink-0", section.labelColor)} />
+                    <Icon className={cn("w-4 h-4 shrink-0", phase.labelColor)} />
                     <div>
-                      <span className={cn("text-[10px] font-mono font-bold", section.labelColor)}>{section.part}</span>
-                      <p className="text-xs font-semibold leading-tight text-foreground">{section.title}</p>
+                      <span className={cn("text-[10px] font-mono font-bold", phase.labelColor)}>Phase {phase.phase}</span>
+                      <p className="text-xs font-semibold leading-tight text-foreground">{phase.label}</p>
                     </div>
                   </div>
 
-                  {section.tools.length > 0 && (
+                  {phase.tools.length > 0 && (
                     <div className="space-y-1.5">
-                      {section.tools.map(tool => (
+                      {phase.tools.map(tool => (
                         <button
                           key={tool.href}
                           onClick={() => navigate(tool.href)}
@@ -214,19 +205,15 @@ export default function Dashboard() {
                     </div>
                   )}
 
-                  {section.gaps.length > 0 && (
+                  {phase.gaps.length > 0 && (
                     <div className="space-y-1 mt-auto">
                       <p className="text-[10px] font-mono uppercase tracking-wide text-muted-foreground flex items-center gap-1">
-                        <AlertTriangle className="w-2.5 h-2.5" /> Not yet covered
+                        <AlertTriangle className="w-2.5 h-2.5" /> Planned
                       </p>
-                      {section.gaps.map(gap => (
+                      {phase.gaps.map(gap => (
                         <p key={gap} className="text-[10px] text-muted-foreground leading-tight pl-1">• {gap}</p>
                       ))}
                     </div>
-                  )}
-
-                  {section.tools.length === 0 && section.gaps.length === 0 && (
-                    <p className="text-xs text-muted-foreground italic">No tools in this section yet.</p>
                   )}
                 </div>
               );
