@@ -17,6 +17,7 @@ import FracasDetail from "@/pages/fracas-detail";
 import SnAnalysisList from "@/pages/sn-analysis";
 import SnAnalysisDetail from "@/pages/sn-analysis-detail";
 import Settings from "@/pages/settings";
+import Training from "@/pages/training";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -45,6 +46,7 @@ function Router() {
       <Route path="/sn-analysis" component={SnAnalysisList} />
       <Route path="/sn-analysis/:id" component={SnAnalysisDetail} />
       <Route path="/settings" component={Settings} />
+      <Route path="/training" component={Training} />
       <Route component={NotFound} />
     </Switch>
   );

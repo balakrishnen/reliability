@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Activity, FolderKanban, LayoutDashboard, LineChart, ShieldAlert, GitMerge, TrendingDown, Settings, Wrench, ChevronDown } from "lucide-react";
+import { Activity, FolderKanban, LayoutDashboard, LineChart, ShieldAlert, GitMerge, TrendingDown, Settings, Wrench, ChevronDown, GraduationCap } from "lucide-react";
 import { SidebarProvider, SidebarTrigger, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +18,7 @@ const toolsNav = [
 ];
 
 const bottomNav = [
+  { name: "Training", href: "/training", icon: GraduationCap },
   { name: "Settings", href: "/settings", icon: Settings },
 ];
 

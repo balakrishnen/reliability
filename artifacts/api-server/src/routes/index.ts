@@ -8,6 +8,7 @@ import fracasRouter from "./fracas";
 import dashboardRouter from "./dashboard";
 import snAnalysisRouter from "./sn-analysis";
 import simulateRouter from "./simulate";
+import trainingRouter from "./training";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(fracasRouter);
 router.use(dashboardRouter);
 router.use(snAnalysisRouter);
 router.use(simulateRouter);
+router.use(trainingRouter);
 
 export default router;
