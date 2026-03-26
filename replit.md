@@ -50,16 +50,29 @@ Every package extends `tsconfig.base.json` which sets `composite: true`. The roo
 
 ## Packages
 
+### `artifacts/py-engine` (Python Compute Engine)
+
+FastAPI service providing Python-powered statistical computations using pylife (Bosch Research).
+
+- Runs on port 8000 (env var `PORT`; API server calls via `PY_ENGINE_URL` defaulting to `http://localhost:8000`)
+- Entry: `main.py` — uvicorn startup
+- Endpoints:
+  - `GET /health` — liveness check
+  - `POST /compute/weibull-mle` — MLE Weibull fitting with censored-data support (scipy)
+  - `POST /compute/sn-curve` — Wöhler S-N curve fitting (pylife `MaxLikeFull`)
+  - `POST /compute/failure-probability` — load-strength failure probability (pylife `FailureProbability`)
+- Key deps: `pylife==2.2.1`, `fastapi`, `uvicorn`, `scipy`, `numpy`, `pandas`
+
 ### `artifacts/reliability-suite` (`@workspace/reliability-suite`)
 
 React + Vite frontend for the Reliability Analysis Suite (dark-mode, professional engineering app).
 
 - Routing: Wouter, all routes declared in `src/App.tsx`
-- Pages: `src/pages/` — dashboard, projects, life-data, life-data-detail, rbd, rbd-detail, fmea, fmea-detail, fracas
+- Pages: `src/pages/` — dashboard, projects, life-data, life-data-detail, rbd, rbd-detail, fmea, fmea-detail, fracas, sn-analysis, sn-analysis-detail
 - Layout: `src/components/layout.tsx` — sidebar + top bar shell wrapping all pages
-- Hooks: `src/hooks/` — thin wrappers around generated API client hooks
-- Data fetching: `@workspace/api-client-react` (generated React Query hooks)
-- Charts: Recharts (reliability curves, probability plots, scatter)
+- Hooks: `src/hooks/` — thin wrappers around generated API client hooks + custom hooks for S-N analysis (`use-sn-analysis.ts`)
+- Data fetching: `@workspace/api-client-react` (generated React Query hooks) + custom fetch hooks for S-N
+- Charts: Recharts (reliability curves, probability plots, scatter, Wöhler S-N log-log)
 
 ### `artifacts/api-server` (`@workspace/api-server`)
 
@@ -75,7 +88,9 @@ Express 5 API server for the Reliability Analysis Suite. Routes live in `src/rou
   - `fmea.ts` — CRUD for studies and failure modes (RPN computed server-side)
   - `fracas.ts` — CRUD for failure reports with lifecycle status
   - `dashboard.ts` — `GET /api/dashboard/summary` (KPI metrics + recent activity)
+  - `sn-analysis.ts` — CRUD + `POST /api/sn-analysis/:id/compute` (pylife MaxLikeFull Wöhler fitting)
 - Math library: `src/lib/reliability-math.ts` — Weibull/Exp/Lognormal/Normal fitting (MLE + RRX)
+- Python integration: `pyWeibullMle()` helper in `life-data.ts` — calls py-engine for Weibull MLE, falls back to TypeScript
 - Depends on: `@workspace/db`, `@workspace/api-zod`
 - `pnpm --filter @workspace/api-server run dev` — run the dev server
 - `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)

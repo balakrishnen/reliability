@@ -10,6 +10,23 @@ import {
 
 const router: IRouter = Router();
 
+const PY_ENGINE = process.env["PY_ENGINE_URL"] ?? "http://localhost:8000";
+
+async function pyWeibullMle(dataPoints: DataPoint[]): Promise<null | Record<string, unknown>> {
+  try {
+    const res = await fetch(`${PY_ENGINE}/compute/weibull-mle`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ points: dataPoints, num_curve_points: 100 }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return null;
+    return await res.json() as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 router.get("/life-data", async (req, res) => {
   const projectId = req.query.projectId ? parseInt(req.query.projectId as string) : undefined;
   const analyses = await db.select().from(lifeDataAnalysesTable)
@@ -104,6 +121,22 @@ router.post("/life-data/:id/compute", async (req, res) => {
     quantity: p.quantity,
   }));
 
+  // For Weibull: delegate to Python engine (MLE with proper censored-data handling via scipy)
+  // Falls back to TypeScript rank regression if Python engine is unavailable
+  if (analysis.distributionType === "weibull") {
+    const pyResult = await pyWeibullMle(dataPoints);
+    if (pyResult) {
+      const beta = pyResult.beta as number;
+      const eta  = pyResult.eta  as number;
+      const mttf = pyResult.mttf as number;
+      await db.update(lifeDataAnalysesTable).set({
+        mttf, beta, eta, mu: null, sigma: null, lambda: null, updatedAt: new Date(),
+      }).where(eq(lifeDataAnalysesTable.id, id));
+      return res.json({ ...pyResult, engine: "pylife/scipy" });
+    }
+  }
+
+  // TypeScript fallback for Weibull and primary path for other distributions
   let params: DistributionParams;
   switch (analysis.distributionType) {
     case "exponential": {
@@ -149,8 +182,6 @@ router.post("/life-data/:id/compute", async (req, res) => {
 
   const updateData: Record<string, number | null> = {
     mttf,
-    b10Life,
-    b50Life,
     beta: params.type === "weibull" ? params.beta : null,
     eta: params.type === "weibull" ? params.eta : null,
     mu: (params.type === "normal" || params.type === "lognormal") ? params.mu : null,
@@ -159,7 +190,7 @@ router.post("/life-data/:id/compute", async (req, res) => {
   };
   await db.update(lifeDataAnalysesTable).set({ ...updateData, updatedAt: new Date() }).where(eq(lifeDataAnalysesTable.id, id));
 
-  const result = {
+  res.json({
     ...(params.type === "weibull" ? { beta: params.beta, eta: params.eta } : {}),
     ...(params.type === "exponential" ? { lambda: params.lambda } : {}),
     ...(params.type === "normal" || params.type === "lognormal" ? { mu: params.mu, sigma: params.sigma } : {}),
@@ -170,9 +201,8 @@ router.post("/life-data/:id/compute", async (req, res) => {
     pdfCurve,
     probabilityPlotPoints,
     fittedLine,
-  };
-
-  res.json(result);
+    engine: "typescript",
+  });
 });
 
 export default router;

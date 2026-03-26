@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Activity, FolderKanban, LayoutDashboard, LineChart, ShieldAlert, GitMerge, Map } from "lucide-react";
+import { Activity, FolderKanban, LayoutDashboard, LineChart, ShieldAlert, GitMerge, Map, TrendingDown } from "lucide-react";
 import { SidebarProvider, SidebarTrigger, Sidebar, SidebarContent, SidebarGroup, SidebarGroupLabel, SidebarGroupContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +10,7 @@ const navigation = [
   { name: "RBD", href: "/rbd", icon: GitMerge },
   { name: "FMEA", href: "/fmea", icon: ShieldAlert },
   { name: "FRACAS", href: "/fracas", icon: Activity },
+  { name: "S-N Curve Analysis", href: "/sn-analysis", icon: TrendingDown },
   { name: "Settings", href: "/settings", icon: Map },
 ];
 

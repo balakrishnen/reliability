@@ -14,6 +14,8 @@ import FmeaList from "@/pages/fmea";
 import FmeaDetail from "@/pages/fmea-detail";
 import FracasList from "@/pages/fracas";
 import FracasDetail from "@/pages/fracas-detail";
+import SnAnalysisList from "@/pages/sn-analysis";
+import SnAnalysisDetail from "@/pages/sn-analysis-detail";
 import Settings from "@/pages/settings";
 import NotFound from "@/pages/not-found";
 
@@ -40,6 +42,8 @@ function Router() {
       <Route path="/fmea/:id" component={FmeaDetail} />
       <Route path="/fracas" component={FracasList} />
       <Route path="/fracas/:id" component={FracasDetail} />
+      <Route path="/sn-analysis" component={SnAnalysisList} />
+      <Route path="/sn-analysis/:id" component={SnAnalysisDetail} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

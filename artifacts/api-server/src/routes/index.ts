@@ -6,6 +6,7 @@ import rbdRouter from "./rbd";
 import fmeaRouter from "./fmea";
 import fracasRouter from "./fracas";
 import dashboardRouter from "./dashboard";
+import snAnalysisRouter from "./sn-analysis";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(rbdRouter);
 router.use(fmeaRouter);
 router.use(fracasRouter);
 router.use(dashboardRouter);
+router.use(snAnalysisRouter);
 
 export default router;

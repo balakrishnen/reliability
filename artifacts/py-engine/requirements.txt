@@ -1,0 +1,7 @@
+pylife==2.2.1
+fastapi
+uvicorn[standard]
+scipy
+numpy
+pandas
+pydantic
