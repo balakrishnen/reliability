@@ -969,32 +969,21 @@ export default function Training() {
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500 pb-12">
         <PageHeader title="Training" subtitle="Reliability engineering courses & quick reference materials" />
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Card className="col-span-1 sm:col-span-2 p-5 bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center shrink-0">
-                <Star className="w-6 h-6 text-primary" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-mono uppercase tracking-widest text-primary mb-1">Overall Progress</p>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-bold">{overallPct}%</span>
-                  <span className="text-sm text-muted-foreground">{completedLessons} / {totalLessons} lessons</span>
-                </div>
-                <Progress value={overallPct} className="h-2 mt-3" />
-              </div>
+        <Card className="p-5 bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center shrink-0">
+              <Star className="w-6 h-6 text-primary" />
             </div>
-          </Card>
-          <Card className="p-5">
-            <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-3">Quick Downloads</p>
-            <div className="space-y-2">
-              <DownloadButton resourceId="dfr-basics" label="DfR Basics Slides" type="pptx" />
-              <DownloadButton resourceId="qt-weibull" label="Weibull++ QR" type="pdf" />
-              <DownloadButton resourceId="qt-blocksim" label="BlockSim QR" type="pdf" />
-              <DownloadButton resourceId="qt-xfmea" label="XFMEA QR" type="pdf" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-mono uppercase tracking-widest text-primary mb-1">Overall Progress</p>
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-bold">{overallPct}%</span>
+                <span className="text-sm text-muted-foreground">{completedLessons} / {totalLessons} lessons</span>
+              </div>
+              <Progress value={overallPct} className="h-2 mt-3" />
             </div>
-          </Card>
-        </div>
+          </div>
+        </Card>
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="bg-secondary/50">
             <TabsTrigger value="all">All Courses</TabsTrigger>
