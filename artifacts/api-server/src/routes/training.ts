@@ -16,7 +16,7 @@ const RESOURCES = [
   { id: "qt-xfmea", filename: "QT_XFMEA_RCM25.pdf", label: "XFMEA / RCM Quick Reference", type: "pdf" },
 ];
 
-router.get("/api/training/resources", (_req, res) => {
+router.get("/training/resources", (_req, res) => {
   const resources = RESOURCES.map(r => ({
     ...r,
     downloadUrl: `/api/training/download/${r.id}`,
@@ -25,7 +25,7 @@ router.get("/api/training/resources", (_req, res) => {
   res.json(resources);
 });
 
-router.get("/api/training/download/:id", (req, res) => {
+router.get("/training/download/:id", (req, res) => {
   const resource = RESOURCES.find(r => r.id === req.params.id);
   if (!resource) return res.status(404).json({ error: "Resource not found" });
 
