@@ -14,6 +14,7 @@ import FmeaList from "@/pages/fmea";
 import FmeaDetail from "@/pages/fmea-detail";
 import FracasList from "@/pages/fracas";
 import FracasDetail from "@/pages/fracas-detail";
+import Settings from "@/pages/settings";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -39,6 +40,7 @@ function Router() {
       <Route path="/fmea/:id" component={FmeaDetail} />
       <Route path="/fracas" component={FracasList} />
       <Route path="/fracas/:id" component={FracasDetail} />
+      <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>
   );
