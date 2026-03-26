@@ -11,7 +11,7 @@ import {
   BookOpen, Download, ExternalLink, FileText, Presentation,
   LineChart, GitMerge, ShieldAlert, Activity, TrendingDown,
   CheckCircle2, Clock, ChevronRight, GraduationCap, Star, ChevronDown,
-  Award, FlaskConical, BarChart3, Layers, Wrench,
+  Award, FlaskConical, BarChart3, Layers, Wrench, LayoutGrid, LayoutList,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -1963,11 +1963,105 @@ function ModuleDetail({ mod, done, toggle, onBack }: { mod: Module; done: Set<st
   );
 }
 
+function CurriculumList({ modules, done, toggle, onOpenModule }: {
+  modules: Module[];
+  done: Set<string>;
+  toggle: (id: string) => void;
+  onOpenModule: (mod: Module) => void;
+}) {
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(modules.map(m => m.id)));
+  const toggleModule = (id: string) => setExpanded(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  return (
+    <div className="space-y-3">
+      {modules.map(mod => {
+        const Icon = mod.icon;
+        const completedCount = mod.lessons.filter(l => done.has(l.id)).length;
+        const pct = Math.round((completedCount / mod.lessons.length) * 100);
+        const isExpanded = expanded.has(mod.id);
+        return (
+          <div key={mod.id} className="rounded-lg border border-border/60 overflow-hidden">
+            <button
+              onClick={() => toggleModule(mod.id)}
+              className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/40 transition-colors bg-card"
+            >
+              <div className={cn("w-7 h-7 rounded-md flex items-center justify-center shrink-0", mod.color)}>
+                <Icon className="w-3.5 h-3.5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-semibold text-sm">{mod.title}</span>
+                  <Badge variant="secondary" className={cn("text-[9px] font-mono shrink-0", LEVEL_COLOR[mod.level])}>
+                    {mod.level}
+                  </Badge>
+                </div>
+                <div className="flex items-center gap-3 mt-0.5">
+                  <span className="text-xs text-muted-foreground">{completedCount}/{mod.lessons.length} lessons</span>
+                  <div className="flex-1 max-w-32">
+                    <Progress value={pct} className="h-1" />
+                  </div>
+                  <span className="text-xs font-mono text-muted-foreground">{pct}%</span>
+                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                    <Clock className="w-3 h-3" />{mod.duration}
+                  </span>
+                </div>
+              </div>
+              <ChevronDown className={cn("w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-200", isExpanded && "rotate-180")} />
+            </button>
+            {isExpanded && (
+              <div className="border-t border-border/40 divide-y divide-border/30">
+                {mod.lessons.map((lesson, idx) => {
+                  const isDone = done.has(lesson.id);
+                  return (
+                    <div key={lesson.id} className={cn(
+                      "flex items-center gap-3 px-4 py-2.5 text-sm group",
+                      isDone ? "bg-emerald-50/60 dark:bg-emerald-950/10" : "bg-card hover:bg-muted/30 transition-colors"
+                    )}>
+                      <button
+                        onClick={() => toggle(lesson.id)}
+                        title={isDone ? "Mark incomplete" : "Mark complete"}
+                        className={cn(
+                          "w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors",
+                          isDone
+                            ? "bg-emerald-500 border-emerald-500 text-white"
+                            : "border-border/60 hover:border-emerald-400"
+                        )}
+                      >
+                        {isDone && <CheckCircle2 className="w-3 h-3" />}
+                      </button>
+                      <span className="w-5 text-xs text-muted-foreground font-mono text-right shrink-0">{idx + 1}</span>
+                      <button
+                        onClick={() => onOpenModule(mod)}
+                        className={cn(
+                          "flex-1 text-left leading-snug transition-colors hover:text-primary",
+                          isDone && "line-through text-muted-foreground"
+                        )}
+                      >
+                        {lesson.title}
+                      </button>
+                      <span className="text-xs text-muted-foreground font-mono shrink-0">{lesson.duration}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function Training() {
   const [selected, setSelected] = useState<Module | null>(null);
   const [section, setSection] = useState<"courses" | "asq">("courses");
   const [tab, setTab] = useState("all");
   const [asqTab, setAsqTab] = useState("all");
+  const [view, setView] = useState<"grid" | "list">("grid");
   const { done, toggle } = useProgress();
 
   const allModules = [...MODULES, ...ASQ_MODULES];
@@ -2009,27 +2103,51 @@ export default function Training() {
           </div>
         </Card>
 
-        <div className="flex gap-2 p-1 bg-secondary/50 rounded-lg w-fit">
-          <button
-            onClick={() => setSection("courses")}
-            className={cn(
-              "flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all",
-              section === "courses" ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <BookOpen className="w-4 h-4" />
-            Engineering Courses
-          </button>
-          <button
-            onClick={() => setSection("asq")}
-            className={cn(
-              "flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all",
-              section === "asq" ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Award className="w-4 h-4" />
-            ASQ CRE Exam Prep
-          </button>
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="flex gap-2 p-1 bg-secondary/50 rounded-lg w-fit">
+            <button
+              onClick={() => setSection("courses")}
+              className={cn(
+                "flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all",
+                section === "courses" ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <BookOpen className="w-4 h-4" />
+              Engineering Courses
+            </button>
+            <button
+              onClick={() => setSection("asq")}
+              className={cn(
+                "flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all",
+                section === "asq" ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Award className="w-4 h-4" />
+              ASQ CRE Exam Prep
+            </button>
+          </div>
+          <div className="flex gap-1 p-1 bg-secondary/50 rounded-lg">
+            <button
+              onClick={() => setView("grid")}
+              title="Grid view"
+              className={cn(
+                "p-2 rounded-md transition-all",
+                view === "grid" ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <LayoutGrid className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setView("list")}
+              title="List view"
+              className={cn(
+                "p-2 rounded-md transition-all",
+                view === "list" ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <LayoutList className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {section === "courses" && (
@@ -2041,11 +2159,15 @@ export default function Training() {
               <TabsTrigger value="advanced">Advanced</TabsTrigger>
             </TabsList>
             <TabsContent value={tab} className="mt-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filtered.map(mod => (
-                  <ModuleCard key={mod.id} mod={mod} done={done} onClick={() => setSelected(mod)} />
-                ))}
-              </div>
+              {view === "grid" ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filtered.map(mod => (
+                    <ModuleCard key={mod.id} mod={mod} done={done} onClick={() => setSelected(mod)} />
+                  ))}
+                </div>
+              ) : (
+                <CurriculumList modules={filtered} done={done} toggle={toggle} onOpenModule={setSelected} />
+              )}
             </TabsContent>
           </Tabs>
         )}
@@ -2074,11 +2196,15 @@ export default function Training() {
                 <TabsTrigger value="CRE Part V">Part V</TabsTrigger>
               </TabsList>
               <TabsContent value={asqTab} className="mt-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {asqFiltered.map(mod => (
-                    <ModuleCard key={mod.id} mod={mod} done={done} onClick={() => setSelected(mod)} />
-                  ))}
-                </div>
+                {view === "grid" ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {asqFiltered.map(mod => (
+                      <ModuleCard key={mod.id} mod={mod} done={done} onClick={() => setSelected(mod)} />
+                    ))}
+                  </div>
+                ) : (
+                  <CurriculumList modules={asqFiltered} done={done} toggle={toggle} onOpenModule={setSelected} />
+                )}
               </TabsContent>
             </Tabs>
           </div>
