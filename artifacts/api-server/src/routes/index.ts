@@ -9,6 +9,7 @@ import dashboardRouter from "./dashboard";
 import snAnalysisRouter from "./sn-analysis";
 import simulateRouter from "./simulate";
 import trainingRouter from "./training";
+import calcRouter from "./calc";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(dashboardRouter);
 router.use(snAnalysisRouter);
 router.use(simulateRouter);
 router.use(trainingRouter);
+router.use(calcRouter);
 
 export default router;

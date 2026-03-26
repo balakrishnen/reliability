@@ -16,6 +16,11 @@ import FracasList from "@/pages/fracas";
 import FracasDetail from "@/pages/fracas-detail";
 import SnAnalysisList from "@/pages/sn-analysis";
 import SnAnalysisDetail from "@/pages/sn-analysis-detail";
+import FaultTreeAnalysis from "@/pages/fta";
+import RiskMatrix from "@/pages/risk-matrix";
+import AltPage from "@/pages/alt";
+import StressStrength from "@/pages/stress-strength";
+import Maintainability from "@/pages/maintainability";
 import Settings from "@/pages/settings";
 import Training from "@/pages/training";
 import NotFound from "@/pages/not-found";
@@ -45,6 +50,11 @@ function Router() {
       <Route path="/fracas/:id" component={FracasDetail} />
       <Route path="/sn-analysis" component={SnAnalysisList} />
       <Route path="/sn-analysis/:id" component={SnAnalysisDetail} />
+      <Route path="/fta" component={FaultTreeAnalysis} />
+      <Route path="/risk-matrix" component={RiskMatrix} />
+      <Route path="/alt" component={AltPage} />
+      <Route path="/stress-strength" component={StressStrength} />
+      <Route path="/maintainability" component={Maintainability} />
       <Route path="/settings" component={Settings} />
       <Route path="/training" component={Training} />
       <Route component={NotFound} />

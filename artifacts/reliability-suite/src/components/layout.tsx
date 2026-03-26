@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Activity, FolderKanban, LayoutDashboard, LineChart, ShieldAlert, GitMerge, TrendingDown, Settings, Wrench, ChevronDown, GraduationCap } from "lucide-react";
-import { SidebarProvider, SidebarTrigger, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from "@/components/ui/sidebar";
+import {
+  Activity, FolderKanban, LayoutDashboard, LineChart, ShieldAlert,
+  GitMerge, TrendingDown, Settings, ChevronDown, GraduationCap,
+  GitFork, LayoutGrid, Thermometer, Sigma, Wrench,
+} from "lucide-react";
+import {
+  SidebarProvider, SidebarTrigger, Sidebar, SidebarContent,
+  SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton,
+} from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
 const mainNav = [
@@ -9,13 +16,44 @@ const mainNav = [
   { name: "Projects", href: "/projects", icon: FolderKanban },
 ];
 
-const toolsNav = [
-  { name: "Life Data Analysis", href: "/life-data", icon: LineChart },
-  { name: "RBD", href: "/rbd", icon: GitMerge },
-  { name: "FMEA", href: "/fmea", icon: ShieldAlert },
-  { name: "FRACAS", href: "/fracas", icon: Activity },
-  { name: "S-N Curve Analysis", href: "/sn-analysis", icon: TrendingDown },
+const phases = [
+  {
+    label: "Design & Risk",
+    sublabel: "Identify · Analyse · Mitigate",
+    items: [
+      { name: "FMEA", href: "/fmea", icon: ShieldAlert },
+      { name: "Fault Tree Analysis", href: "/fta", icon: GitFork },
+      { name: "Risk Matrix", href: "/risk-matrix", icon: LayoutGrid },
+    ],
+  },
+  {
+    label: "System Modeling",
+    sublabel: "Model · Predict · Allocate",
+    items: [
+      { name: "RBD", href: "/rbd", icon: GitMerge },
+      { name: "Stress-Strength", href: "/stress-strength", icon: Sigma },
+    ],
+  },
+  {
+    label: "Testing & Life Data",
+    sublabel: "Test · Fit · Extrapolate",
+    items: [
+      { name: "Life Data Analysis", href: "/life-data", icon: LineChart },
+      { name: "ALT — Arrhenius", href: "/alt", icon: Thermometer },
+      { name: "S-N Curve Analysis", href: "/sn-analysis", icon: TrendingDown },
+    ],
+  },
+  {
+    label: "Field & Operations",
+    sublabel: "Monitor · Report · Improve",
+    items: [
+      { name: "FRACAS", href: "/fracas", icon: Activity },
+      { name: "Maintainability", href: "/maintainability", icon: Wrench },
+    ],
+  },
 ];
+
+const allToolHrefs = phases.flatMap(p => p.items.map(i => i.href));
 
 const bottomNav = [
   { name: "Training", href: "/training", icon: GraduationCap },
@@ -25,24 +63,54 @@ const bottomNav = [
 function NavItem({ item, location }: { item: { name: string; href: string; icon: React.ElementType }; location: string }) {
   const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
   return (
-    <SidebarMenuItem key={item.name}>
+    <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={isActive} className={cn(
         "transition-all duration-200 ease-in-out hover:bg-secondary/50",
         isActive ? "bg-primary/10 text-primary font-medium shadow-sm" : "text-muted-foreground"
       )}>
-        <Link href={item.href} className="flex items-center gap-3 py-2.5 px-3 rounded-lg">
+        <Link href={item.href} className="flex items-center gap-3 py-2 px-3 rounded-lg">
           <item.icon className={cn("w-4 h-4 shrink-0", isActive ? "text-primary" : "text-muted-foreground")} />
-          <span>{item.name}</span>
+          <span className="text-sm">{item.name}</span>
         </Link>
       </SidebarMenuButton>
     </SidebarMenuItem>
   );
 }
 
+function PhaseSection({ phase, location }: { phase: typeof phases[0]; location: string }) {
+  const isAnyActive = phase.items.some(i => location === i.href || (i.href !== "/" && location.startsWith(i.href)));
+  const [open, setOpen] = useState(isAnyActive);
+
+  return (
+    <div className="mb-1">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className={cn(
+          "w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-mono uppercase tracking-widest transition-colors",
+          isAnyActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
+        )}
+      >
+        <span className="flex-1 text-left leading-tight">
+          <span className="block font-bold">{phase.label}</span>
+        </span>
+        <ChevronDown className={cn("w-3 h-3 transition-transform duration-200 shrink-0", open && "rotate-180")} />
+      </button>
+
+      <div className={cn(
+        "overflow-hidden transition-all duration-200 ease-in-out",
+        open ? "max-h-64 opacity-100" : "max-h-0 opacity-0"
+      )}>
+        <div className="pl-2 border-l border-border/50 ml-4 mt-0.5 space-y-0.5">
+          {phase.items.map(item => <NavItem key={item.href} item={item} location={location} />)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function AppSidebar() {
   const [location] = useLocation();
-  const anyToolActive = toolsNav.some(item => location === item.href || (item.href !== "/" && location.startsWith(item.href)));
-  const [toolsOpen, setToolsOpen] = useState(anyToolActive);
+  const anyToolActive = allToolHrefs.some(h => location === h || (h !== "/" && location.startsWith(h)));
 
   return (
     <Sidebar className="border-r border-border/50 bg-card">
@@ -64,34 +132,14 @@ function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <SidebarGroup className="mt-2">
+        <SidebarGroup className="mt-2 flex-1 overflow-y-auto">
           <SidebarGroupContent>
-            <SidebarMenu className="px-3">
-              <SidebarMenuItem>
-                <button
-                  onClick={() => setToolsOpen(o => !o)}
-                  className={cn(
-                    "w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-mono uppercase tracking-widest transition-colors",
-                    anyToolActive
-                      ? "text-primary"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <Wrench className="w-3.5 h-3.5 shrink-0" />
-                  <span className="flex-1 text-left">Tools</span>
-                  <ChevronDown className={cn("w-3.5 h-3.5 transition-transform duration-200", toolsOpen && "rotate-180")} />
-                </button>
-              </SidebarMenuItem>
-
-              <div className={cn(
-                "overflow-hidden transition-all duration-200 ease-in-out",
-                toolsOpen ? "max-h-96 opacity-100" : "max-h-0 opacity-0"
-              )}>
-                <div className="pl-2 border-l border-border/50 ml-4 mt-0.5 space-y-0.5">
-                  {toolsNav.map(item => <NavItem key={item.href} item={item} location={location} />)}
-                </div>
-              </div>
-            </SidebarMenu>
+            <div className="px-3 py-1">
+              <p className="text-[9px] font-mono uppercase tracking-widest text-muted-foreground/60 px-3 mb-2">Reliability Toolkit</p>
+              {phases.map(phase => (
+                <PhaseSection key={phase.label} phase={phase} location={location} />
+              ))}
+            </div>
           </SidebarGroupContent>
         </SidebarGroup>
 

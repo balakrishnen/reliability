@@ -19,7 +19,7 @@ const BOK_SECTIONS = [
     labelColor: "text-amber-700 dark:text-amber-400",
     icon: Award,
     tools: [],
-    gaps: ["Leadership & ethics", "Basic terminology", "CAPA / RCA", "Cost of poor reliability", "Six Sigma"],
+    gaps: ["Leadership & ethics", "CAPA / RCA", "Cost of poor reliability"],
   },
   {
     part: "§II",
@@ -27,8 +27,12 @@ const BOK_SECTIONS = [
     color: "border-orange-400/40 bg-orange-50/50 dark:bg-orange-950/20",
     labelColor: "text-orange-700 dark:text-orange-400",
     icon: ShieldAlert,
-    tools: [{ label: "FMEA", href: "/fmea", desc: "II.B.2 — Failure Modes & Effects Analysis" }],
-    gaps: ["Fault Tree Analysis (FTA)", "Hazard analysis", "Risk matrix"],
+    tools: [
+      { label: "FMEA", href: "/fmea", desc: "II.B.2 — Failure Modes & Effects Analysis" },
+      { label: "Fault Tree Analysis", href: "/fta", desc: "II.B.1 — Top-down deductive failure analysis" },
+      { label: "Risk Matrix", href: "/risk-matrix", desc: "II.B — Severity × Likelihood risk assessment" },
+    ],
+    gaps: ["Hazard analysis (HAZOP)"],
   },
   {
     part: "§III",
@@ -37,10 +41,10 @@ const BOK_SECTIONS = [
     labelColor: "text-rose-700 dark:text-rose-400",
     icon: BarChart3,
     tools: [
-      { label: "Life Data Analysis", href: "/life-data", desc: "III.A.3 — Probability distributions & sampling" },
+      { label: "Life Data Analysis", href: "/life-data", desc: "III.A.3 — Probability distributions & Weibull" },
       { label: "FRACAS", href: "/fracas", desc: "III.B.6 — Failure reporting & corrective action" },
     ],
-    gaps: ["SPC / process capability", "Confidence intervals"],
+    gaps: ["SPC / process capability"],
   },
   {
     part: "§IV",
@@ -50,9 +54,10 @@ const BOK_SECTIONS = [
     icon: FlaskConical,
     tools: [
       { label: "RBD", href: "/rbd", desc: "IV.C.1 — Reliability block diagrams & models" },
-      { label: "S-N Curve Analysis", href: "/sn-analysis", desc: "IV.C.2/3 — Physics of failure & fatigue models" },
+      { label: "S-N Curve Analysis", href: "/sn-analysis", desc: "IV.C.2/3 — Fatigue & physics-of-failure models" },
+      { label: "ALT — Arrhenius", href: "/alt", desc: "IV.B — Accelerated Life Testing model" },
     ],
-    gaps: ["ALT / HALT planning", "Qualification & demonstration testing", "Degradation testing"],
+    gaps: ["Qualification testing planning"],
   },
   {
     part: "§V",
@@ -60,8 +65,11 @@ const BOK_SECTIONS = [
     color: "border-teal-400/40 bg-teal-50/50 dark:bg-teal-950/20",
     labelColor: "text-teal-700 dark:text-teal-400",
     icon: Layers,
-    tools: [],
-    gaps: ["Stress-strength analysis", "Design of Experiments (DOE)", "Maintainability analysis", "DfR programme planning"],
+    tools: [
+      { label: "Stress-Strength", href: "/stress-strength", desc: "V.A — Statistical interference analysis" },
+      { label: "Maintainability", href: "/maintainability", desc: "V.C — MTBF · MTTR · Availability" },
+    ],
+    gaps: ["Design of Experiments (DOE)", "DfR programme planning"],
   },
 ];
 
