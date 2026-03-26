@@ -240,4 +240,12 @@
     background: hsl(var(--border));
     border-radius: 3px;
   }
+  /* Hide scrollbar while preserving scroll behavior */
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
 }

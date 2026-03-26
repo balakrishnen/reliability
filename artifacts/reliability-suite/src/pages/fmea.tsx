@@ -24,17 +24,20 @@ const COLUMNS: ColDef<Study>[] = [
     key: "systemName",
     header: "System",
     sortValue: r => r.systemName ?? "",
+    hideOnMobile: true,
     cell: r => <span className="text-sm text-muted-foreground">{r.systemName}</span>,
   },
   {
     key: "revision",
     header: "Rev",
+    hideOnMobile: true,
     cell: r => <span className="font-mono text-xs font-bold">{r.revision}</span>,
   },
   {
     key: "failureModeCount",
     header: "Failure Modes",
     sortValue: r => r.failureModeCount ?? 0,
+    hideOnMobile: true,
     cell: r => <span className="font-mono text-xs">{r.failureModeCount ?? 0}</span>,
   },
   {
@@ -43,7 +46,7 @@ const COLUMNS: ColDef<Study>[] = [
     sortValue: r => r.highRpnCount ?? 0,
     cell: r =>
       (r.highRpnCount ?? 0) > 0 ? (
-        <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive border border-destructive/20 text-xs font-mono font-medium">
+        <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive border border-destructive/20 text-xs font-mono font-medium whitespace-nowrap">
           {r.highRpnCount} Critical
         </span>
       ) : (
@@ -54,6 +57,7 @@ const COLUMNS: ColDef<Study>[] = [
     key: "updatedAt",
     header: "Updated",
     sortValue: r => r.updatedAt,
+    hideOnMobile: true,
     cell: r => <span className="font-mono text-xs text-muted-foreground">{format(new Date(r.updatedAt), "yyyy-MM-dd")}</span>,
   },
 ];

@@ -20,11 +20,11 @@ function projectColumns(onDelete: (id: number) => void): ColDef<Project>[] {
       header: "Project Name",
       sortValue: r => r.name,
       cell: r => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <BarChart3 className="w-4 h-4 text-primary/60 shrink-0" />
-          <div>
-            <span className="font-medium group-hover:text-primary transition-colors">{r.name}</span>
-            {r.description && <p className="text-xs text-muted-foreground mt-0.5">{r.description}</p>}
+          <div className="min-w-0">
+            <span className="font-medium group-hover:text-primary transition-colors block truncate">{r.name}</span>
+            {r.description && <p className="text-xs text-muted-foreground mt-0.5 truncate">{r.description}</p>}
           </div>
         </div>
       ),
@@ -34,7 +34,7 @@ function projectColumns(onDelete: (id: number) => void): ColDef<Project>[] {
       header: "Status",
       sortValue: r => r.status ?? "",
       cell: r => (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20 capitalize">
+        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20 capitalize whitespace-nowrap">
           {r.status}
         </span>
       ),
@@ -42,6 +42,7 @@ function projectColumns(onDelete: (id: number) => void): ColDef<Project>[] {
     {
       key: "items",
       header: "Items",
+      hideOnMobile: true,
       cell: r => (
         <div className="flex gap-3 text-xs text-muted-foreground font-mono">
           <span title="Life Data Analyses">A: {r.analysesCount ?? 0}</span>
@@ -55,7 +56,8 @@ function projectColumns(onDelete: (id: number) => void): ColDef<Project>[] {
       key: "updatedAt",
       header: "Updated",
       sortValue: r => r.updatedAt,
-      cell: r => <span className="font-mono text-xs text-muted-foreground">{format(new Date(r.updatedAt), "yyyy-MM-dd")}</span>,
+      hideOnMobile: true,
+      cell: r => <span className="font-mono text-xs text-muted-foreground whitespace-nowrap">{format(new Date(r.updatedAt), "yyyy-MM-dd")}</span>,
     },
   ];
 }
@@ -137,7 +139,7 @@ export default function Projects() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 transition-opacity"
+              className="h-8 w-8 text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 transition-opacity"
               onClick={e => {
                 e.stopPropagation();
                 if (confirm("Delete project and all its data?")) deleteProject({ id: r.id });

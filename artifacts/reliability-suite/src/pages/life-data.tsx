@@ -25,17 +25,20 @@ const COLUMNS: ColDef<Analysis>[] = [
     key: "distributionType",
     header: "Distribution",
     sortValue: r => r.distributionType,
+    hideOnMobile: true,
     cell: r => <span className="font-mono text-xs capitalize">{r.distributionType}</span>,
   },
   {
     key: "estimationMethod",
     header: "Method",
+    hideOnMobile: true,
     cell: r => <span className="font-mono text-xs uppercase">{r.estimationMethod}</span>,
   },
   {
     key: "dataPointCount",
     header: "Points",
     sortValue: r => r.dataPointCount ?? 0,
+    hideOnMobile: true,
     cell: r => <span className="font-mono text-xs">{r.dataPointCount ?? 0}</span>,
   },
   {
@@ -52,6 +55,7 @@ const COLUMNS: ColDef<Analysis>[] = [
     key: "updatedAt",
     header: "Updated",
     sortValue: r => r.updatedAt,
+    hideOnMobile: true,
     cell: r => <span className="font-mono text-xs text-muted-foreground">{format(new Date(r.updatedAt), "yyyy-MM-dd")}</span>,
   },
 ];

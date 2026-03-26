@@ -76,7 +76,7 @@ function StatusBadge({ status }: { status: string }) {
     closed: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400",
   };
   return (
-    <span className={cn("px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider font-bold border", styles[status] ?? styles.open)}>
+    <span className={cn("px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider font-bold border whitespace-nowrap", styles[status] ?? styles.open)}>
       {status.replace("_", " ")}
     </span>
   );
@@ -88,12 +88,6 @@ const STATUS_COLORS: Record<string, string> = {
   corrective_action: "#3b82f6",
   verification: "#a855f7",
   closed: "#22c55e",
-};
-
-const SEVERITY_COLORS: Record<string, string> = {
-  critical: "#ef4444",
-  major: "#f97316",
-  minor: "#3b82f6",
 };
 
 type Report = NonNullable<ReturnType<typeof useListFracasReports>["data"]>[number];
@@ -112,8 +106,9 @@ const COLUMNS: ColDef<Report>[] = [
     key: "reportNumber",
     header: "Report #",
     sortValue: r => r.reportNumber ?? "",
+    hideOnMobile: true,
     cell: r => <span className="font-mono text-xs font-bold text-muted-foreground">{r.reportNumber}</span>,
-    headerClassName: "w-32",
+    headerClassName: "w-28",
   },
   {
     key: "title",
@@ -132,7 +127,7 @@ const COLUMNS: ColDef<Report>[] = [
     sortValue: r => r.severity ?? "",
     cell: r => (
       <span className={cn(
-        "text-xs font-mono font-bold",
+        "text-xs font-mono font-bold whitespace-nowrap",
         r.severity === "critical" ? "text-red-500 dark:text-red-400" :
         r.severity === "major" ? "text-orange-500 dark:text-orange-400" : "text-blue-500 dark:text-blue-400"
       )}>
@@ -150,8 +145,9 @@ const COLUMNS: ColDef<Report>[] = [
     key: "failureDate",
     header: "Date",
     sortValue: r => r.failureDate ?? "",
+    hideOnMobile: true,
     cell: r => (
-      <span className="font-mono text-xs text-muted-foreground">
+      <span className="font-mono text-xs text-muted-foreground whitespace-nowrap">
         {r.failureDate ? format(new Date(r.failureDate), "MMM d, yyyy") : "—"}
       </span>
     ),
@@ -160,6 +156,7 @@ const COLUMNS: ColDef<Report>[] = [
     key: "assignedTo",
     header: "Assigned To",
     sortValue: r => r.assignedTo ?? "",
+    hideOnMobile: true,
     cell: r => <span className="font-mono text-xs text-muted-foreground">{r.assignedTo || "—"}</span>,
   },
 ];
@@ -230,15 +227,15 @@ export default function FracasList() {
                     <label className="text-sm font-medium">Description</label>
                     <Textarea value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} placeholder="Detailed failure description..." required />
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2 col-span-2 sm:col-span-1">
                     <label className="text-sm font-medium">System Affected</label>
                     <Input value={formData.system} onChange={e => setFormData({ ...formData, system: e.target.value })} placeholder="e.g. Landing Gear" required />
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2 col-span-2 sm:col-span-1">
                     <label className="text-sm font-medium">Date of Failure</label>
                     <Input type="date" value={formData.failureDate} onChange={e => setFormData({ ...formData, failureDate: e.target.value })} required />
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2 col-span-2 sm:col-span-1">
                     <label className="text-sm font-medium">Severity</label>
                     <Select value={formData.severity} onValueChange={v => setFormData({ ...formData, severity: v })}>
                       <SelectTrigger><SelectValue /></SelectTrigger>

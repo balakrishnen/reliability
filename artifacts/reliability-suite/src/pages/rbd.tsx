@@ -23,6 +23,7 @@ const COLUMNS: ColDef<Diagram>[] = [
     key: "blockCount",
     header: "Blocks",
     sortValue: r => r.blockCount ?? 0,
+    hideOnMobile: true,
     cell: r => <span className="font-mono text-xs">{r.blockCount ?? 0}</span>,
   },
   {
@@ -39,6 +40,7 @@ const COLUMNS: ColDef<Diagram>[] = [
     key: "systemMttf",
     header: "System MTTF",
     sortValue: r => r.systemMttf ?? 0,
+    hideOnMobile: true,
     cell: r => (
       <span className="font-mono text-xs text-primary font-semibold">
         {r.systemMttf ? r.systemMttf.toFixed(2) : "--"}

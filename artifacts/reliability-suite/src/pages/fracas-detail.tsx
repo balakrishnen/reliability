@@ -71,20 +71,22 @@ export default function FracasDetail() {
   return (
     <Layout>
       <div className="space-y-6 animate-in fade-in pb-20">
-        <div className="flex items-center gap-4">
-          <Link href="/fracas" className="p-2 rounded-lg hover:bg-secondary/50 text-muted-foreground transition-colors">
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
-          <div className="flex-1">
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-sm text-muted-foreground">{report.reportNumber}</span>
-              <SeverityBadge severity={report.severity} />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+          <div className="flex items-start gap-3 flex-1 min-w-0">
+            <Link href="/fracas" className="p-2 rounded-lg hover:bg-secondary/50 text-muted-foreground transition-colors shrink-0 mt-0.5">
+              <ArrowLeft className="w-5 h-5" />
+            </Link>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-mono text-sm text-muted-foreground">{report.reportNumber}</span>
+                <SeverityBadge severity={report.severity} />
+              </div>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight mt-1 leading-tight">{report.title}</h1>
+              <p className="text-muted-foreground font-mono text-sm mt-0.5">{report.system}{report.subsystem && ` › ${report.subsystem}`}</p>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight mt-1">{report.title}</h1>
-            <p className="text-muted-foreground font-mono text-sm mt-0.5">{report.system}{report.subsystem && ` › ${report.subsystem}`}</p>
           </div>
           {form && (
-            <Button onClick={handleSave} disabled={isUpdating} className="bg-primary text-primary-foreground shadow-lg shadow-primary/20">
+            <Button onClick={handleSave} disabled={isUpdating} className="bg-primary text-primary-foreground shadow-sm self-start sm:shrink-0">
               <Save className="w-4 h-4 mr-2" />{isUpdating ? "Saving..." : "Save Changes"}
             </Button>
           )}
@@ -92,15 +94,15 @@ export default function FracasDetail() {
 
         <Card className="p-5 border-border/50 shadow-md">
           <h3 className="text-sm font-semibold mb-4 text-muted-foreground font-mono uppercase tracking-wider">Lifecycle Status</h3>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1">
             {LIFECYCLE.map((step, i) => {
               const Icon = step.icon;
               const isActive = i === currentStepIndex;
               const isPast = i < currentStepIndex;
               return (
-                <div key={step.key} className="flex items-center gap-2 flex-1">
+                <div key={step.key} className="flex items-center gap-1.5 flex-1 min-w-[90px]">
                   <div className={cn(
-                    "flex-1 flex flex-col items-center gap-1.5 p-3 rounded-lg border transition-all",
+                    "flex-1 flex flex-col items-center gap-1.5 p-2.5 rounded-lg border transition-all",
                     isActive ? step.bg : isPast ? "bg-secondary/20 border-border/30" : "bg-transparent border-border/20 opacity-40"
                   )}>
                     <Icon className={cn("w-5 h-5", isActive ? step.color : isPast ? "text-muted-foreground" : "text-muted-foreground/40")} />
