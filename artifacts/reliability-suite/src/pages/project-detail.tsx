@@ -85,7 +85,7 @@ export default function ProjectDetail() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
             { label: "Life Data", value: analyses?.length || 0, icon: LineChart, color: "text-cyan-400", bg: "bg-cyan-500/10 border-cyan-500/20" },
-            { label: "RBD Diagrams", value: rbds?.length || 0, icon: GitMerge, color: "text-violet-400", bg: "bg-violet-500/10 border-violet-500/20" },
+            { label: "RBD Diagrams", value: rbds?.length || 0, icon: GitMerge, color: "text-blue-500", bg: "bg-blue-500/10 border-blue-500/20" },
             { label: "FMEA Studies", value: fmeas?.length || 0, icon: ShieldAlert, color: "text-orange-400", bg: "bg-orange-500/10 border-orange-500/20" },
             { label: "FRACAS Reports", value: fracas?.length || 0, icon: Activity, color: "text-red-400", bg: "bg-red-500/10 border-red-500/20" },
           ].map(({ label, value, icon: Icon, color, bg }) => (
@@ -131,7 +131,7 @@ export default function ProjectDetail() {
           <SectionCard
             title="Reliability Block Diagrams"
             icon={GitMerge}
-            color="text-violet-400"
+            color="text-blue-500"
             items={rbds}
             onOpen={(id) => navigate(`/rbd/${id}`)}
             emptyText="No RBDs in this project."
@@ -140,7 +140,7 @@ export default function ProjectDetail() {
                 <div className="font-medium text-sm text-foreground truncate">{item.name}</div>
                 <div className="text-xs text-muted-foreground font-mono mt-0.5">
                   {item.blockCount} blocks
-                  {item.systemReliability && <span className="ml-2 text-violet-400/80">R(t): {(item.systemReliability * 100).toFixed(2)}%</span>}
+                  {item.systemReliability && <span className="ml-2 text-blue-500/80">R(t): {(item.systemReliability * 100).toFixed(2)}%</span>}
                   {item.systemMttf && <span className="ml-2">MTTF: {item.systemMttf.toFixed(0)}h</span>}
                 </div>
               </div>

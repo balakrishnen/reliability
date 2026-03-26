@@ -70,7 +70,7 @@ function StatusBadge({ status }: { status: string }) {
     open: "bg-red-500/10 text-red-400 border-red-500/20",
     investigating: "bg-orange-500/10 text-orange-400 border-orange-500/20",
     corrective_action: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-    verification: "bg-purple-500/10 text-purple-400 border-purple-500/20",
+    verification: "bg-blue-500/10 text-blue-500 border-blue-500/20",
     closed: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
   };
   return (

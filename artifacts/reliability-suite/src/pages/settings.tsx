@@ -1,8 +1,12 @@
 import { Layout } from "@/components/layout";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, Clock, Sparkles, ChevronDown, ChevronRight } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CheckCircle2, Clock, Sparkles, ChevronDown, ChevronRight, Moon, Sun, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
+import { useTheme } from "@/hooks/useTheme";
 
 type Status = "done" | "planned" | "in-progress";
 
@@ -158,18 +162,18 @@ const MODULES: Module[] = [
 const STATUS_CONFIG: Record<Status, { label: string; color: string; icon: React.ReactNode }> = {
   done: {
     label: "Done",
-    color: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
-    icon: <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />,
+    color: "text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-500/10 dark:border-emerald-500/20",
+    icon: <CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" />,
   },
   "in-progress": {
     label: "In Progress",
-    color: "text-cyan-400 bg-cyan-500/10 border-cyan-500/20",
-    icon: <Clock className="w-4 h-4 text-cyan-400 shrink-0" />,
+    color: "text-blue-600 bg-blue-50 border-blue-200 dark:text-blue-400 dark:bg-blue-500/10 dark:border-blue-500/20",
+    icon: <Clock className="w-4 h-4 text-blue-500 dark:text-blue-400 shrink-0" />,
   },
   planned: {
     label: "Planned",
-    color: "text-violet-400 bg-violet-500/10 border-violet-500/20",
-    icon: <Sparkles className="w-4 h-4 text-violet-400 shrink-0" />,
+    color: "text-blue-500 bg-blue-50 border-blue-200 dark:text-blue-400 dark:bg-blue-500/10 dark:border-blue-500/20",
+    icon: <Sparkles className="w-4 h-4 text-blue-500 dark:text-blue-400 shrink-0" />,
   },
 };
 
@@ -183,16 +187,18 @@ function ModuleCard({ mod }: { mod: Module }) {
   return (
     <div className={cn(
       "rounded-xl border shadow-sm overflow-hidden",
-      isPhase2 ? "border-violet-500/20 bg-violet-500/5" : "border-border/50 bg-card"
+      isPhase2
+        ? "border-blue-200 bg-blue-50/50 dark:border-blue-500/20 dark:bg-blue-500/5"
+        : "border-border bg-card"
     )}>
       <button
-        className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-secondary/30 transition-colors"
+        className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-secondary/50 transition-colors"
         onClick={() => setOpen(o => !o)}
       >
         <div className="flex items-center gap-3 min-w-0">
           {isPhase2
-            ? <Sparkles className="w-4 h-4 text-violet-400 shrink-0" />
-            : <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
+            ? <Sparkles className="w-4 h-4 text-blue-500 shrink-0" />
+            : <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />}
           <span className="font-semibold text-sm truncate">{mod.name}</span>
           {mod.inspiration && (
             <span className="text-xs font-mono text-muted-foreground hidden sm:inline">({mod.inspiration})</span>
@@ -208,7 +214,7 @@ function ModuleCard({ mod }: { mod: Module }) {
             </div>
           )}
           {isPhase2 && (
-            <Badge className="text-xs border border-violet-500/30 bg-violet-500/10 text-violet-300">Phase 2</Badge>
+            <Badge variant="outline" className="text-xs text-blue-600 border-blue-300 bg-blue-50 dark:text-blue-400 dark:border-blue-500/30 dark:bg-blue-500/10">Phase 2</Badge>
           )}
           {open
             ? <ChevronDown className="w-4 h-4 text-muted-foreground" />
@@ -217,11 +223,11 @@ function ModuleCard({ mod }: { mod: Module }) {
       </button>
 
       {open && (
-        <div className="border-t border-border/40 divide-y divide-border/30">
+        <div className="border-t border-border/60 divide-y divide-border/40">
           {mod.requirements.map((req, i) => {
             const cfg = STATUS_CONFIG[req.status];
             return (
-              <div key={i} className="flex items-start gap-3 px-5 py-3 hover:bg-secondary/20 transition-colors">
+              <div key={i} className="flex items-start gap-3 px-5 py-3 hover:bg-secondary/30 transition-colors">
                 <div className="mt-0.5">{cfg.icon}</div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium leading-snug">{req.title}</p>
@@ -237,7 +243,7 @@ function ModuleCard({ mod }: { mod: Module }) {
   );
 }
 
-export default function Settings() {
+function RoadmapTab() {
   const phase1 = MODULES.filter(m => m.phase === 1);
   const phase2 = MODULES.filter(m => m.phase === 2);
 
@@ -248,62 +254,134 @@ export default function Settings() {
   const phase2Total = phase2.flatMap(m => m.requirements).length;
 
   return (
+    <div className="space-y-8">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <Card className="p-4 shadow-sm">
+          <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Total Requirements</p>
+          <p className="text-3xl font-bold mt-1 font-mono">{totalReqs}</p>
+        </Card>
+        <Card className="p-4 shadow-sm border-emerald-200 bg-emerald-50/50 dark:border-emerald-500/20 dark:bg-emerald-500/5">
+          <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Phase 1 Delivered</p>
+          <p className="text-3xl font-bold mt-1 font-mono text-emerald-600 dark:text-emerald-400">{phase1Done}</p>
+          <div className="w-full h-1 rounded-full bg-secondary mt-2 overflow-hidden">
+            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.round((phase1Done / phase1Total) * 100)}%` }} />
+          </div>
+        </Card>
+        <Card className="p-4 shadow-sm border-blue-200 bg-blue-50/50 dark:border-blue-500/20 dark:bg-blue-500/5">
+          <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Phase 2 Planned</p>
+          <p className="text-3xl font-bold mt-1 font-mono text-blue-600 dark:text-blue-400">{phase2Total}</p>
+        </Card>
+        <Card className="p-4 shadow-sm">
+          <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Overall Progress</p>
+          <p className="text-3xl font-bold mt-1 font-mono">{Math.round((totalDone / totalReqs) * 100)}%</p>
+          <div className="w-full h-1 rounded-full bg-secondary mt-2 overflow-hidden">
+            <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round((totalDone / totalReqs) * 100)}%` }} />
+          </div>
+        </Card>
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center gap-3">
+          <div className="h-px flex-1 bg-emerald-200 dark:bg-emerald-500/20" />
+          <span className="text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">Phase 1 — Core Modules</span>
+          <div className="h-px flex-1 bg-emerald-200 dark:bg-emerald-500/20" />
+        </div>
+        <div className="space-y-3">
+          {phase1.map(mod => <ModuleCard key={mod.name} mod={mod} />)}
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center gap-3">
+          <div className="h-px flex-1 bg-blue-200 dark:bg-blue-500/20" />
+          <span className="text-xs font-mono font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-widest">Phase 2 — AI Agentic Features</span>
+          <div className="h-px flex-1 bg-blue-200 dark:bg-blue-500/20" />
+        </div>
+        <div className="space-y-3">
+          {phase2.map(mod => <ModuleCard key={mod.name} mod={mod} />)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AppSettingsTab() {
+  const { isDark, toggle } = useTheme();
+
+  return (
+    <div className="space-y-6 max-w-2xl">
+      <Card className="p-6 shadow-sm">
+        <h3 className="font-semibold text-base mb-1">Appearance</h3>
+        <p className="text-sm text-muted-foreground mb-5">Customize how ReliaSuite looks on your device.</p>
+
+        <div className="flex items-center justify-between py-4 border-b border-border/60">
+          <div className="flex items-center gap-3">
+            {isDark
+              ? <Moon className="w-5 h-5 text-blue-500" />
+              : <Sun className="w-5 h-5 text-amber-500" />}
+            <div>
+              <p className="text-sm font-medium">Dark Mode</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Switch between light and dark interface</p>
+            </div>
+          </div>
+          <Switch checked={isDark} onCheckedChange={toggle} />
+        </div>
+
+        <div className="flex items-center justify-between py-4">
+          <div className="flex items-center gap-3">
+            <Info className="w-5 h-5 text-muted-foreground" />
+            <div>
+              <p className="text-sm font-medium">Current Theme</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{isDark ? "Dark — navy & blue engineering palette" : "Light — white & blue branding"}</p>
+            </div>
+          </div>
+          <Badge variant="outline" className="font-mono text-xs">{isDark ? "dark" : "light"}</Badge>
+        </div>
+      </Card>
+
+      <Card className="p-6 shadow-sm">
+        <h3 className="font-semibold text-base mb-1">Application</h3>
+        <p className="text-sm text-muted-foreground mb-5">Version and build information.</p>
+
+        <div className="space-y-3 font-mono text-sm">
+          {[
+            { label: "Version", value: "1.0.0-beta" },
+            { label: "Build", value: "Phase 1 Complete" },
+            { label: "Modules", value: "Life Data · RBD · FMEA · FRACAS" },
+            { label: "Standard", value: "MIL-STD-1629A · IEC 60812" },
+          ].map(({ label, value }) => (
+            <div key={label} className="flex items-center justify-between py-2 border-b border-border/40 last:border-0">
+              <span className="text-muted-foreground text-xs uppercase tracking-wider">{label}</span>
+              <span className="text-xs font-medium">{value}</span>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+export default function Settings() {
+  return (
     <Layout>
-      <div className="space-y-8">
+      <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Roadmap</h1>
-          <p className="text-muted-foreground mt-1 font-mono text-sm">Requirements tracker — Phase 1 delivered · Phase 2 planned</p>
+          <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+          <p className="text-muted-foreground mt-1 font-mono text-sm">App preferences and feature roadmap</p>
         </div>
 
-        {/* Summary KPIs */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="rounded-xl border border-border/50 bg-card p-4 shadow-sm">
-            <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Total Requirements</p>
-            <p className="text-3xl font-bold mt-1 font-mono">{totalReqs}</p>
-          </div>
-          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 shadow-sm">
-            <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Phase 1 Delivered</p>
-            <p className="text-3xl font-bold mt-1 font-mono text-emerald-400">{phase1Done}</p>
-            <div className="w-full h-1 rounded-full bg-secondary mt-2 overflow-hidden">
-              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.round((phase1Done / phase1Total) * 100)}%` }} />
-            </div>
-          </div>
-          <div className="rounded-xl border border-violet-500/20 bg-violet-500/5 p-4 shadow-sm">
-            <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Phase 2 Planned</p>
-            <p className="text-3xl font-bold mt-1 font-mono text-violet-400">{phase2Total}</p>
-          </div>
-          <div className="rounded-xl border border-border/50 bg-card p-4 shadow-sm">
-            <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Overall Progress</p>
-            <p className="text-3xl font-bold mt-1 font-mono">{Math.round((totalDone / totalReqs) * 100)}%</p>
-            <div className="w-full h-1 rounded-full bg-secondary mt-2 overflow-hidden">
-              <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round((totalDone / totalReqs) * 100)}%` }} />
-            </div>
-          </div>
-        </div>
-
-        {/* Phase 1 */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-3">
-            <div className="h-px flex-1 bg-emerald-500/20" />
-            <span className="text-xs font-mono font-semibold text-emerald-400 uppercase tracking-widest">Phase 1 — Core Modules</span>
-            <div className="h-px flex-1 bg-emerald-500/20" />
-          </div>
-          <div className="space-y-3">
-            {phase1.map(mod => <ModuleCard key={mod.name} mod={mod} />)}
-          </div>
-        </div>
-
-        {/* Phase 2 */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-3">
-            <div className="h-px flex-1 bg-violet-500/20" />
-            <span className="text-xs font-mono font-semibold text-violet-400 uppercase tracking-widest">Phase 2 — AI Agentic Features</span>
-            <div className="h-px flex-1 bg-violet-500/20" />
-          </div>
-          <div className="space-y-3">
-            {phase2.map(mod => <ModuleCard key={mod.name} mod={mod} />)}
-          </div>
-        </div>
+        <Tabs defaultValue="app">
+          <TabsList className="mb-6">
+            <TabsTrigger value="app">App Settings</TabsTrigger>
+            <TabsTrigger value="roadmap">Roadmap</TabsTrigger>
+          </TabsList>
+          <TabsContent value="app">
+            <AppSettingsTab />
+          </TabsContent>
+          <TabsContent value="roadmap">
+            <RoadmapTab />
+          </TabsContent>
+        </Tabs>
       </div>
     </Layout>
   );

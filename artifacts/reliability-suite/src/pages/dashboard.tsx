@@ -57,8 +57,8 @@ export default function Dashboard() {
                 value={(summary.totalAnalyses + summary.totalRbdDiagrams).toString()} 
                 subtitle="Life Data & RBDs"
                 icon={AlertCircle}
-                color="text-purple-400"
-                bg="bg-purple-400/10"
+                color="text-blue-500"
+                bg="bg-blue-500/10 border-blue-500/20"
               />
             </div>
 

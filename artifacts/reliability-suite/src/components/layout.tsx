@@ -10,7 +10,7 @@ const navigation = [
   { name: "RBD", href: "/rbd", icon: GitMerge },
   { name: "FMEA", href: "/fmea", icon: ShieldAlert },
   { name: "FRACAS", href: "/fracas", icon: Activity },
-  { name: "Roadmap", href: "/settings", icon: Map },
+  { name: "Settings", href: "/settings", icon: Map },
 ];
 
 function AppSidebar() {
