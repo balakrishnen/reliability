@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from "@/components/ui/input";
 import { Plus, FlaskConical } from "lucide-react";
 import { useSimulate } from "@/hooks/use-simulate";
+import { ProductPlanningBanner } from "@/components/dfr-dd-banner";
 
 type Diagram = NonNullable<ReturnType<typeof useListRbdDiagrams>["data"]>[number];
 
@@ -70,6 +71,7 @@ export default function RbdList() {
   return (
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500">
+        <ProductPlanningBanner activeHref="/rbd" />
         <PageHeader
           title="Reliability Block Diagrams"
           subtitle="System configuration modeling"

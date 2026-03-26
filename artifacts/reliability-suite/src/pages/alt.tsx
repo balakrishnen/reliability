@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Thermometer, Calculator, Info, FlaskConical } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { VVBanner } from "@/components/dfr-dd-banner";
 
 interface AltResult {
   accelerationFactor: number;
@@ -80,6 +81,7 @@ export default function AltPage() {
   return (
     <Layout>
       <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <VVBanner activeHref="/alt" />
         <div>
           <div className="flex items-center gap-3 mb-1">
             <Thermometer className="w-6 h-6 text-primary" />

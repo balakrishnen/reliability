@@ -6,6 +6,7 @@ import { Layout } from "@/components/layout";
 import { DataTable, ColDef, FilterTab } from "@/components/data-table";
 import { PageHeader } from "@/components/page-header";
 import { StatCard } from "@/components/stat-card";
+import { FieldBanner } from "@/components/dfr-dd-banner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -208,6 +209,7 @@ export default function FracasList() {
   return (
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500 pb-12">
+        <FieldBanner activeHref="/fracas" />
         <PageHeader
           title="FRACAS"
           subtitle="Failure Reporting & Corrective Action System"

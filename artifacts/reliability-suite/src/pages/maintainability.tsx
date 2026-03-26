@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Wrench, Plus, Trash2, Calculator, BarChart3, CheckCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FieldBanner } from "@/components/dfr-dd-banner";
 
 interface Component {
   id: string;
@@ -98,6 +99,7 @@ export default function Maintainability() {
   return (
     <Layout>
       <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <FieldBanner activeHref="/maintainability" />
         <div>
           <div className="flex items-center gap-3 mb-1">
             <Wrench className="w-6 h-6 text-primary" />

@@ -12,6 +12,7 @@ import {
   LineChart, GitMerge, ShieldAlert, Activity, TrendingDown,
   CheckCircle2, Clock, ChevronRight, GraduationCap, Star, ChevronDown,
   Award, FlaskConical, BarChart3, Layers, Wrench, LayoutGrid, LayoutList,
+  Map, GitFork, Sigma, Thermometer, Target, Search, Lightbulb, ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -2058,7 +2059,7 @@ function CurriculumList({ modules, done, toggle, onOpenModule }: {
 
 export default function Training() {
   const [selected, setSelected] = useState<Module | null>(null);
-  const [section, setSection] = useState<"courses" | "asq">("courses");
+  const [section, setSection] = useState<"process" | "courses" | "asq">("process");
   const [tab, setTab] = useState("all");
   const [asqTab, setAsqTab] = useState("all");
   const [view, setView] = useState<"grid" | "list">("grid");
@@ -2106,6 +2107,16 @@ export default function Training() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex gap-2 p-1 bg-secondary/50 rounded-lg w-fit">
             <button
+              onClick={() => setSection("process")}
+              className={cn(
+                "flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all",
+                section === "process" ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Map className="w-4 h-4" />
+              Process Map
+            </button>
+            <button
               onClick={() => setSection("courses")}
               className={cn(
                 "flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all",
@@ -2149,6 +2160,162 @@ export default function Training() {
             </button>
           </div>
         </div>
+
+        {section === "process" && (
+          <div className="space-y-6 animate-in fade-in duration-500">
+            <div className="rounded-xl border border-primary/20 bg-gradient-to-br from-primary/5 to-primary/10 p-6">
+              <div className="flex items-start gap-4">
+                <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
+                  <Map className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <p className="text-[10px] font-mono uppercase tracking-widest text-primary mb-1">DfR Lifecycle</p>
+                  <h2 className="text-xl font-bold mb-2">Design for Reliability — Full Process Map</h2>
+                  <p className="text-sm text-muted-foreground leading-relaxed max-w-3xl">
+                    Reliability must be built in from the start. Each phase of the product lifecycle has a defined 3-step subprocess and a specific set of tools.
+                    Lessons learned in the field feed back into the next product's planning phase, creating a continuous improvement loop.
+                    Use this map as your guide as a new practitioner.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto pb-2">
+              <div className="flex gap-0 min-w-[900px]">
+                {[
+                  {
+                    num: "1", label: "Product Planning", sublabel: "Define · Model · Allocate",
+                    headerColor: "bg-blue-600", borderColor: "border-blue-200 dark:border-blue-900/50", bgColor: "bg-blue-50/50 dark:bg-blue-950/20",
+                    steps: [
+                      { num: "1", label: "Define Requirements", icon: Target, color: "text-blue-700 dark:text-blue-300", numBg: "bg-blue-600",
+                        desc: "Translate customer needs into measurable reliability targets — MTBF, B10 life, mission environment.",
+                        tools: [] as { label: string; href: string }[],
+                        note: "Inputs: customer usage data, competitive benchmarks, warranty history." },
+                      { num: "2", label: "Model the System", icon: GitMerge, color: "text-blue-700 dark:text-blue-300", numBg: "bg-blue-600",
+                        desc: "Build a Reliability Block Diagram — model redundancy and failure logic.",
+                        tools: [{ label: "RBD", href: "/rbd" }] as { label: string; href: string }[], note: "" },
+                      { num: "3", label: "Allocate & Validate", icon: LineChart, color: "text-blue-700 dark:text-blue-300", numBg: "bg-blue-600",
+                        desc: "Break system target to components; validate feasibility against historical Weibull data.",
+                        tools: [{ label: "Life Data Analysis", href: "/life-data" }] as { label: string; href: string }[], note: "" },
+                    ],
+                  },
+                  {
+                    num: "2", label: "Design & Development", sublabel: "Identify · Understand · Remove",
+                    headerColor: "bg-amber-500", borderColor: "border-amber-200 dark:border-amber-900/50", bgColor: "bg-amber-50/50 dark:bg-amber-950/20",
+                    steps: [
+                      { num: "1", label: "Identify Failure Modes", icon: Search, color: "text-amber-700 dark:text-amber-300", numBg: "bg-amber-500",
+                        desc: "Discover failure modes early — in design, not in the customer's home.",
+                        tools: [{ label: "FMEA", href: "/fmea" }, { label: "FTA", href: "/fta" }] as { label: string; href: string }[], note: "" },
+                      { num: "2", label: "Understand Failure Modes", icon: Lightbulb, color: "text-amber-700 dark:text-amber-300", numBg: "bg-amber-500",
+                        desc: "Physics of failure, root cause analysis, stress/strength dynamics.",
+                        tools: [{ label: "Stress-Strength", href: "/stress-strength" }, { label: "S-N Curve", href: "/sn-analysis" }] as { label: string; href: string }[], note: "" },
+                      { num: "3", label: "Remove Failure Modes", icon: Wrench, color: "text-amber-700 dark:text-amber-300", numBg: "bg-amber-500",
+                        desc: "Material selection, design guidelines, and engineering corrective actions.",
+                        tools: [] as { label: string; href: string }[],
+                        note: "Corrective actions tracked later in FRACAS (Phase 4)." },
+                    ],
+                  },
+                  {
+                    num: "3", label: "Verification & Validation", sublabel: "Plan · Test · Demonstrate",
+                    headerColor: "bg-violet-600", borderColor: "border-violet-200 dark:border-violet-900/50", bgColor: "bg-violet-50/50 dark:bg-violet-950/20",
+                    steps: [
+                      { num: "1", label: "Plan Tests", icon: LayoutGrid, color: "text-violet-700 dark:text-violet-300", numBg: "bg-violet-600",
+                        desc: "Select stress type, severity, sample size, confidence targets. Prioritize by risk.",
+                        tools: [{ label: "Risk Matrix", href: "/risk-matrix" }] as { label: string; href: string }[], note: "" },
+                      { num: "2", label: "Execute Tests", icon: FlaskConical, color: "text-violet-700 dark:text-violet-300", numBg: "bg-violet-600",
+                        desc: "Run accelerated life tests, collect failure data at elevated stress conditions.",
+                        tools: [{ label: "ALT — Arrhenius", href: "/alt" }] as { label: string; href: string }[], note: "" },
+                      { num: "3", label: "Demonstrate Compliance", icon: CheckCircle2, color: "text-violet-700 dark:text-violet-300", numBg: "bg-violet-600",
+                        desc: "Project field life, compute B-life with confidence bounds vs. Phase 1 requirements.",
+                        tools: [{ label: "ALT", href: "/alt" }, { label: "Risk Matrix", href: "/risk-matrix" }] as { label: string; href: string }[], note: "" },
+                    ],
+                  },
+                  {
+                    num: "4", label: "Field & Deployment", sublabel: "Report · Analyze · Correct",
+                    headerColor: "bg-emerald-600", borderColor: "border-emerald-200 dark:border-emerald-900/50", bgColor: "bg-emerald-50/50 dark:bg-emerald-950/20",
+                    steps: [
+                      { num: "1", label: "Report", icon: Activity, color: "text-emerald-700 dark:text-emerald-300", numBg: "bg-emerald-600",
+                        desc: "Capture every field failure: symptom, conditions, timing, and cost impact.",
+                        tools: [{ label: "FRACAS", href: "/fracas" }] as { label: string; href: string }[], note: "" },
+                      { num: "2", label: "Analyze", icon: Lightbulb, color: "text-emerald-700 dark:text-emerald-300", numBg: "bg-emerald-600",
+                        desc: "Root cause, MTTR/MTBF trending, fleet availability impact.",
+                        tools: [{ label: "Maintainability", href: "/maintainability" }] as { label: string; href: string }[], note: "" },
+                      { num: "3", label: "Correct & Prevent", icon: CheckCircle2, color: "text-emerald-700 dark:text-emerald-300", numBg: "bg-emerald-600",
+                        desc: "Implement fixes, close the FRACAS loop, and verify recurrence rate drops.",
+                        tools: [{ label: "FRACAS", href: "/fracas" }] as { label: string; href: string }[],
+                        note: "Lessons feed back into Phase 1 for the next product generation." },
+                    ],
+                  },
+                ].map((phase, pi, arr) => (
+                  <div key={phase.num} className="flex items-stretch">
+                    <div className={cn("rounded-xl border flex-1 overflow-hidden min-w-[210px]", phase.borderColor, phase.bgColor)}>
+                      <div className={cn("px-4 py-3 text-white", phase.headerColor)}>
+                        <p className="text-[10px] font-mono uppercase tracking-widest opacity-80">Phase {phase.num}</p>
+                        <p className="text-sm font-bold leading-tight">{phase.label}</p>
+                        <p className="text-[10px] opacity-75 mt-0.5">{phase.sublabel}</p>
+                      </div>
+                      <div className="p-3 space-y-3">
+                        {phase.steps.map(step => {
+                          const StepIcon = step.icon;
+                          return (
+                            <div key={step.num} className="bg-background/70 rounded-lg p-2.5 border border-border/40">
+                              <div className="flex items-center gap-1.5 mb-1.5">
+                                <span className={cn("w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center shrink-0 text-white", step.numBg)}>
+                                  {step.num}
+                                </span>
+                                <span className={cn("text-[11px] font-bold", step.color)}>{step.label}</span>
+                              </div>
+                              <p className="text-[10px] text-muted-foreground leading-snug mb-1.5">{step.desc}</p>
+                              {step.tools.length > 0 && (
+                                <div className="flex flex-wrap gap-1">
+                                  {step.tools.map(t => (
+                                    <a key={t.href} href={t.href} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-background border border-border/60 hover:border-primary/40 transition-colors">
+                                      {t.label}
+                                      <ArrowRight className="w-2 h-2 opacity-40" />
+                                    </a>
+                                  ))}
+                                </div>
+                              )}
+                              {step.note && <p className="text-[9px] text-muted-foreground italic mt-1">{step.note}</p>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    {pi < arr.length - 1 && (
+                      <div className="flex items-center justify-center w-8 shrink-0">
+                        <ArrowRight className="w-5 h-5 text-muted-foreground/40" />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-dashed border-primary/30 bg-primary/5 px-6 py-3 flex items-center gap-3">
+              <div className="flex-1 border-t border-dashed border-primary/30" />
+              <div className="text-center shrink-0">
+                <p className="text-[10px] font-mono uppercase tracking-widest text-primary">Lessons Learned Feedback Loop</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">Field failure data → Phase 1 Requirements for the next product generation</p>
+              </div>
+              <div className="flex-1 border-t border-dashed border-primary/30" />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                { phase: "Product Planning", insight: "Start with a reliability target before any design work. A Weibull fit from a similar legacy product is your best baseline.", color: "text-blue-700 dark:text-blue-300", bg: "bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800/50" },
+                { phase: "Design & Development", insight: "The cost to fix a failure mode grows 10× at each subsequent phase. An FMEA before hardware is your cheapest insurance.", color: "text-amber-700 dark:text-amber-300", bg: "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/50" },
+                { phase: "Verification & Validation", insight: "Accelerated tests must trigger the same failure mechanism that field conditions produce — not a different one at higher stress.", color: "text-violet-700 dark:text-violet-300", bg: "bg-violet-50 dark:bg-violet-950/30 border-violet-200 dark:border-violet-800/50" },
+                { phase: "Field & Deployment", insight: "A closed FRACAS loop is worth more than any single tool. If failures aren't reported, they can't be fixed in the next generation.", color: "text-emerald-700 dark:text-emerald-300", bg: "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/50" },
+              ].map(card => (
+                <div key={card.phase} className={cn("rounded-lg border p-4", card.bg)}>
+                  <p className={cn("text-[10px] font-mono uppercase tracking-widest mb-2", card.color)}>{card.phase}</p>
+                  <p className="text-xs text-foreground leading-relaxed">{card.insight}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {section === "courses" && (
           <Tabs value={tab} onValueChange={setTab}>

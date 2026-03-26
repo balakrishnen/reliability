@@ -1,66 +1,51 @@
 import { Link } from "wouter";
-import { ShieldAlert, GitFork, Sigma, TrendingDown, ArrowRight, Lightbulb, Search, Wrench } from "lucide-react";
+import {
+  ShieldAlert, GitFork, Sigma, TrendingDown,
+  ArrowRight, Lightbulb, Search, Wrench,
+  GitMerge, LineChart, Thermometer, LayoutGrid,
+  Activity, Target, FlaskConical, CheckCircle2,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const STEPS = [
-  {
-    num: "1",
-    label: "Identify Failure Modes",
-    color: "border-blue-300/60 bg-blue-50 dark:bg-blue-950/30 dark:border-blue-800/50",
-    labelColor: "text-blue-700 dark:text-blue-300",
-    numBg: "bg-blue-600 text-white",
-    icon: Search,
-    desc: "Discover failure modes early — in design, not in the customer's home.",
-    tools: [
-      { label: "FMEA", href: "/fmea", icon: ShieldAlert },
-      { label: "Fault Tree Analysis", href: "/fta", icon: GitFork },
-    ],
-  },
-  {
-    num: "2",
-    label: "Understand Failure Modes",
-    color: "border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800/50",
-    labelColor: "text-amber-700 dark:text-amber-300",
-    numBg: "bg-amber-500 text-white",
-    icon: Lightbulb,
-    desc: "Physics of failure, root cause analysis, and stress/strength dynamics.",
-    tools: [
-      { label: "Stress-Strength", href: "/stress-strength", icon: Sigma },
-      { label: "S-N Curve", href: "/sn-analysis", icon: TrendingDown },
-    ],
-  },
-  {
-    num: "3",
-    label: "Remove Failure Modes",
-    color: "border-emerald-300/60 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800/50",
-    labelColor: "text-emerald-700 dark:text-emerald-300",
-    numBg: "bg-emerald-600 text-white",
-    icon: Wrench,
-    desc: "Material selection, design guidelines, and engineering corrective actions.",
-    tools: [],
-    note: "Corrective actions tracked in FRACAS (Field & Deployment phase)",
-  },
-];
+interface StepTool {
+  label: string;
+  href: string;
+  icon: React.ElementType;
+}
 
-interface Props {
+interface PhaseStep {
+  num: string;
+  label: string;
+  color: string;
+  labelColor: string;
+  numBg: string;
+  icon: React.ElementType;
+  desc: string;
+  tools: StepTool[];
+  note?: string;
+}
+
+interface PhaseBannerProps {
+  phaseLabel: string;
+  title: string;
+  tagline: string;
+  steps: PhaseStep[];
   activeHref?: string;
 }
 
-export function DfrDdBanner({ activeHref }: Props) {
+function PhaseBanner({ phaseLabel, title, tagline, steps, activeHref }: PhaseBannerProps) {
   return (
     <div className="rounded-xl border border-border/50 bg-card p-4 shadow-sm">
       <div className="flex items-center justify-between mb-3">
         <div>
-          <p className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">DfR · Phase 2</p>
-          <h3 className="text-sm font-bold text-foreground">Design Development Workflow</h3>
+          <p className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">{phaseLabel}</p>
+          <h3 className="text-sm font-bold text-foreground">{title}</h3>
         </div>
-        <p className="text-[11px] text-muted-foreground max-w-xs text-right hidden md:block leading-snug">
-          Most cost-effective to remove failure modes here — not in V&amp;V or production.
-        </p>
+        <p className="text-[11px] text-muted-foreground max-w-xs text-right hidden md:block leading-snug">{tagline}</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {STEPS.map((step, i) => {
+        {steps.map((step, i) => {
           const Icon = step.icon;
           return (
             <div key={step.num} className="flex gap-3">
@@ -98,7 +83,7 @@ export function DfrDdBanner({ activeHref }: Props) {
                   <p className="text-[10px] text-muted-foreground italic leading-snug pt-0.5">{step.note}</p>
                 )}
               </div>
-              {i < STEPS.length - 1 && (
+              {i < steps.length - 1 && (
                 <div className="hidden md:flex items-center text-muted-foreground/40 shrink-0 mt-1">
                   <span className="text-lg font-light">+</span>
                 </div>
@@ -110,3 +95,173 @@ export function DfrDdBanner({ activeHref }: Props) {
     </div>
   );
 }
+
+const PRODUCT_PLANNING_STEPS: PhaseStep[] = [
+  {
+    num: "1", label: "Define Requirements",
+    color: "border-blue-300/60 bg-blue-50 dark:bg-blue-950/30 dark:border-blue-800/50",
+    labelColor: "text-blue-700 dark:text-blue-300", numBg: "bg-blue-600 text-white",
+    icon: Target,
+    desc: "Translate customer needs into measurable reliability targets — MTBF, B10 life, and mission environment.",
+    tools: [],
+    note: "Use customer usage data & competitor benchmarks as inputs.",
+  },
+  {
+    num: "2", label: "Model the System",
+    color: "border-violet-300/60 bg-violet-50 dark:bg-violet-950/30 dark:border-violet-800/50",
+    labelColor: "text-violet-700 dark:text-violet-300", numBg: "bg-violet-600 text-white",
+    icon: GitMerge,
+    desc: "Build a Reliability Block Diagram — model how subsystem reliabilities combine, define redundancy logic.",
+    tools: [{ label: "RBD", href: "/rbd", icon: GitMerge }],
+  },
+  {
+    num: "3", label: "Allocate & Validate",
+    color: "border-emerald-300/60 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800/50",
+    labelColor: "text-emerald-700 dark:text-emerald-300", numBg: "bg-emerald-600 text-white",
+    icon: LineChart,
+    desc: "Break system targets to component level; validate feasibility using historical failure data and Weibull fits.",
+    tools: [{ label: "Life Data Analysis", href: "/life-data", icon: LineChart }],
+  },
+];
+
+const DESIGN_DEV_STEPS: PhaseStep[] = [
+  {
+    num: "1", label: "Identify Failure Modes",
+    color: "border-blue-300/60 bg-blue-50 dark:bg-blue-950/30 dark:border-blue-800/50",
+    labelColor: "text-blue-700 dark:text-blue-300", numBg: "bg-blue-600 text-white",
+    icon: Search,
+    desc: "Discover failure modes early — in design, not in the customer's home.",
+    tools: [
+      { label: "FMEA", href: "/fmea", icon: ShieldAlert },
+      { label: "Fault Tree Analysis", href: "/fta", icon: GitFork },
+    ],
+  },
+  {
+    num: "2", label: "Understand Failure Modes",
+    color: "border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800/50",
+    labelColor: "text-amber-700 dark:text-amber-300", numBg: "bg-amber-500 text-white",
+    icon: Lightbulb,
+    desc: "Physics of failure, root cause analysis, and stress/strength dynamics.",
+    tools: [
+      { label: "Stress-Strength", href: "/stress-strength", icon: Sigma },
+      { label: "S-N Curve", href: "/sn-analysis", icon: TrendingDown },
+    ],
+  },
+  {
+    num: "3", label: "Remove Failure Modes",
+    color: "border-emerald-300/60 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800/50",
+    labelColor: "text-emerald-700 dark:text-emerald-300", numBg: "bg-emerald-600 text-white",
+    icon: Wrench,
+    desc: "Material selection, design guidelines, and engineering corrective actions.",
+    tools: [],
+    note: "Corrective actions tracked in FRACAS (Field & Deployment phase).",
+  },
+];
+
+const VV_STEPS: PhaseStep[] = [
+  {
+    num: "1", label: "Plan Tests",
+    color: "border-blue-300/60 bg-blue-50 dark:bg-blue-950/30 dark:border-blue-800/50",
+    labelColor: "text-blue-700 dark:text-blue-300", numBg: "bg-blue-600 text-white",
+    icon: LayoutGrid,
+    desc: "Select stress type, severity levels, sample size, and confidence targets. Prioritize by risk score.",
+    tools: [{ label: "Risk Matrix", href: "/risk-matrix", icon: LayoutGrid }],
+  },
+  {
+    num: "2", label: "Execute Tests",
+    color: "border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800/50",
+    labelColor: "text-amber-700 dark:text-amber-300", numBg: "bg-amber-500 text-white",
+    icon: FlaskConical,
+    desc: "Run accelerated life tests. Collect failure data at elevated stress conditions using the Arrhenius model.",
+    tools: [{ label: "ALT — Arrhenius", href: "/alt", icon: Thermometer }],
+  },
+  {
+    num: "3", label: "Demonstrate Compliance",
+    color: "border-emerald-300/60 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800/50",
+    labelColor: "text-emerald-700 dark:text-emerald-300", numBg: "bg-emerald-600 text-white",
+    icon: CheckCircle2,
+    desc: "Project field life at use conditions, compute B-life with confidence bounds, compare to Planning requirements.",
+    tools: [
+      { label: "ALT — Arrhenius", href: "/alt", icon: Thermometer },
+      { label: "Risk Matrix", href: "/risk-matrix", icon: LayoutGrid },
+    ],
+  },
+];
+
+const FIELD_STEPS: PhaseStep[] = [
+  {
+    num: "1", label: "Report",
+    color: "border-blue-300/60 bg-blue-50 dark:bg-blue-950/30 dark:border-blue-800/50",
+    labelColor: "text-blue-700 dark:text-blue-300", numBg: "bg-blue-600 text-white",
+    icon: Activity,
+    desc: "Capture every field failure systematically: symptom, conditions, timing, and cost impact.",
+    tools: [{ label: "FRACAS", href: "/fracas", icon: Activity }],
+  },
+  {
+    num: "2", label: "Analyze",
+    color: "border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800/50",
+    labelColor: "text-amber-700 dark:text-amber-300", numBg: "bg-amber-500 text-white",
+    icon: Lightbulb,
+    desc: "Root cause analysis, fleet MTTR/MTBF trending, and availability impact across the installed base.",
+    tools: [{ label: "Maintainability", href: "/maintainability", icon: Wrench }],
+  },
+  {
+    num: "3", label: "Correct & Prevent",
+    color: "border-emerald-300/60 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800/50",
+    labelColor: "text-emerald-700 dark:text-emerald-300", numBg: "bg-emerald-600 text-white",
+    icon: CheckCircle2,
+    desc: "Implement corrective actions, close the FRACAS loop, and feed lessons learned back into the next FMEA.",
+    tools: [{ label: "FRACAS", href: "/fracas", icon: Activity }],
+    note: "Lessons feed back into Product Planning for the next product generation.",
+  },
+];
+
+export function ProductPlanningBanner({ activeHref }: { activeHref?: string }) {
+  return (
+    <PhaseBanner
+      phaseLabel="DfR · Phase 1"
+      title="Product Planning Workflow"
+      tagline="Set targets first — reliability cannot be tested in later."
+      steps={PRODUCT_PLANNING_STEPS}
+      activeHref={activeHref}
+    />
+  );
+}
+
+export function DfrDdBanner({ activeHref }: { activeHref?: string }) {
+  return (
+    <PhaseBanner
+      phaseLabel="DfR · Phase 2"
+      title="Design Development Workflow"
+      tagline="Most cost-effective to remove failure modes here — not in V&V or production."
+      steps={DESIGN_DEV_STEPS}
+      activeHref={activeHref}
+    />
+  );
+}
+
+export function VVBanner({ activeHref }: { activeHref?: string }) {
+  return (
+    <PhaseBanner
+      phaseLabel="DfR · Phase 3"
+      title="Verification & Validation Workflow"
+      tagline="Stress to failure — then project life at use conditions."
+      steps={VV_STEPS}
+      activeHref={activeHref}
+    />
+  );
+}
+
+export function FieldBanner({ activeHref }: { activeHref?: string }) {
+  return (
+    <PhaseBanner
+      phaseLabel="DfR · Phase 4"
+      title="Field & Deployment Workflow"
+      tagline="Closed-loop feedback drives the next generation's reliability."
+      steps={FIELD_STEPS}
+      activeHref={activeHref}
+    />
+  );
+}
+
+export { PRODUCT_PLANNING_STEPS, DESIGN_DEV_STEPS, VV_STEPS, FIELD_STEPS };
