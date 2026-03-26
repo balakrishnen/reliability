@@ -108,8 +108,8 @@ const PRODUCT_PLANNING_STEPS: PhaseStep[] = [
   },
   {
     num: "2", label: "Model the System",
-    color: "border-violet-300/60 bg-violet-50 dark:bg-violet-950/30 dark:border-violet-800/50",
-    labelColor: "text-violet-700 dark:text-violet-300", numBg: "bg-violet-600 text-white",
+    color: "border-teal-300/60 bg-teal-50 dark:bg-teal-950/30 dark:border-teal-800/50",
+    labelColor: "text-teal-700 dark:text-teal-300", numBg: "bg-teal-600 text-white",
     icon: GitMerge,
     desc: "Build a Reliability Block Diagram — model how subsystem reliabilities combine, define redundancy logic.",
     tools: [{ label: "RBD", href: "/rbd", icon: GitMerge }],

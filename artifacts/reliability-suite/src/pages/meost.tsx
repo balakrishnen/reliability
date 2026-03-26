@@ -112,13 +112,14 @@ export default function MeostPage() {
           </p>
         </div>
 
-        <div className="rounded-lg border border-violet-200/60 dark:border-violet-900/40 bg-violet-50/40 dark:bg-violet-950/20 p-4">
+        <div className="rounded-lg border border-teal-200/60 dark:border-teal-900/40 bg-teal-50/40 dark:bg-teal-950/20 p-4">
           <div className="flex items-start gap-2">
-            <Info className="w-4 h-4 text-violet-600 shrink-0 mt-0.5" />
-            <div className="text-xs text-violet-700 dark:text-violet-300 leading-relaxed space-y-1">
+            <Info className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-teal-700 dark:text-teal-300 leading-relaxed space-y-1">
               <p><strong>MEOST (Dr. Keki Bhote, 1990s):</strong> Unlike HALT which steps one stress at a time, MEOST applies all environments simultaneously.
                 Many field failures only occur when multiple stresses combine — MEOST finds these synergistic failure modes that single-environment tests miss.</p>
               <p><strong>Overstress Factor (OSF):</strong> Each environment is stressed beyond its spec limit. The Composite OSF (product of all individual OSFs) should be ≥8× for world-class robustness.</p>
+
             </div>
           </div>
         </div>

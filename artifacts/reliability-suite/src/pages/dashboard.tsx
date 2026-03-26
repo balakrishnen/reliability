@@ -15,8 +15,8 @@ const DFR_PHASES = [
   {
     phase: "1",
     label: "Product Planning",
-    color: "border-violet-400/40 bg-violet-50/50 dark:bg-violet-950/20",
-    labelColor: "text-violet-700 dark:text-violet-400",
+    color: "border-sky-400/40 bg-sky-50/50 dark:bg-sky-950/20",
+    labelColor: "text-sky-700 dark:text-sky-400",
     icon: GitMerge,
     tools: [
       { label: "RBD", href: "/rbd", desc: "Reliability modeling, allocation & prediction" },

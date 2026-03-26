@@ -747,7 +747,7 @@ const MODULES: Module[] = [
 const LEVEL_COLOR: Record<string, string> = {
   Beginner: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400",
   Intermediate: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400",
-  Advanced: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-400",
+  Advanced: "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-400",
   "CRE Part I":   "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400",
   "CRE Part II":  "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400",
   "CRE Part III": "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400",
@@ -2217,15 +2217,15 @@ export default function Training() {
                   },
                   {
                     num: "3", label: "Verification & Validation", sublabel: "Plan · Test · Demonstrate",
-                    headerColor: "bg-violet-600", borderColor: "border-violet-200 dark:border-violet-900/50", bgColor: "bg-violet-50/50 dark:bg-violet-950/20",
+                    headerColor: "bg-teal-600", borderColor: "border-teal-200 dark:border-teal-900/50", bgColor: "bg-teal-50/50 dark:bg-teal-950/20",
                     steps: [
-                      { num: "1", label: "Plan Tests", icon: LayoutGrid, color: "text-violet-700 dark:text-violet-300", numBg: "bg-violet-600",
+                      { num: "1", label: "Plan Tests", icon: LayoutGrid, color: "text-teal-700 dark:text-teal-300", numBg: "bg-teal-600",
                         desc: "Select stress type, severity, sample size, confidence targets. Prioritize by risk.",
                         tools: [{ label: "Risk Matrix", href: "/risk-matrix" }] as { label: string; href: string }[], note: "" },
-                      { num: "2", label: "Execute Tests", icon: FlaskConical, color: "text-violet-700 dark:text-violet-300", numBg: "bg-violet-600",
+                      { num: "2", label: "Execute Tests", icon: FlaskConical, color: "text-teal-700 dark:text-teal-300", numBg: "bg-teal-600",
                         desc: "Apply simultaneous multi-environment stress, then run ALT to quantify field life.",
                         tools: [{ label: "MEOST", href: "/meost" }, { label: "ALT — Arrhenius", href: "/alt" }] as { label: string; href: string }[], note: "" },
-                      { num: "3", label: "Demonstrate Compliance", icon: CheckCircle2, color: "text-violet-700 dark:text-violet-300", numBg: "bg-violet-600",
+                      { num: "3", label: "Demonstrate Compliance", icon: CheckCircle2, color: "text-teal-700 dark:text-teal-300", numBg: "bg-teal-600",
                         desc: "Project field life, compute B-life with confidence bounds vs. Phase 1 requirements.",
                         tools: [{ label: "ALT", href: "/alt" }, { label: "Risk Matrix", href: "/risk-matrix" }] as { label: string; href: string }[], note: "" },
                     ],
@@ -2305,7 +2305,7 @@ export default function Training() {
               {[
                 { phase: "Product Planning", insight: "Start with a reliability target before any design work. A Weibull fit from a similar legacy product is your best baseline.", color: "text-blue-700 dark:text-blue-300", bg: "bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800/50" },
                 { phase: "Design & Development", insight: "The cost to fix a failure mode grows 10× at each subsequent phase. An FMEA before hardware is your cheapest insurance.", color: "text-amber-700 dark:text-amber-300", bg: "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/50" },
-                { phase: "Verification & Validation", insight: "Accelerated tests must trigger the same failure mechanism that field conditions produce — not a different one at higher stress.", color: "text-violet-700 dark:text-violet-300", bg: "bg-violet-50 dark:bg-violet-950/30 border-violet-200 dark:border-violet-800/50" },
+                { phase: "Verification & Validation", insight: "Accelerated tests must trigger the same failure mechanism that field conditions produce — not a different one at higher stress.", color: "text-teal-700 dark:text-teal-300", bg: "bg-teal-50 dark:bg-teal-950/30 border-teal-200 dark:border-teal-800/50" },
                 { phase: "Field & Deployment", insight: "A closed FRACAS loop is worth more than any single tool. If failures aren't reported, they can't be fixed in the next generation.", color: "text-emerald-700 dark:text-emerald-300", bg: "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/50" },
               ].map(card => (
                 <div key={card.phase} className={cn("rounded-lg border p-4", card.bg)}>
