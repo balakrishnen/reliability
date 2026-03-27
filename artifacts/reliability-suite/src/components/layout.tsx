@@ -23,7 +23,6 @@ const phases = [
     sublabel: "Model · Predict · Allocate",
     items: [
       { name: "RBD", href: "/rbd", icon: GitMerge },
-      { name: "Life Data Analysis", href: "/life-data", icon: LineChart },
     ],
   },
   {
@@ -46,6 +45,7 @@ const phases = [
       { name: "ALT — Arrhenius", href: "/alt", icon: Thermometer },
       { name: "Risk Matrix", href: "/risk-matrix", icon: LayoutGrid },
       { name: "Reliability Growth", href: "/reliability-growth", icon: TrendingUp },
+      { name: "Life Data Analysis", href: "/life-data", icon: LineChart },
       { name: "Reliability Demo", href: "/reliability-demo", icon: FlaskConical },
     ],
   },

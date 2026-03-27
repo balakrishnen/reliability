@@ -120,8 +120,9 @@ const PRODUCT_PLANNING_STEPS: PhaseStep[] = [
     color: "border-emerald-300/60 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800/50",
     labelColor: "text-emerald-700 dark:text-emerald-300", numBg: "bg-emerald-600 text-white",
     icon: LineChart,
-    desc: "Break system targets to component level; validate feasibility using historical failure data and Weibull fits.",
-    tools: [{ label: "Life Data Analysis", href: "/life-data", icon: LineChart }],
+    desc: "Break system targets to component level; allocate MTBF budgets to subsystems using the RBD model.",
+    tools: [],
+    note: "Use Weibull Life Data Analysis (V&V phase) to validate allocation feasibility with historical data.",
   },
 ];
 
@@ -178,11 +179,12 @@ const VV_STEPS: PhaseStep[] = [
     color: "border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800/50",
     labelColor: "text-amber-700 dark:text-amber-300", numBg: "bg-amber-500 text-white",
     icon: FlaskConical,
-    desc: "Apply multi-environment stress (MEOST), run ALT to quantify field life, and track reliability growth across test cycles.",
+    desc: "Apply multi-environment stress (MEOST), run ALT to quantify field life, track reliability growth, and fit failure data to a Weibull distribution.",
     tools: [
       { label: "MEOST", href: "/meost", icon: Layers },
       { label: "ALT — Arrhenius", href: "/alt", icon: Thermometer },
       { label: "Reliability Growth", href: "/reliability-growth", icon: TrendingUp },
+      { label: "Life Data Analysis", href: "/life-data", icon: LineChart },
     ],
   },
   {

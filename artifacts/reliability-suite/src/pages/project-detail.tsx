@@ -40,8 +40,9 @@ const DFR_PHASES = [
       {
         label: "Validate Feasibility",
         icon: LineChart,
-        desc: "Fit Weibull to historical data to check if targets are achievable.",
-        tools: [{ label: "Life Data Analysis", href: "/life-data", icon: LineChart }],
+        desc: "Allocate MTBF budgets to subsystems using the RBD model; check targets are achievable.",
+        tools: [],
+        note: "Weibull Life Data Analysis (V&V) validates allocation with test data.",
       },
     ],
   },
@@ -104,11 +105,12 @@ const DFR_PHASES = [
       {
         label: "Execute Tests",
         icon: FlaskConical,
-        desc: "MEOST, ALT, and Crow-AMSAA growth tracking across test cycles.",
+        desc: "MEOST, ALT, Crow-AMSAA growth tracking, and Weibull fitting of failure data across test cycles.",
         tools: [
           { label: "MEOST", href: "/meost", icon: Layers },
           { label: "ALT — Arrhenius", href: "/alt", icon: Thermometer },
           { label: "Reliability Growth", href: "/reliability-growth", icon: TrendingUp },
+          { label: "Life Data Analysis", href: "/life-data", icon: LineChart },
         ],
       },
       {

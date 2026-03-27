@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, FlaskConical } from "lucide-react";
-import { ProductPlanningBanner } from "@/components/dfr-dd-banner";
+import { VVBanner } from "@/components/dfr-dd-banner";
 import { format } from "date-fns";
 import { useSimulate } from "@/hooks/use-simulate";
 
@@ -87,7 +87,7 @@ export default function LifeData() {
   return (
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500">
-        <ProductPlanningBanner activeHref="/life-data" />
+        <VVBanner activeHref="/life-data" />
         <PageHeader
           title="Life Data Analysis"
           subtitle="Weibull++ / Distribution Fitting"
