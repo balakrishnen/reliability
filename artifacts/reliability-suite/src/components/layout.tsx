@@ -13,7 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const mainNav = [
-  { name: "Dashboard", href: "/", icon: LayoutDashboard },
+  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Projects", href: "/projects", icon: FolderKanban },
 ];
 
