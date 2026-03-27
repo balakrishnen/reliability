@@ -23,70 +23,135 @@ function combinations(n: number, k: number): number {
   return Math.round(result);
 }
 
+// ─── FTA Tree Types ────────────────────────────────────────────────────────
+interface FtaTreeNode {
+  id: string;
+  name: string;
+  type: "topEvent" | "intermediate" | "basic";
+  gateType?: "AND" | "OR" | "KofN";
+  k?: number;
+  probability?: number;
+  children: FtaTreeNode[];
+}
+interface FtaAnnotated extends FtaTreeNode {
+  computedProb: number;
+  children: FtaAnnotated[];
+}
+
+function countBits(n: number): number {
+  let c = 0;
+  while (n) { c += n & 1; n >>>= 1; }
+  return c;
+}
+
+function annotateTree(node: FtaTreeNode): FtaAnnotated {
+  if (node.type === "basic" || node.children.length === 0) {
+    const p = Math.min(1, Math.max(0, node.probability ?? 0));
+    return { ...node, probability: p, computedProb: p, children: [] };
+  }
+  const annotatedChildren = node.children.map(annotateTree);
+  const cps = annotatedChildren.map((c) => c.computedProb);
+  let prob = 0;
+  if (node.gateType === "AND") {
+    prob = cps.reduce((a, p) => a * p, 1);
+  } else if (node.gateType === "KofN") {
+    const k = Math.max(1, node.k ?? 1);
+    const n = cps.length;
+    if (n <= 20) {
+      for (let mask = 0; mask < (1 << n); mask++) {
+        if (countBits(mask) >= k) {
+          let term = 1;
+          for (let i = 0; i < n; i++) term *= (mask >> i) & 1 ? cps[i] : 1 - cps[i];
+          prob += term;
+        }
+      }
+      prob = Math.min(1, prob);
+    }
+  } else {
+    prob = cps.length > 0 ? 1 - cps.reduce((a, p) => a * (1 - p), 1) : 0;
+  }
+  return { ...node, children: annotatedChildren, computedProb: prob };
+}
+
+function getBasicEvents(node: FtaAnnotated): Array<{ id: string; name: string; probability: number }> {
+  if (node.type === "basic" || node.children.length === 0) {
+    return [{ id: node.id, name: node.name, probability: node.computedProb }];
+  }
+  return node.children.flatMap(getBasicEvents);
+}
+
+function computeWithOverride(node: FtaTreeNode, evId: string, overrideP: number): number {
+  if (node.type === "basic" || node.children.length === 0) {
+    const p = node.id === evId ? overrideP : Math.min(1, Math.max(0, node.probability ?? 0));
+    return p;
+  }
+  const cps = node.children.map((c) => computeWithOverride(c, evId, overrideP));
+  if (node.gateType === "AND") return cps.reduce((a, p) => a * p, 1);
+  if (node.gateType === "KofN") {
+    const k = Math.max(1, node.k ?? 1);
+    const n = cps.length;
+    let prob = 0;
+    if (n <= 20) {
+      for (let mask = 0; mask < (1 << n); mask++) {
+        if (countBits(mask) >= k) {
+          let term = 1;
+          for (let i = 0; i < n; i++) term *= (mask >> i) & 1 ? cps[i] : 1 - cps[i];
+          prob += term;
+        }
+      }
+    }
+    return Math.min(1, prob);
+  }
+  return cps.length > 0 ? 1 - cps.reduce((a, p) => a * (1 - p), 1) : 0;
+}
+
+function getMCS(node: FtaAnnotated): string[][] {
+  if (node.type === "basic" || node.children.length === 0) return [[node.name]];
+  const childMCS = node.children.map(getMCS);
+  if (node.gateType === "AND") {
+    return crossProductMCS(childMCS);
+  }
+  return childMCS.flat();
+}
+
+function crossProductMCS(sets: string[][][]): string[][] {
+  if (sets.length === 0) return [[]];
+  const [first, ...rest] = sets;
+  const restProd = crossProductMCS(rest);
+  const out: string[][] = [];
+  for (const a of first) {
+    for (const b of restProd) {
+      out.push([...new Set([...a, ...b])]);
+    }
+  }
+  return out;
+}
+
 router.post("/calc/fta", (req, res) => {
-  const { topEvent, gateType, kValue, events } = req.body as {
-    topEvent: string;
-    gateType: "AND" | "OR" | "KofN";
-    kValue?: number;
-    events: Array<{ name: string; probability: number }>;
-  };
+  const { tree } = req.body as { tree: FtaTreeNode };
+  if (!tree) return res.status(400).json({ message: "tree is required." });
 
-  if (!events || events.length === 0) {
-    return res.status(400).json({ message: "At least one basic event is required." });
-  }
+  const annotated = annotateTree(tree);
+  const topProb = annotated.computedProb;
+  const basicEvents = getBasicEvents(annotated);
+  const mcs = getMCS(annotated).slice(0, 50);
 
-  const probs = events.map((e) => Math.min(1, Math.max(0, parseFloat(String(e.probability)))));
-  const n = probs.length;
-
-  let topProbability = 0;
-  let minimalCutSets: string[][] = [];
-
-  if (gateType === "AND") {
-    topProbability = probs.reduce((acc, p) => acc * p, 1);
-    minimalCutSets = [events.map((e) => e.name)];
-  } else if (gateType === "OR") {
-    topProbability = 1 - probs.reduce((acc, p) => acc * (1 - p), 1);
-    minimalCutSets = events.map((e) => [e.name]);
-  } else if (gateType === "KofN") {
-    const k = Math.max(1, Math.min(n, parseInt(String(kValue ?? 1))));
-    topProbability = 0;
-    for (let j = k; j <= n; j++) {
-      let term = combinations(n, j);
-      for (let i = 0; i < j; i++) term *= probs[i] || probs[0];
-      for (let i = j; i < n; i++) term *= 1 - (probs[i] || probs[0]);
-      topProbability += term;
-    }
-    minimalCutSets = [];
-    for (let j = k; j <= n; j++) {
-      const combo = events.slice(0, j).map((e) => e.name);
-      minimalCutSets.push(combo);
-    }
-  }
-
-  const importanceMeasures = events.map((e, idx) => {
-    let birnbaum = 0;
-    const otherProbs = probs.filter((_, i) => i !== idx);
-    if (gateType === "AND") {
-      birnbaum = otherProbs.reduce((acc, p) => acc * p, 1);
-    } else if (gateType === "OR") {
-      birnbaum = otherProbs.reduce((acc, p) => acc * (1 - p), 1);
-    } else {
-      birnbaum = topProbability / probs[idx] || 0;
-    }
-    const criticality = probs[idx] > 0 ? (birnbaum * probs[idx]) / topProbability : 0;
-    return { name: e.name, probability: probs[idx], birnbaum, criticality };
+  const importanceMeasures = basicEvents.map((ev) => {
+    const p1 = computeWithOverride(tree, ev.id, 1);
+    const p0 = computeWithOverride(tree, ev.id, 0);
+    const birnbaum = p1 - p0;
+    const criticality = topProb > 0 ? (birnbaum * ev.probability) / topProb : 0;
+    return { id: ev.id, name: ev.name, probability: ev.probability, birnbaum, criticality };
   });
-
   importanceMeasures.sort((a, b) => b.criticality - a.criticality);
 
   return res.json({
-    topEvent: topEvent || "Top Event",
-    topProbability,
-    topReliability: 1 - topProbability,
-    gateType,
-    minimalCutSets,
+    annotatedTree: annotated,
+    topProbability: topProb,
+    topReliability: 1 - topProb,
+    minimalCutSets: mcs,
     importanceMeasures,
-    eventCount: n,
+    basicEventCount: basicEvents.length,
   });
 });
 
