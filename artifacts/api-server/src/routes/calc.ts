@@ -304,4 +304,264 @@ router.post("/calc/maintainability", (req, res) => {
   });
 });
 
+// ─── Chi-squared and normal quantile helpers ──────────────────────────────────
+
+function normalQuantile(p: number): number {
+  if (p <= 0) return -Infinity;
+  if (p >= 1) return Infinity;
+  const a = [2.515517, 0.802853, 0.010328];
+  const b = [1.432788, 0.189269, 0.001308];
+  const q = p < 0.5 ? p : 1 - p;
+  const t = Math.sqrt(-2 * Math.log(q));
+  const z = t - (a[0] + t * (a[1] + t * a[2])) / (1 + t * (b[0] + t * (b[1] + t * b[2])));
+  return p < 0.5 ? -z : z;
+}
+
+function chiSquaredQuantile(p: number, dof: number): number {
+  const z = normalQuantile(p);
+  const h = 2 / (9 * dof);
+  return dof * Math.pow(1 - h + z * Math.sqrt(h), 3);
+}
+
+// ─── Reliability Growth — Crow-AMSAA ─────────────────────────────────────────
+
+router.post("/calc/reliability-growth", (req, res) => {
+  const { failureTimes, totalTestTime, mtbfGoal } = req.body as {
+    failureTimes: number[];
+    totalTestTime: number;
+    mtbfGoal?: number;
+  };
+
+  if (!failureTimes || failureTimes.length < 2)
+    return res.status(400).json({ message: "At least 2 failure times are required." });
+
+  const times = [...failureTimes].map(t => parseFloat(String(t))).sort((a, b) => a - b);
+  const T = parseFloat(String(totalTestTime));
+  const n = times.length;
+
+  if (isNaN(T) || T <= 0)
+    return res.status(400).json({ message: "Total test time must be positive." });
+  if (times.some(t => isNaN(t) || t <= 0 || t > T))
+    return res.status(400).json({ message: "All failure times must be > 0 and ≤ total test time." });
+
+  // MLE for time-terminated Crow-AMSAA: E[N(t)] = λ·t^β
+  const sumLnRatio = times.reduce((sum, t) => sum + Math.log(T / t), 0);
+  const beta = n / sumLnRatio;
+  const lambda = n / Math.pow(T, beta);
+
+  const mtbfInstantaneous = T / (beta * n);
+  const mtbfCumulative = T / n;
+  const growthOccurring = beta < 1;
+
+  // Fitted curve: 50 evenly spaced time points
+  const fittedPoints = Array.from({ length: 50 }, (_, i) => {
+    const t = (T * (i + 1)) / 50;
+    const ef = lambda * Math.pow(t, beta);
+    return { t: parseFloat(t.toFixed(2)), expectedFailures: parseFloat(ef.toFixed(4)), mtbfInstantaneous: parseFloat((t / (beta * ef)).toFixed(2)) };
+  });
+
+  const observedData = times.map((t, i) => ({ t, failures: i + 1 }));
+
+  // Project time to reach MTBF goal (only if reliability is growing, beta < 1)
+  let timeToGoal: number | null = null;
+  if (mtbfGoal && beta < 1) {
+    const goal = parseFloat(String(mtbfGoal));
+    if (goal > 0) {
+      // MTBFi(t) = 1/(λ·β·t^(β-1)) = goal → t = (1/(goal·λ·β))^(1/(β-1))
+      timeToGoal = Math.pow(1 / (goal * lambda * beta), 1 / (beta - 1));
+    }
+  }
+
+  const interpretation =
+    beta < 0.8 ? `Strong growth (β=${beta.toFixed(3)}) — reliability improving rapidly`
+    : beta < 1.0 ? `Moderate growth (β=${beta.toFixed(3)}) — reliability improving`
+    : beta === 1.0 ? `No growth (β=1.0) — failure rate is constant`
+    : `Reliability degrading (β=${beta.toFixed(3)}) — design worsening`;
+
+  return res.json({ beta, lambda, mtbfInstantaneous, mtbfCumulative, growthOccurring, interpretation, fittedPoints, observedData, timeToGoal, testTime: T, failureCount: n });
+});
+
+// ─── Reliability Prediction — Parts Count (MIL-HDBK-217 style) ───────────────
+
+const PART_CATEGORIES: Record<string, { lambdaBase: number; description: string }> = {
+  "Resistor":         { lambdaBase: 0.001, description: "Fixed resistors, all types" },
+  "Capacitor":        { lambdaBase: 0.010, description: "Fixed capacitors, all types" },
+  "IC — Digital":     { lambdaBase: 0.020, description: "Digital integrated circuits" },
+  "IC — Analog":      { lambdaBase: 0.030, description: "Analog/linear ICs, op-amps" },
+  "Microprocessor":   { lambdaBase: 0.050, description: "Microprocessors, MCUs, DSPs" },
+  "Transistor":       { lambdaBase: 0.004, description: "Bipolar and FET transistors" },
+  "Diode":            { lambdaBase: 0.002, description: "Signal and power diodes" },
+  "Transformer":      { lambdaBase: 0.005, description: "Transformers and inductors" },
+  "Relay":            { lambdaBase: 0.050, description: "Mechanical and solid-state relays" },
+  "Connector":        { lambdaBase: 0.020, description: "Electrical connectors" },
+  "Switch / Button":  { lambdaBase: 0.030, description: "Mechanical switches and push-buttons" },
+  "Motor":            { lambdaBase: 0.100, description: "AC and DC motors" },
+  "Bearing":          { lambdaBase: 0.050, description: "Ball, roller, and plain bearings" },
+  "Seal / Gasket":    { lambdaBase: 0.020, description: "Dynamic and static seals" },
+  "Pump":             { lambdaBase: 0.100, description: "Centrifugal and positive-displacement pumps" },
+  "Valve":            { lambdaBase: 0.050, description: "Solenoid, check, and ball valves" },
+  "Heating Element":  { lambdaBase: 0.020, description: "Resistive heating elements" },
+  "Fan / Blower":     { lambdaBase: 0.030, description: "Fans and small blowers" },
+  "Sensor":           { lambdaBase: 0.020, description: "Temperature, pressure, position sensors" },
+  "PCB Assembly":     { lambdaBase: 0.010, description: "Printed circuit board assembly" },
+  "Belt / Drive":     { lambdaBase: 0.040, description: "Belts, pulleys, and drive mechanisms" },
+  "Control Board":    { lambdaBase: 0.040, description: "Electronic control modules" },
+};
+
+const ENV_FACTORS: Record<string, number> = {
+  "GB — Ground Benign (lab/office)": 1.0,
+  "GF — Ground Fixed (permanent install)": 2.0,
+  "GM — Ground Mobile (vehicle)": 5.0,
+  "NS — Naval Sheltered": 3.0,
+  "AIC — Airborne Inhabited Cargo": 4.0,
+};
+
+const QUALITY_FACTORS: Record<string, number> = {
+  "Military / Space (highest)": 0.5,
+  "Industrial / Automotive": 1.0,
+  "Commercial / Consumer": 2.0,
+  "Lower Commercial (cost-driven)": 5.0,
+};
+
+router.get("/calc/reliability-prediction/categories", (_req, res) => {
+  return res.json({ partCategories: PART_CATEGORIES, environmentFactors: ENV_FACTORS, qualityFactors: QUALITY_FACTORS });
+});
+
+router.post("/calc/reliability-prediction", (req, res) => {
+  const { parts, environment, quality } = req.body as {
+    parts: Array<{ id: string; name: string; partType: string; quantity: number; lambdaOverride?: number }>;
+    environment: string;
+    quality: string;
+  };
+
+  if (!parts || parts.length === 0)
+    return res.status(400).json({ message: "At least one part is required." });
+
+  const piE = ENV_FACTORS[environment] ?? 1.0;
+  const piQ = QUALITY_FACTORS[quality] ?? 1.0;
+
+  let totalLambdaPer10e6 = 0;
+  const partContributions = parts.map(part => {
+    const category = PART_CATEGORIES[part.partType];
+    const lambdaBase = (part.lambdaOverride != null && !isNaN(parseFloat(String(part.lambdaOverride))))
+      ? parseFloat(String(part.lambdaOverride))
+      : (category?.lambdaBase ?? 0.01);
+    const qty = Math.max(1, parseInt(String(part.quantity)) || 1);
+    const partLambda = lambdaBase * piQ * piE * qty;
+    totalLambdaPer10e6 += partLambda;
+    return { id: part.id, name: part.name, partType: part.partType, quantity: qty, lambdaBase, lambdaTotal: partLambda, piE, piQ };
+  });
+
+  partContributions.sort((a, b) => b.lambdaTotal - a.lambdaTotal);
+
+  const withPcts = partContributions.map(p => ({
+    ...p,
+    contributionPct: totalLambdaPer10e6 > 0 ? (p.lambdaTotal / totalLambdaPer10e6) * 100 : 0,
+  }));
+
+  const lambdaPerHour = totalLambdaPer10e6 / 1e6;
+  const mtbfHours = lambdaPerHour > 0 ? 1 / lambdaPerHour : Infinity;
+  const mtbfYears = mtbfHours / 8760;
+
+  return res.json({ totalLambdaPer10e6h: totalLambdaPer10e6, lambdaPerHour, mtbfHours, mtbfYears, environment, quality, piE, piQ, partContributions: withPcts });
+});
+
+// ─── Reliability Demonstration — Test Time / Binomial / Sequential ────────────
+
+router.post("/calc/reliability-demo", (req, res) => {
+  const { mode, mtbfGoal, confidence, maxAllowedFailures, reliabilityGoal, discriminationRatio, producerRisk, consumerRisk } = req.body as {
+    mode: "time-terminated" | "binomial" | "sequential";
+    mtbfGoal?: number;
+    confidence?: number;
+    maxAllowedFailures?: number;
+    reliabilityGoal?: number;
+    discriminationRatio?: number;
+    producerRisk?: number;
+    consumerRisk?: number;
+  };
+
+  const C = parseFloat(String(confidence ?? 0.90));
+  if (isNaN(C) || C <= 0 || C >= 1)
+    return res.status(400).json({ message: "Confidence must be between 0 and 1." });
+
+  // ── Time-terminated: T = χ²(C, 2r+2) × MTBF / 2
+  if (mode === "time-terminated") {
+    const MTBF = parseFloat(String(mtbfGoal));
+    if (isNaN(MTBF) || MTBF <= 0)
+      return res.status(400).json({ message: "MTBF goal must be positive." });
+
+    const rows = Array.from({ length: 6 }, (_, r) => {
+      const dof = 2 * r + 2;
+      const chi2 = chiSquaredQuantile(C, dof);
+      const testTime = (chi2 * MTBF) / 2;
+      return { maxFailures: r, chiSquared: parseFloat(chi2.toFixed(3)), testTime: parseFloat(testTime.toFixed(1)), testTimeYears: parseFloat((testTime / 8760).toFixed(3)) };
+    });
+
+    return res.json({ mode, mtbfGoal: MTBF, confidence: C, rows });
+  }
+
+  // ── Binomial success/failure test: sample size for r allowed failures
+  if (mode === "binomial") {
+    const R = parseFloat(String(reliabilityGoal ?? 0.9));
+    if (isNaN(R) || R <= 0 || R >= 1)
+      return res.status(400).json({ message: "Reliability goal must be between 0 and 1." });
+
+    const rows = Array.from({ length: 4 }, (_, r) => {
+      let n: number;
+      if (r === 0) {
+        n = Math.ceil(Math.log(1 - C) / Math.log(R));
+      } else {
+        // Binary search
+        let lo = r + 1, hi = 100000;
+        while (lo < hi) {
+          const mid = Math.floor((lo + hi) / 2);
+          let prob = 0;
+          for (let k = 0; k <= r; k++) {
+            prob += combinations(mid, k) * Math.pow(1 - R, k) * Math.pow(R, mid - k);
+          }
+          if (prob <= 1 - C) hi = mid;
+          else lo = mid + 1;
+        }
+        n = lo;
+      }
+      return { allowedFailures: r, sampleSize: n };
+    });
+
+    return res.json({ mode, reliabilityGoal: R, confidence: C, rows });
+  }
+
+  // ── Sequential SPRT: accept/reject boundary lines vs cumulative test time
+  if (mode === "sequential") {
+    const MTBF0 = parseFloat(String(mtbfGoal));
+    if (isNaN(MTBF0) || MTBF0 <= 0)
+      return res.status(400).json({ message: "MTBF goal (H₀) must be positive." });
+
+    const dr = parseFloat(String(discriminationRatio ?? 2.0));
+    const alpha = parseFloat(String(producerRisk ?? 0.1));
+    const beta = parseFloat(String(consumerRisk ?? 0.1));
+
+    const MTBF1 = MTBF0 / dr; // MTBF to reject (H₁)
+    const lambda0 = 1 / MTBF0;
+    const lambda1 = 1 / MTBF1;
+
+    const A = Math.log((1 - beta) / alpha);
+    const B = Math.log(beta / (1 - alpha));
+    const logRatio = Math.log(lambda1 / lambda0);
+    const denom = lambda1 - lambda0;
+
+    const boundaryPoints = Array.from({ length: 11 }, (_, r) => ({
+      failures: r,
+      acceptTime: parseFloat(Math.max(0, (B + r * logRatio) / denom).toFixed(1)),
+      rejectTime: parseFloat(Math.max(0, (A + r * logRatio) / denom).toFixed(1)),
+    }));
+
+    const expectedTestTimeAccept = Math.max(0, B / denom);
+    const expectedTestTimeReject = Math.max(0, A / denom);
+
+    return res.json({ mode, mtbfGoal: MTBF0, mtbfReject: MTBF1, discriminationRatio: dr, producerRisk: alpha, consumerRisk: beta, A, B, boundaryPoints, expectedTestTimeAccept, expectedTestTimeReject });
+  }
+
+  return res.status(400).json({ message: "mode must be time-terminated, binomial, or sequential." });
+});
+
 export default router;

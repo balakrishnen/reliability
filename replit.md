@@ -96,12 +96,25 @@ Express 5 API server for the Reliability Analysis Suite. Routes live in `src/rou
 
 React + Vite SPA. Tools organized by DfR lifecycle phase:
 - **Product Planning**: Life Data Analysis (Weibull), RBD, Maintainability
-- **Design & Development**: FMEA, FTA, Stress-Strength, S-N Curve, HALT (Highly Accelerated Life Testing)
-- **Verification & Validation**: MEOST (Multiple Environment OverStress Testing), ALT — Arrhenius, Risk Matrix
+- **Design & Development**: FMEA, FTA, Stress-Strength, S-N Curve, HALT, Reliability Prediction (Parts Count / MIL-HDBK-217 style)
+- **Verification & Validation**: MEOST, ALT — Arrhenius, Risk Matrix, Reliability Growth (Crow-AMSAA), Reliability Demo (Test Time / Binomial / SPRT)
 - **Field & Deployment**: FRACAS, Training hub (Process Map, Courses, ASQ CRE prep)
 
 Phase banners in `dfr-dd-banner.tsx`; sidebar in `layout.tsx`.
 HALT and MEOST are client-side only tools (no DB backend).
+Calc tools (Reliability Growth, Prediction, Demo) use server-side endpoints in `calc.ts`.
+
+**Project Detail Page** (`/projects/:id`) shows a 4-phase DfR Lifecycle Roadmap at the top — every tool listed in its phase step with direct links, so an engineer can follow the full washing machine reliability workflow.
+
+**calc.ts endpoints** (all under `/api/calc/`):
+- `POST /calc/fta` — FTA top event probability + Birnbaum importance
+- `POST /calc/alt` — Arrhenius acceleration factor + projected life
+- `POST /calc/stress-strength` — Normal/Lognormal interference relief probability
+- `POST /calc/maintainability` — System MTBF, MTTR, availability from BOM
+- `POST /calc/reliability-growth` — Crow-AMSAA MLE (β, λ, MTBF instantaneous, projection to goal)
+- `GET /calc/reliability-prediction/categories` — Part categories + env/quality factor tables
+- `POST /calc/reliability-prediction` — Parts count MTBF prediction (MIL-HDBK-217 style)
+- `POST /calc/reliability-demo` — Test planning: time-terminated (χ²), binomial sample size, sequential SPRT boundaries
 
 - `pnpm --filter @workspace/api-server run dev` — run the dev server
 - `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)

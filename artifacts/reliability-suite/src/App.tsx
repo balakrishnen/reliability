@@ -25,6 +25,9 @@ import MeostPage from "@/pages/meost";
 import Maintainability from "@/pages/maintainability";
 import Settings from "@/pages/settings";
 import Training from "@/pages/training";
+import ReliabilityGrowth from "@/pages/reliability-growth";
+import ReliabilityPrediction from "@/pages/reliability-prediction";
+import ReliabilityDemo from "@/pages/reliability-demo";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -61,6 +64,9 @@ function Router() {
       <Route path="/maintainability" component={Maintainability} />
       <Route path="/settings" component={Settings} />
       <Route path="/training" component={Training} />
+      <Route path="/reliability-growth" component={ReliabilityGrowth} />
+      <Route path="/reliability-prediction" component={ReliabilityPrediction} />
+      <Route path="/reliability-demo" component={ReliabilityDemo} />
       <Route component={NotFound} />
     </Switch>
   );

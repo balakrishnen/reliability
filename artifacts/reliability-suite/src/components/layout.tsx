@@ -4,6 +4,7 @@ import {
   Activity, FolderKanban, LayoutDashboard, LineChart, ShieldAlert,
   GitMerge, TrendingDown, Settings, ChevronDown, GraduationCap,
   GitFork, LayoutGrid, Thermometer, Sigma, Wrench, Zap, Layers,
+  BarChart3, TrendingUp, FlaskConical,
 } from "lucide-react";
 import {
   SidebarProvider, SidebarTrigger, Sidebar, SidebarContent,
@@ -34,15 +35,18 @@ const phases = [
       { name: "Stress-Strength", href: "/stress-strength", icon: Sigma },
       { name: "S-N Curve Analysis", href: "/sn-analysis", icon: TrendingDown },
       { name: "HALT", href: "/halt", icon: Zap },
+      { name: "Reliability Prediction", href: "/reliability-prediction", icon: BarChart3 },
     ],
   },
   {
     label: "Verification & Validation",
-    sublabel: "Test · Accelerate · Assess",
+    sublabel: "Test · Accelerate · Demonstrate",
     items: [
       { name: "MEOST", href: "/meost", icon: Layers },
       { name: "ALT — Arrhenius", href: "/alt", icon: Thermometer },
       { name: "Risk Matrix", href: "/risk-matrix", icon: LayoutGrid },
+      { name: "Reliability Growth", href: "/reliability-growth", icon: TrendingUp },
+      { name: "Reliability Demo", href: "/reliability-demo", icon: FlaskConical },
     ],
   },
   {

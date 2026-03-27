@@ -4,6 +4,7 @@ import {
   ArrowRight, Lightbulb, Search, Wrench,
   GitMerge, LineChart, Thermometer, LayoutGrid,
   Activity, Target, FlaskConical, CheckCircle2, Zap, Layers,
+  BarChart3, TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -142,10 +143,11 @@ const DESIGN_DEV_STEPS: PhaseStep[] = [
     color: "border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800/50",
     labelColor: "text-amber-700 dark:text-amber-300", numBg: "bg-amber-500 text-white",
     icon: Lightbulb,
-    desc: "Physics of failure, root cause analysis, and stress/strength dynamics.",
+    desc: "Physics of failure, root cause analysis, stress/strength dynamics, and parts-count MTBF prediction.",
     tools: [
       { label: "Stress-Strength", href: "/stress-strength", icon: Sigma },
       { label: "S-N Curve", href: "/sn-analysis", icon: TrendingDown },
+      { label: "Reliability Prediction", href: "/reliability-prediction", icon: BarChart3 },
     ],
   },
   {
@@ -165,26 +167,33 @@ const VV_STEPS: PhaseStep[] = [
     color: "border-blue-300/60 bg-blue-50 dark:bg-blue-950/30 dark:border-blue-800/50",
     labelColor: "text-blue-700 dark:text-blue-300", numBg: "bg-blue-600 text-white",
     icon: LayoutGrid,
-    desc: "Select stress type, severity levels, sample size, and confidence targets. Prioritize by risk score.",
-    tools: [{ label: "Risk Matrix", href: "/risk-matrix", icon: LayoutGrid }],
+    desc: "Choose test method, calculate sample size and test time, prioritize by risk score — before you commit hardware.",
+    tools: [
+      { label: "Risk Matrix", href: "/risk-matrix", icon: LayoutGrid },
+      { label: "Reliability Demo", href: "/reliability-demo", icon: FlaskConical },
+    ],
   },
   {
     num: "2", label: "Execute Tests",
     color: "border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800/50",
     labelColor: "text-amber-700 dark:text-amber-300", numBg: "bg-amber-500 text-white",
     icon: FlaskConical,
-    desc: "Apply simultaneous multi-environment stress (MEOST) then run Arrhenius ALT to quantify field life.",
-    tools: [{ label: "MEOST", href: "/meost", icon: Layers }, { label: "ALT — Arrhenius", href: "/alt", icon: Thermometer }],
+    desc: "Apply multi-environment stress (MEOST), run ALT to quantify field life, and track reliability growth across test cycles.",
+    tools: [
+      { label: "MEOST", href: "/meost", icon: Layers },
+      { label: "ALT — Arrhenius", href: "/alt", icon: Thermometer },
+      { label: "Reliability Growth", href: "/reliability-growth", icon: TrendingUp },
+    ],
   },
   {
     num: "3", label: "Demonstrate Compliance",
     color: "border-emerald-300/60 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800/50",
     labelColor: "text-emerald-700 dark:text-emerald-300", numBg: "bg-emerald-600 text-white",
     icon: CheckCircle2,
-    desc: "Project field life at use conditions, compute B-life with confidence bounds, compare to Planning requirements.",
+    desc: "Statistically prove MTBF meets the Phase 1 requirement — time-terminated, binomial, or sequential test plan.",
     tools: [
+      { label: "Reliability Demo", href: "/reliability-demo", icon: FlaskConical },
       { label: "ALT — Arrhenius", href: "/alt", icon: Thermometer },
-      { label: "Risk Matrix", href: "/risk-matrix", icon: LayoutGrid },
     ],
   },
 ];
