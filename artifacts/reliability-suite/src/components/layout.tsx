@@ -4,7 +4,7 @@ import {
   Activity, FolderKanban, LayoutDashboard, LineChart, ShieldAlert,
   GitMerge, TrendingDown, Settings, ChevronDown, GraduationCap,
   GitFork, LayoutGrid, Thermometer, Sigma, Wrench, Zap, Layers,
-  BarChart3, TrendingUp, FlaskConical,
+  BarChart3, TrendingUp, FlaskConical, Shield,
 } from "lucide-react";
 import {
   SidebarProvider, SidebarTrigger, Sidebar, SidebarContent,
@@ -48,6 +48,13 @@ const phases = [
       { name: "Reliability Growth", href: "/reliability-growth", icon: TrendingUp },
       { name: "Life Data Analysis", href: "/life-data", icon: LineChart },
       { name: "Reliability Demo", href: "/reliability-demo", icon: FlaskConical },
+    ],
+  },
+  {
+    label: "Production Screening",
+    sublabel: "HASS · ESS · Burn-in",
+    items: [
+      { name: "Screening Planner", href: "/production-screening", icon: Shield },
     ],
   },
   {

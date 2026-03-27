@@ -30,6 +30,7 @@ import ReliabilityGrowth from "@/pages/reliability-growth";
 import ReliabilityPrediction from "@/pages/reliability-prediction";
 import ReliabilityDemo from "@/pages/reliability-demo";
 import TestPlanner from "@/pages/test-planner";
+import ProductionScreening from "@/pages/production-screening";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -71,6 +72,7 @@ function Router() {
       <Route path="/reliability-prediction" component={ReliabilityPrediction} />
       <Route path="/reliability-demo" component={ReliabilityDemo} />
       <Route path="/test-planner" component={TestPlanner} />
+      <Route path="/production-screening" component={ProductionScreening} />
       <Route component={NotFound} />
     </Switch>
   );

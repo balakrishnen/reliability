@@ -4,7 +4,7 @@ import {
   ArrowRight, Lightbulb, Search, Wrench,
   GitMerge, LineChart, Thermometer, LayoutGrid,
   Activity, Target, FlaskConical, CheckCircle2, Zap, Layers,
-  BarChart3, TrendingUp,
+  BarChart3, TrendingUp, Shield, Wind, Package,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -268,7 +268,7 @@ export function VVBanner({ activeHref }: { activeHref?: string }) {
 export function FieldBanner({ activeHref }: { activeHref?: string }) {
   return (
     <PhaseBanner
-      phaseLabel="DfR · Phase 4"
+      phaseLabel="DfR · Phase 5"
       title="Field & Deployment Workflow"
       tagline="Closed-loop feedback drives the next generation's reliability."
       steps={FIELD_STEPS}
@@ -277,4 +277,45 @@ export function FieldBanner({ activeHref }: { activeHref?: string }) {
   );
 }
 
-export { PRODUCT_PLANNING_STEPS, DESIGN_DEV_STEPS, VV_STEPS, FIELD_STEPS };
+const PRODUCTION_SCREENING_STEPS: PhaseStep[] = [
+  {
+    num: "1", label: "Design the Screen",
+    color: "border-violet-300/60 bg-violet-50 dark:bg-violet-950/30 dark:border-violet-800/50",
+    labelColor: "text-violet-700 dark:text-violet-300", numBg: "bg-violet-600 text-white",
+    icon: Shield,
+    desc: "Choose HASS, ESS, or Burn-in based on your HALT data and available equipment. Calculate stress levels and cycle count.",
+    tools: [{ label: "Screening Planner", href: "/production-screening", icon: Shield }],
+  },
+  {
+    num: "2", label: "Screen 100% of Units",
+    color: "border-violet-200/60 bg-violet-50/50 dark:bg-violet-950/20 dark:border-violet-800/40",
+    labelColor: "text-violet-700 dark:text-violet-300", numBg: "bg-violet-500 text-white",
+    icon: Wind,
+    desc: "Apply thermal cycling, vibration, or combined stress to every unit off the production line before shipment.",
+    tools: [],
+    note: "Every unit, every build — not sampling. Screening is 100% or it isn't screening.",
+  },
+  {
+    num: "3", label: "Monitor & Optimise",
+    color: "border-violet-200/60 bg-violet-50/30 dark:bg-violet-950/10 dark:border-violet-800/30",
+    labelColor: "text-violet-700 dark:text-violet-300", numBg: "bg-violet-400 text-white",
+    icon: Package,
+    desc: "Track defects per unit (DPU) weekly. Adjust screen levels and duration based on yield trends — tighten if escapes occur, relax if zero DPU sustained.",
+    tools: [],
+    note: "Goal: drive infant mortality in the field to < 0.1% at 90 days.",
+  },
+];
+
+export function ProductionScreeningBanner({ activeHref }: { activeHref?: string }) {
+  return (
+    <PhaseBanner
+      phaseLabel="DfR · Phase 4 — Production Screening"
+      title="Production Screening Workflow"
+      tagline="Catch latent defects before they reach the customer — HASS · ESS · Burn-in."
+      steps={PRODUCTION_SCREENING_STEPS}
+      activeHref={activeHref}
+    />
+  );
+}
+
+export { PRODUCT_PLANNING_STEPS, DESIGN_DEV_STEPS, VV_STEPS, FIELD_STEPS, PRODUCTION_SCREENING_STEPS };
