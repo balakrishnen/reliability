@@ -403,7 +403,7 @@ export default function ProductionScreening() {
 
         <div>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-            <Shield className="w-6 h-6 text-violet-500" />
+            <Shield className="w-6 h-6 text-sky-600" />
             Production Screening Planner
           </h1>
           <p className="text-sm text-muted-foreground font-mono mt-1">
@@ -516,15 +516,15 @@ export default function ProductionScreening() {
 
             {/* Upgrade prompt — only show if not HASS */}
             {!recipes.find(r => r.id === "hass") && (
-              <div className="rounded-xl border border-dashed border-violet-300 dark:border-violet-700 bg-violet-50 dark:bg-violet-950/20 px-5 py-4 space-y-1">
-                <p className="text-sm font-semibold text-violet-700 dark:text-violet-300 flex items-center gap-2">
+              <div className="rounded-xl border border-dashed border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/20 px-5 py-4 space-y-1">
+                <p className="text-sm font-semibold text-sky-700 dark:text-sky-300 flex items-center gap-2">
                   <TrendingUp className="w-4 h-4" /> Want 90% defect coverage?
                 </p>
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   Run HALT on your design, then use those limits to set HASS screen levels. HASS consistently achieves 85–95% defect coverage — the industry gold standard for production screening.
                 </p>
                 <Link href="/halt">
-                  <Button variant="outline" size="sm" className="mt-2 gap-1.5 border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/30">
+                  <Button variant="outline" size="sm" className="mt-2 gap-1.5 border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/30">
                     <ArrowRight className="w-3.5 h-3.5" /> Open HALT Tool
                   </Button>
                 </Link>

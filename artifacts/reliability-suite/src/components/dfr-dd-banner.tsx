@@ -280,16 +280,16 @@ export function FieldBanner({ activeHref }: { activeHref?: string }) {
 const PRODUCTION_SCREENING_STEPS: PhaseStep[] = [
   {
     num: "1", label: "Design the Screen",
-    color: "border-violet-300/60 bg-violet-50 dark:bg-violet-950/30 dark:border-violet-800/50",
-    labelColor: "text-violet-700 dark:text-violet-300", numBg: "bg-violet-600 text-white",
+    color: "border-sky-300/60 bg-sky-50 dark:bg-sky-950/30 dark:border-sky-800/50",
+    labelColor: "text-sky-700 dark:text-sky-300", numBg: "bg-sky-600 text-white",
     icon: Shield,
     desc: "Choose HASS, ESS, or Burn-in based on your HALT data and available equipment. Calculate stress levels and cycle count.",
     tools: [{ label: "Screening Planner", href: "/production-screening", icon: Shield }],
   },
   {
     num: "2", label: "Screen 100% of Units",
-    color: "border-violet-200/60 bg-violet-50/50 dark:bg-violet-950/20 dark:border-violet-800/40",
-    labelColor: "text-violet-700 dark:text-violet-300", numBg: "bg-violet-500 text-white",
+    color: "border-sky-200/60 bg-sky-50/50 dark:bg-sky-950/20 dark:border-sky-800/40",
+    labelColor: "text-sky-700 dark:text-sky-300", numBg: "bg-sky-500 text-white",
     icon: Wind,
     desc: "Apply thermal cycling, vibration, or combined stress to every unit off the production line before shipment.",
     tools: [],
@@ -297,8 +297,8 @@ const PRODUCTION_SCREENING_STEPS: PhaseStep[] = [
   },
   {
     num: "3", label: "Monitor & Optimise",
-    color: "border-violet-200/60 bg-violet-50/30 dark:bg-violet-950/10 dark:border-violet-800/30",
-    labelColor: "text-violet-700 dark:text-violet-300", numBg: "bg-violet-400 text-white",
+    color: "border-sky-200/60 bg-sky-50/30 dark:bg-sky-950/10 dark:border-sky-800/30",
+    labelColor: "text-sky-700 dark:text-sky-300", numBg: "bg-sky-500 text-white",
     icon: Package,
     desc: "Track defects per unit (DPU) weekly. Adjust screen levels and duration based on yield trends — tighten if escapes occur, relax if zero DPU sustained.",
     tools: [],
