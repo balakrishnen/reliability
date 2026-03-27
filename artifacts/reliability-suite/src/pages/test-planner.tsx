@@ -9,14 +9,16 @@ import { Link } from "wouter";
 import {
   Thermometer, Zap, Activity, FlaskConical, Layers, CheckCircle2,
   AlertTriangle, ArrowRight, Target, Wind, Cpu, RotateCcw,
-  LineChart, TrendingUp, Check,
+  LineChart, TrendingUp, Check, ChevronDown, ChevronUp,
 } from "lucide-react";
+import { useState as useLocalState } from "react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type Phase = "early-design" | "detail-design" | "prototype" | "production";
-type Goal  = "find-failures" | "quantify-life" | "demonstrate-compliance";
+type Phase      = "early-design" | "detail-design" | "prototype" | "production";
+type Goal       = "find-failures" | "quantify-life" | "demonstrate-compliance";
 type StressType = "thermal" | "vibration" | "voltage" | "humidity" | "cycles";
+type StepPhase  = "Discovery" | "Quantification" | "Analysis" | "Compliance";
 
 interface WizardState {
   phase:           Phase | "";
@@ -30,26 +32,260 @@ interface WizardState {
   durationWeeks:   string;
 }
 
-interface Recommendation {
-  method:       string;
-  title:        string;
-  subtitle:     string;
-  rationale:    string;
-  color:        string;
-  headerColor:  string;
-  icon:         React.ElementType;
-  parameters:   { label: string; value: string; note?: string }[];
-  protocol:     string[];
-  alternatives: { method: string; when: string }[];
-  toolLink?:    { label: string; href: string };
+interface ProgramStep {
+  id:          string;
+  stepPhase:   StepPhase;
+  method:      string;
+  title:       string;
+  subtitle:    string;
+  rationale:   string;
+  color:       string;
+  headerColor: string;
+  badgeColor:  string;
+  icon:        React.ElementType;
+  parameters:  { label: string; value: string; note?: string }[];
+  protocol:    string[];
+  toolLink?:   { label: string; href: string };
 }
 
-// ─── Decision logic ───────────────────────────────────────────────────────────
+// ─── Step builders ────────────────────────────────────────────────────────────
 
-function getRecommendation(s: WizardState): Recommendation | null {
-  if (!s.phase || !s.goal || s.stresses.length === 0) return null;
+function haltStep(selectedLabels: string): ProgramStep {
+  return {
+    id: "halt", stepPhase: "Discovery",
+    method: "HALT", title: "HALT — Highly Accelerated Life Testing",
+    subtitle: "Step-stress to operating & destruct limits",
+    rationale: `HALT exposes unknown design weaknesses before any hardware is committed to DVT. Every failure found here costs orders of magnitude less to fix than one found in validation or in the field. All selected stresses (${selectedLabels}) are represented in the HALT protocol.`,
+    color: "border-amber-300 bg-amber-50 dark:bg-amber-950/30",
+    headerColor: "bg-amber-500", badgeColor: "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300",
+    icon: Zap,
+    parameters: [
+      { label: "Thermal step start",    value: "−30 °C (or lowest achievable)" },
+      { label: "Thermal step end",      value: "+85 °C minimum", note: "10 °C increments, 10 min dwell each" },
+      { label: "Vibration step start",  value: "5 G rms" },
+      { label: "Vibration step end",    value: "40+ G rms", note: "5 G increments, 10 min dwell each" },
+      { label: "Combined stress phase", value: "Thermal + vibration simultaneously" },
+      { label: "Failure criterion",     value: "Any functional loss or out-of-spec reading" },
+    ],
+    protocol: [
+      "Power up DUT and confirm full functionality at ambient.",
+      "Step temperature down to Lower Operating Limit (LOL) — log first failure.",
+      "Step temperature up to Upper Operating Limit (UOL) — log first failure.",
+      "Step vibration to destruct limit — log each failure with stress level and symptom.",
+      "Run combined thermal + vibration to combined destruct limits.",
+      "Document: stress level, symptom, root cause, photograph.",
+      "Implement corrective actions and repeat until no new failure modes appear.",
+    ],
+    toolLink: { label: "HALT Protocol Planner", href: "/halt" },
+  };
+}
 
-  const has  = (t: StressType) => s.stresses.includes(t);
+function meostStep(stresses: StressType[], useTempNum: number, samples: number, weeks: number): ProgramStep {
+  const has = (t: StressType) => stresses.includes(t);
+  const labels = stresses.map(s => ({ thermal:"Thermal", vibration:"Vibration", voltage:"Voltage", humidity:"Humidity", cycles:"Cycles" }[s])).join(", ");
+  return {
+    id: "meost", stepPhase: "Quantification",
+    method: "MEOST", title: "MEOST — Multi-Environment Overstress Testing",
+    subtitle: `Stresses applied simultaneously: ${labels}`,
+    rationale: `Multiple stresses (${labels}) are present. MEOST applies all of them simultaneously — revealing failures from stress interactions that single-stress tests miss entirely. It is significantly faster than running each stress independently.`,
+    color: "border-teal-300 bg-teal-50 dark:bg-teal-950/30",
+    headerColor: "bg-teal-600", badgeColor: "bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300",
+    icon: Layers,
+    parameters: [
+      { label: "Temperature range",  value: `${useTempNum - 40} °C to ${useTempNum + 50} °C`, note: "Beyond rated limits" },
+      { label: "Vibration",          value: has("vibration") ? "8 – 15 G rms (simultaneous)" : "Not selected" },
+      { label: "Humidity",           value: has("humidity")  ? "85 – 95 % RH during dwells"  : "Not selected" },
+      { label: "Voltage cycling",    value: has("voltage")   ? "±15 % of rated voltage"       : "Not selected" },
+      { label: "Sample size",        value: `${Math.max(3, Math.round(samples * 0.6))} units minimum` },
+      { label: "Duration",           value: `${Math.max(2, Math.round(weeks * 0.4))} weeks`, note: "vs. months for sequential testing" },
+    ],
+    protocol: [
+      "Define the multi-stress profile: temperature range, G-level, humidity, and voltage swing.",
+      "Apply power cycling simultaneously with all environmental stresses.",
+      "Run thermal cycling with all remaining stresses overlaid throughout.",
+      "Monitor for intermittent failures using automated functional testing.",
+      "Investigate every failure immediately — root cause before continuing.",
+      "Iterate until no new failure modes appear across multiple complete cycles.",
+    ],
+    toolLink: { label: "MEOST Protocol Planner", href: "/meost" },
+  };
+}
+
+function altArrheniusStep(useTempNum: number, testTempNum: number, samples: number, weeks: number, cl: number): ProgramStep {
+  const Ea = 0.7, k = 8.617e-5;
+  const AF = Math.exp((Ea / k) * (1 / (useTempNum + 273.15) - 1 / (testTempNum + 273.15)));
+  const simHrs = Math.round(weeks * 168 * AF);
+  const minSamp = Math.max(3, Math.ceil(samples / 3));
+  return {
+    id: "alt-arrhenius", stepPhase: "Quantification",
+    method: "ALT-Arrhenius", title: "ALT — Arrhenius Thermal Acceleration",
+    subtitle: `AF ≈ ${Math.round(AF)}× at ${testTempNum} °C  →  simulates ${simHrs.toLocaleString()} field hours`,
+    rationale: `Running at ${testTempNum} °C instead of ${useTempNum} °C accelerates thermal failure mechanisms by ${Math.round(AF)}× (Ea = 0.7 eV). Your ${weeks}-week test simulates ${simHrs.toLocaleString()} field hours — revealing Weibull failure distributions that direct observation at use conditions would require years to collect.`,
+    color: "border-orange-300 bg-orange-50 dark:bg-orange-950/30",
+    headerColor: "bg-orange-500", badgeColor: "bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300",
+    icon: Thermometer,
+    parameters: [
+      { label: "Use temperature",      value: `${useTempNum} °C` },
+      { label: "Test temperature",     value: `${testTempNum} °C`, note: "Confirm no new failure mode introduced" },
+      { label: "Acceleration factor",  value: `${Math.round(AF)}×`, note: "Ea = 0.7 eV — adjust for your failure mechanism" },
+      { label: "Simulated field life", value: `${simHrs.toLocaleString()} hrs per ${weeks}-week test` },
+      { label: "Minimum samples",      value: `${minSamp} units` },
+      { label: "Confidence level",     value: `${cl}%` },
+    ],
+    protocol: [
+      `Place ${minSamp} units in a thermal chamber at ${testTempNum} °C.`,
+      "Apply rated electrical load (or representative duty cycle) throughout.",
+      "Inspect every 168 hrs — log exact time-to-failure, symptom, and failure mode.",
+      "Feed failure times into Life Data Analysis (next step) to fit a Weibull distribution.",
+      "Apply Arrhenius model to project B10 life and MTBF at use temperature.",
+      "If margin < 2× vs. target, investigate design improvement and retest.",
+    ],
+    toolLink: { label: "ALT Calculator", href: "/alt" },
+  };
+}
+
+function altIplStep(stresses: StressType[], samples: number): ProgramStep {
+  const isVib = stresses.includes("vibration");
+  const n = isVib ? 4 : 9;
+  const useS = isVib ? 3 : 12, testS = isVib ? 10 : 20;
+  const unit = isVib ? "G rms" : "V";
+  const AF = Math.pow(testS / useS, n);
+  return {
+    id: "alt-ipl", stepPhase: "Quantification",
+    method: "ALT-IPL", title: "ALT — Inverse Power Law Acceleration",
+    subtitle: `Stress: ${isVib ? "Vibration" : "Voltage"} | n ≈ ${n} | AF ≈ ${Math.round(AF)}×`,
+    rationale: `${isVib ? "Vibration" : "Voltage"} stress follows the Inverse Power Law: AF = (S_test / S_use)^n. With n ≈ ${n}, testing at ${testS} ${unit} vs. use conditions of ${useS} ${unit} gives AF ≈ ${Math.round(AF)}×. Two stress levels are required to calibrate n for your specific design.`,
+    color: "border-orange-300 bg-orange-50 dark:bg-orange-950/30",
+    headerColor: "bg-orange-500", badgeColor: "bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300",
+    icon: isVib ? Wind : Cpu,
+    parameters: [
+      { label: "Stress type",         value: isVib ? "Vibration (G rms)" : "Voltage (V)" },
+      { label: "Use stress level",    value: `${useS} ${unit}` },
+      { label: "Test stress level",   value: `${testS} ${unit}`, note: "Must stay below HALT destruct limit" },
+      { label: "Stress exponent (n)", value: `${n}`, note: "Calibrate using two stress levels" },
+      { label: "Acceleration factor", value: `≈ ${Math.round(AF)}×` },
+      { label: "Min. samples",        value: `3 per stress level, 2+ levels (≥ ${2 * 3} total)` },
+    ],
+    protocol: [
+      `Define two ${isVib ? "vibration" : "voltage"} levels: ≈ ${useS} ${unit} and ≈ ${testS} ${unit}.`,
+      "Run at least 3 units per stress level to failure or end of test.",
+      "Log all failure times and inspect each failed unit for root cause.",
+      "Fit failure times to Weibull using Life Data Analysis (next step).",
+      "Fit the IPL model across stress levels to calibrate n.",
+      "Project B10 life and MTBF at the use stress level.",
+    ],
+    toolLink: { label: "ALT Calculator (IPL Model)", href: "/alt" },
+  };
+}
+
+function enduranceStep(samples: number, weeks: number, cl: number, chi2: number): ProgramStep {
+  const totalHrs = weeks * 168 * samples;
+  const demoMtbf = Math.round((2 * totalHrs) / (chi2 * 2));
+  return {
+    id: "endurance", stepPhase: "Quantification",
+    method: "Life-Test", title: "Endurance / Life Test",
+    subtitle: "Mechanical cycle accumulation at use rate",
+    rationale: "Mechanical wear (bearings, seals, gears) cannot be accelerated — speeding up cycles changes the failure mode. The test must run at the actual use rate. Accumulated cycle data feeds directly into Life Data Analysis for B10 life estimation.",
+    color: "border-blue-300 bg-blue-50 dark:bg-blue-950/30",
+    headerColor: "bg-blue-600", badgeColor: "bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300",
+    icon: Activity,
+    parameters: [
+      { label: "Test units",                     value: `${samples} units` },
+      { label: "Duration per unit",              value: `${weeks} weeks (${(weeks * 168).toLocaleString()} hrs)` },
+      { label: "Total unit-hours",               value: `${totalHrs.toLocaleString()} hrs` },
+      { label: "Demonstrable MTBF (0 failures)", value: `${demoMtbf.toLocaleString()} hrs`, note: `At ${cl}% confidence` },
+      { label: "Cycle target",                   value: "Design life × 1.5 – 2× margin (minimum)" },
+    ],
+    protocol: [
+      "Define duty cycle: cycles per hour, load profile, environmental conditions.",
+      "Calculate total cycle target = design life × 1.5–2× margin.",
+      "Instrument units: log cycle count, temperature, and current draw.",
+      "Inspect every 500 hrs or 5% of test duration — record wear measurements.",
+      "Log all failures with exact cycle count, symptom, and root cause.",
+      "Feed failure data into Life Data Analysis (next step) for B10 life estimation.",
+    ],
+    toolLink: { label: "Life Data Analysis", href: "/life-data" },
+  };
+}
+
+function lifeDataStep(): ProgramStep {
+  return {
+    id: "life-data", stepPhase: "Analysis",
+    method: "Life-Data", title: "Life Data Analysis — Weibull Fitting",
+    subtitle: "Fit failure times from test to a statistical distribution",
+    rationale: "Raw failure times from ALT, MEOST, or endurance testing are meaningless without a distribution fit. Weibull analysis gives you B10 life, MTBF at use conditions, and the shape parameter β — which tells you whether failures are random (β≈1), wear-out (β>1), or infant mortality (β<1). This output feeds directly into the Reliability Demo step.",
+    color: "border-sky-300 bg-sky-50 dark:bg-sky-950/30",
+    headerColor: "bg-sky-600", badgeColor: "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300",
+    icon: LineChart,
+    parameters: [
+      { label: "Input data",         value: "Failure times (or suspensions) from the quantification test" },
+      { label: "Distribution",       value: "Weibull (most common) — also Lognormal, Exponential" },
+      { label: "Fitting method",     value: "Maximum Likelihood Estimation (MLE)" },
+      { label: "Key outputs",        value: "β (shape), η (scale), B10 life, MTBF at use conditions" },
+      { label: "Confidence bounds",  value: "90% Fisher-matrix bounds on B10 life and reliability" },
+    ],
+    protocol: [
+      "Enter all failure times from the quantification test — include suspensions (units still running).",
+      "Select Weibull distribution; run MLE to fit β and η.",
+      "Check β: <1 = infant mortality (process issue), ≈1 = random/exponential, >1 = wear-out.",
+      "Read B10 life at use conditions using the Arrhenius or IPL acceleration model.",
+      "Compare B10 life (with lower confidence bound) vs. the reliability target.",
+      "If B10 lower bound > target, proceed to Reliability Demo. Otherwise redesign.",
+    ],
+    toolLink: { label: "Life Data Analysis", href: "/life-data" },
+  };
+}
+
+function reliabilityDemoStep(samples: number, weeks: number, mtbf: number, cl: number, chi2: number): ProgramStep {
+  const totalHrs       = samples * weeks * 168;
+  const requiredHrsPer = Math.ceil((chi2 / (2 * samples)) * mtbf);
+  const useSuccess     = requiredHrsPer <= weeks * 168;
+  const demoMtbf0      = Math.round((2 * totalHrs) / chi2);
+
+  return {
+    id: "reliability-demo", stepPhase: "Compliance",
+    method: useSuccess ? "Success-Test" : "Time-Terminated",
+    title: useSuccess ? "Reliability Demo — Zero-Failure Success Test" : "Reliability Demo — Time-Terminated (χ²)",
+    subtitle: useSuccess
+      ? `${samples} units × ${requiredHrsPer.toLocaleString()} hrs → demonstrates MTBF ≥ ${mtbf.toLocaleString()} hrs at ${cl}%`
+      : `${samples} units × ${weeks} weeks → demonstrates MTBF ≥ ${demoMtbf0.toLocaleString()} hrs at ${cl}%`,
+    rationale: useSuccess
+      ? `With ${samples} samples, a zero-failure success test is the most efficient compliance method. All units must survive ${requiredHrsPer.toLocaleString()} hrs — any failure fails the test. Use after Life Data Analysis confirms the design has margin.`
+      : `A time-terminated test runs ${samples} units for a fixed duration and uses the chi-squared distribution to calculate demonstrated MTBF. With ${totalHrs.toLocaleString()} total unit-hours, zero failures demonstrates MTBF ≥ ${demoMtbf0.toLocaleString()} hrs at ${cl}% confidence.`,
+    color: "border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30",
+    headerColor: "bg-emerald-600", badgeColor: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300",
+    icon: CheckCircle2,
+    parameters: useSuccess ? [
+      { label: "Sample size",                    value: `${samples} units` },
+      { label: "Required time per unit",         value: `${requiredHrsPer.toLocaleString()} hrs`, note: `χ²(${cl}%, 2) ÷ (2×${samples}) × MTBF` },
+      { label: "Failures allowed",               value: "0 — any failure fails the test" },
+      { label: "Demonstrated MTBF (0 failures)", value: `≥ ${mtbf.toLocaleString()} hrs at ${cl}%` },
+    ] : [
+      { label: "Sample size",                    value: `${samples} units` },
+      { label: "Duration per unit",              value: `${weeks * 168} hrs (${weeks} weeks)` },
+      { label: "Total unit-hours",               value: `${totalHrs.toLocaleString()} hrs` },
+      { label: "Demonstrated MTBF (0 failures)", value: `${demoMtbf0.toLocaleString()} hrs at ${cl}%` },
+      { label: "MTBF target",                    value: `${Math.round(mtbf).toLocaleString()} hrs` },
+    ],
+    protocol: [
+      `Place all ${samples} units under rated load and environmental stress simultaneously.`,
+      "Monitor continuously — log every failure with exact time, symptom, and root cause.",
+      useSuccess
+        ? `If all ${samples} units survive ${requiredHrsPer.toLocaleString()} hrs with zero failures → PASS at ${cl}%.`
+        : `At ${weeks * 168} hrs per unit, calculate demonstrated MTBF using χ² tables — compare vs. target.`,
+      "Document test report: unit IDs, start/end times, conditions, pass/fail verdict.",
+      "Submit test report to design review for compliance sign-off.",
+    ],
+    toolLink: { label: "Reliability Demo Calculator", href: "/reliability-demo" },
+  };
+}
+
+// ─── Program builder ──────────────────────────────────────────────────────────
+
+function buildProgram(s: WizardState): ProgramStep[] {
+  if (!s.phase || !s.goal || s.stresses.length === 0) return [];
+
+  const has   = (t: StressType) => s.stresses.includes(t);
   const multi = s.stresses.length >= 2;
 
   const samples     = Math.max(1, parseInt(s.sampleCount)   || 10);
@@ -58,285 +294,63 @@ function getRecommendation(s: WizardState): Recommendation | null {
   const useTempNum  = parseFloat(s.useTemp)     || 40;
   const testTempNum = parseFloat(s.maxTestTemp) || 85;
   const cl          = s.confidenceLevel;
-  const chi2Map: Record<number, number> = { 60: 1.832, 80: 3.219, 90: 4.605, 95: 5.991 };
+  const chi2Map: Record<number,number> = { 60:1.832, 80:3.219, 90:4.605, 95:5.991 };
   const chi2        = chi2Map[cl] ?? 4.605;
 
   const stressLabels: Record<StressType, string> = {
-    thermal:   "Thermal",
-    vibration: "Vibration",
-    voltage:   "Electrical/Voltage",
-    humidity:  "Humidity",
-    cycles:    "Mechanical Cycles",
+    thermal:"Thermal", vibration:"Vibration", voltage:"Voltage", humidity:"Humidity", cycles:"Mechanical Cycles",
   };
   const selectedLabels = s.stresses.map(st => stressLabels[st]).join(", ");
 
-  // ── HALT — always first if early design or goal is finding failures ────────
-  if (s.phase === "early-design" || s.goal === "find-failures") {
-    return {
-      method: "HALT",
-      title: "HALT — Highly Accelerated Life Testing",
-      subtitle: "Step-stress to operating & destruct limits",
-      rationale: `You are in early design with the goal of discovering failure modes before committing to DVT hardware. HALT applies stepped thermal and vibration stresses well beyond the product's rated limits to expose design weaknesses quickly. Each failure found in HALT costs orders of magnitude less to fix than one found in validation or in the field. All stresses you selected (${selectedLabels}) will be represented in the HALT protocol.`,
-      color: "border-amber-300 bg-amber-50 dark:bg-amber-950/30",
-      headerColor: "bg-amber-500",
-      icon: Zap,
-      parameters: [
-        { label: "Thermal step start",    value: "−30 °C (or lowest achievable)" },
-        { label: "Thermal step end",      value: "+85 °C minimum", note: "10 °C increments, 10 min dwell each" },
-        { label: "Vibration step start",  value: "5 G rms" },
-        { label: "Vibration step end",    value: "40+ G rms", note: "5 G increments, 10 min dwell each" },
-        { label: "Combined stress phase", value: "Thermal + vibration simultaneously", note: "After individual axes complete" },
-        { label: "Failure criterion",     value: "Any functional loss or out-of-spec reading" },
-      ],
-      protocol: [
-        "Power up the DUT and confirm full functionality at ambient.",
-        "Step temperature down to the Lower Operating Limit (LOL) — log the first functional failure.",
-        "Step temperature up to the Upper Operating Limit (UOL) — log the first functional failure.",
-        "Step vibration from 5 G to the destruct limit — log each failure with stress level and symptom.",
-        "Run combined thermal + vibration simultaneously to the combined destruct limits.",
-        "Document all failures: stress level, symptom, root cause, photograph.",
-        "Implement corrective actions and repeat until no new failure modes appear.",
-      ],
-      alternatives: [
-        { method: "ALT — Arrhenius",  when: "After HALT, to quantify field life at operating temperature" },
-        { method: "MEOST",            when: "When you need all stresses combined in a single compressed test schedule" },
-      ],
-      toolLink: { label: "HALT Protocol Planner", href: "/halt" },
-    };
+  const steps: ProgramStep[] = [];
+
+  // ── Step 1: Discovery ──────────────────────────────────────────────────────
+  // HALT is always recommended for early design or find-failures goal
+  const needsHalt = s.phase === "early-design" || s.goal === "find-failures";
+  if (needsHalt) {
+    steps.push(haltStep(selectedLabels));
   }
 
-  // ── MEOST — multiple stresses selected ────────────────────────────────────
-  if (multi || has("humidity")) {
-    const tempRange = `${useTempNum - 40} °C to ${useTempNum + 50} °C`;
-    return {
-      method: "MEOST",
-      title: "MEOST — Multi-Environment Overstress Testing",
-      subtitle: `Stresses combined: ${selectedLabels}`,
-      rationale: `You selected ${s.stresses.length} stresses (${selectedLabels}). MEOST applies all of these simultaneously in a single compressed test protocol — often revealing failures that single-stress tests miss entirely, because real products fail from the synergistic interaction of stresses, not from each one alone. It is significantly faster than running each stress in series.`,
-      color: "border-teal-300 bg-teal-50 dark:bg-teal-950/30",
-      headerColor: "bg-teal-600",
-      icon: Layers,
-      parameters: [
-        { label: "Temperature range",  value: tempRange,                               note: "Beyond rated spec limits" },
-        { label: "Vibration level",    value: has("vibration") ? "8 – 15 G rms" : "N/A — not selected", note: has("vibration") ? "Applied simultaneously with thermal" : undefined },
-        { label: "Humidity",           value: has("humidity")  ? "85 – 95 % RH"  : "N/A — not selected", note: has("humidity") ? "During dwell periods" : undefined },
-        { label: "Voltage cycling",    value: has("voltage")   ? "±15 % of rated voltage" : "N/A — not selected" },
-        { label: "Sample size",        value: `${Math.max(3, Math.round(samples * 0.6))} units minimum` },
-        { label: "Estimated duration", value: `${Math.max(2, Math.round(weeks * 0.4))} weeks`, note: "vs. months for sequential single-stress tests" },
-      ],
-      protocol: [
-        `Define the multi-stress profile for all ${s.stresses.length} stresses: temperature range, ${has("vibration") ? "vibration G-level, " : ""}${has("humidity") ? "humidity level, " : ""}${has("voltage") ? "voltage swing." : "."}`,
-        "Apply power cycling to the DUT simultaneously with all environmental stresses.",
-        "Run thermal cycling with the remaining stresses overlaid throughout.",
-        "Monitor for intermittent failures using automated functional testing.",
-        "Investigate all failures immediately — MEOST is a discovery tool, not a strict pass/fail test.",
-        "Iterate until no new failure modes are found across multiple complete cycles.",
-      ],
-      alternatives: [
-        { method: "HALT",             when: "Prefer to step each stress individually to find destruct limits first" },
-        { method: "ALT — Arrhenius",  when: "You can isolate thermal as the clear dominant stress and need life quantification" },
-      ],
-      toolLink: { label: "MEOST Protocol Planner", href: "/meost" },
-    };
-  }
+  // ── Step 2: Quantification ─────────────────────────────────────────────────
+  // Skip quantification if goal is purely demonstrate-compliance AND we're in production
+  const needsQuantification = s.goal !== "demonstrate-compliance" || s.phase !== "production";
+  // Also skip if the only goal is find-failures (HALT covers it)
+  const skipQuant = s.goal === "find-failures" && s.phase === "early-design";
 
-  // ── Single-stress paths below ─────────────────────────────────────────────
-
-  // ALT Arrhenius — thermal only, quantify life
-  if (has("thermal") && s.goal === "quantify-life") {
-    const Ea      = 0.7;
-    const k       = 8.617e-5;
-    const AF      = Math.exp((Ea / k) * (1 / (useTempNum + 273.15) - 1 / (testTempNum + 273.15)));
-    const testHrs = weeks * 168;
-    const simHrs  = Math.round(testHrs * AF);
-    const minSamp = Math.max(3, Math.ceil(samples / 3));
-    return {
-      method: "ALT-Arrhenius",
-      title: "ALT — Arrhenius Thermal Acceleration",
-      subtitle: `Acceleration factor ≈ ${Math.round(AF)}× at ${testTempNum} °C`,
-      rationale: `Thermal stress is your dominant failure driver. Running the test at ${testTempNum} °C instead of ${useTempNum} °C accelerates the failure mechanism by approximately ${Math.round(AF)}× (Ea = 0.7 eV — typical for motor windings, polymer insulation, and solder joints). Your ${weeks}-week test simulates approximately ${simHrs.toLocaleString()} field hours.`,
-      color: "border-orange-300 bg-orange-50 dark:bg-orange-950/30",
-      headerColor: "bg-orange-500",
-      icon: Thermometer,
-      parameters: [
-        { label: "Use temperature",     value: `${useTempNum} °C`,             note: "Typical operating environment" },
-        { label: "Test temperature",    value: `${testTempNum} °C`,            note: "Confirm no new failure mode is introduced" },
-        { label: "Acceleration factor", value: `${Math.round(AF)}×`,           note: "Ea = 0.7 eV — adjust for your failure mechanism" },
-        { label: "Simulated field life",value: `${simHrs.toLocaleString()} hrs`, note: `Per ${weeks}-week test` },
-        { label: "Minimum samples",     value: `${minSamp} units`,             note: "More samples → tighter confidence interval on B10 life" },
-        { label: "Confidence level",    value: `${cl}%` },
-      ],
-      protocol: [
-        `Place ${minSamp} units in a thermal chamber set to ${testTempNum} °C.`,
-        "Apply rated electrical load (or representative duty cycle) throughout.",
-        "Inspect units at regular intervals — every 168 hrs minimum.",
-        "Log the exact time-to-failure for each unit; record symptom and failure mode.",
-        "Fit failure times to a Weibull distribution using Life Data Analysis.",
-        "Apply the Arrhenius model to project B10 life and MTBF at the use temperature.",
-        "If margin < 2× vs. the target, investigate a design improvement and retest.",
-      ],
-      alternatives: [
-        { method: "HALT",              when: "Still in early design — find failure modes before quantifying life" },
-        { method: "MEOST",             when: "Vibration or humidity also contribute — test them together" },
-        { method: "Reliability Demo",  when: "You need statistical pass/fail compliance instead of life quantification" },
-      ],
-      toolLink: { label: "ALT Calculator", href: "/alt" },
-    };
-  }
-
-  // ALT IPL — vibration or voltage, quantify life
-  if ((has("vibration") || has("voltage")) && s.goal === "quantify-life") {
-    const isVib   = has("vibration");
-    const n       = isVib ? 4 : 9;
-    const useS    = isVib ? 3  : 12;
-    const testS   = isVib ? 10 : 20;
-    const AF      = Math.pow(testS / useS, n);
-    const label   = isVib ? "G rms" : "V";
-    return {
-      method: "ALT-IPL",
-      title: "ALT — Inverse Power Law Acceleration",
-      subtitle: `Stress: ${isVib ? "Vibration" : "Voltage"} | n ≈ ${n} | AF ≈ ${Math.round(AF)}×`,
-      rationale: `${isVib ? "Vibration" : "Voltage"} stress follows the Inverse Power Law: AF = (S_test / S_use)^n. With n ≈ ${n} for ${isVib ? "vibration" : "voltage"}, testing at ${testS} ${label} vs. use conditions of ${useS} ${label} gives an acceleration factor of approximately ${Math.round(AF)}×. Two stress levels are needed to calibrate n for your specific design.`,
-      color: "border-orange-300 bg-orange-50 dark:bg-orange-950/30",
-      headerColor: "bg-orange-500",
-      icon: isVib ? Wind : Cpu,
-      parameters: [
-        { label: "Stress type",         value: isVib ? "Vibration (G rms)" : "Voltage (V)" },
-        { label: "Use stress level",    value: `${useS} ${label}` },
-        { label: "Test stress level",   value: `${testS} ${label}`,  note: "Must remain below HALT destruct limit" },
-        { label: "Stress exponent (n)", value: `${n}`,               note: `Typical for ${isVib ? "vibration" : "voltage"} — calibrate with two stress levels` },
-        { label: "Acceleration factor", value: `≈ ${Math.round(AF)}×` },
-        { label: "Minimum samples",     value: "3 units per stress level (2+ levels recommended)" },
-      ],
-      protocol: [
-        `Define two ${isVib ? "vibration" : "voltage"} levels: lower (≈ ${useS} ${label}) and higher (≈ ${testS} ${label}).`,
-        "Run at least 3 units per stress level to failure or end of test.",
-        "Log all failure times and inspect each failed unit for root cause.",
-        "Fit failure times to a Weibull distribution using Life Data Analysis.",
-        "Fit the IPL model across stress levels to estimate n (stress exponent).",
-        "Project B10 life and MTBF at the use stress level.",
-        "Verify no new failure mode was introduced by the elevated stress.",
-      ],
-      alternatives: [
-        { method: "HALT",             when: "Still in early design — discover failure limits first" },
-        { method: "ALT — Arrhenius",  when: "Thermal is actually the more dominant failure driver" },
-      ],
-      toolLink: { label: "ALT Calculator (IPL Model)", href: "/alt" },
-    };
-  }
-
-  // Endurance / mechanical cycles
-  if (has("cycles")) {
-    const totalUnitHrs = weeks * 168 * samples;
-    const demoMtbf     = Math.round((2 * totalUnitHrs) / (chi2 * 2));
-    return {
-      method: "Life-Test",
-      title: "Endurance / Life Test",
-      subtitle: "Mechanical cycle accumulation at use rate",
-      rationale: `Mechanical wear (bearings, seals, gears, actuators) typically cannot be accelerated — increasing cycle speed changes the failure mode. The test must run at the actual use rate. With ${samples} units over ${weeks} weeks you accumulate ${totalUnitHrs.toLocaleString()} total unit-hours, able to demonstrate MTBF ≥ ${demoMtbf.toLocaleString()} hrs at ${cl}% confidence with zero failures.`,
-      color: "border-blue-300 bg-blue-50 dark:bg-blue-950/30",
-      headerColor: "bg-blue-600",
-      icon: Activity,
-      parameters: [
-        { label: "Test units",                       value: `${samples} units` },
-        { label: "Test duration per unit",           value: `${weeks} weeks (${(weeks * 168).toLocaleString()} hrs)` },
-        { label: "Total unit-hours",                 value: `${totalUnitHrs.toLocaleString()} hrs` },
-        { label: "Demonstrable MTBF (0 failures)",   value: `${demoMtbf.toLocaleString()} hrs`, note: `At ${cl}% confidence` },
-        { label: "Cycle target",                     value: "Design life × 1.5–2× margin (minimum)" },
-      ],
-      protocol: [
-        "Define the duty cycle: cycles per hour, load profile, and environmental conditions.",
-        "Calculate the total cycle target based on product design life plus a 1.5–2× margin.",
-        "Instrument units with sensors to log cycle count, temperature, and current draw.",
-        "Inspect units at regular intervals — every 500 hrs or 5% of test duration.",
-        "Log all functional changes, wear measurements, and failures with exact cycle count.",
-        "At test completion, compare accumulated cycles vs. target — pass or fail.",
-        "Fit any failure data to Weibull using Life Data Analysis to estimate B10 life.",
-      ],
-      alternatives: [
-        { method: "HALT",             when: "Still in early design — find failure modes first" },
-        { method: "ALT — Arrhenius",  when: "Thermal also contributes significantly to the wear rate" },
-      ],
-      toolLink: { label: "Life Data Analysis", href: "/life-data" },
-    };
-  }
-
-  // Demonstrate compliance
-  if (s.goal === "demonstrate-compliance") {
-    const requiredHrsPer = Math.ceil((chi2 / (2 * samples)) * mtbf);
-    const totalHrs       = samples * weeks * 168;
-    const demoMtbf0      = Math.round((2 * totalHrs) / chi2);
-    const useSuccessTest = requiredHrsPer <= weeks * 168;
-
-    if (useSuccessTest) {
-      return {
-        method: "Success-Test",
-        title: "Success Test — Zero-Failure Demonstration",
-        subtitle: `${samples} units × ${requiredHrsPer.toLocaleString()} hrs each`,
-        rationale: `With ${samples} samples and ${weeks} weeks available, a zero-failure success test is the most sample-efficient compliance approach. If all ${samples} units survive ${requiredHrsPer.toLocaleString()} hours with no failures, you statistically demonstrate MTBF ≥ ${mtbf.toLocaleString()} hours at ${cl}% confidence. This is the method of choice for IEC and MIL compliance when sample counts are limited.`,
-        color: "border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30",
-        headerColor: "bg-emerald-600",
-        icon: CheckCircle2,
-        parameters: [
-          { label: "Sample size",                      value: `${samples} units` },
-          { label: "Required test time per unit",      value: `${requiredHrsPer.toLocaleString()} hrs`, note: `χ²(${cl}%, 2) ÷ (2 × ${samples}) × MTBF target` },
-          { label: "Failures allowed",                 value: "0 — any failure is a test failure" },
-          { label: "Demonstrated MTBF (0 failures)",   value: `≥ ${mtbf.toLocaleString()} hrs`,          note: `At ${cl}% confidence` },
-          { label: "Total test weeks (parallel)",      value: `${Math.ceil(requiredHrsPer / 168)} weeks` },
-        ],
-        protocol: [
-          `Place all ${samples} units under test simultaneously at rated conditions.`,
-          "Apply full rated load and representative environmental stress throughout.",
-          "Monitor for failures continuously or at regular check-in intervals.",
-          "If any unit fails, the test fails — stop and investigate before restarting.",
-          `If all ${samples} units survive ${requiredHrsPer.toLocaleString()} hrs with zero failures, the test passes at ${cl}% confidence.`,
-          "Document the test report: unit IDs, start/end times, environmental conditions, pass/fail verdict.",
-        ],
-        alternatives: [
-          { method: "Time-Terminated (χ²)",  when: "You can accept some failures and still demonstrate the MTBF target" },
-          { method: "Sequential SPRT",        when: "You want testing to stop as soon as the decision is statistically clear" },
-        ],
-        toolLink: { label: "Reliability Demo Calculator", href: "/reliability-demo" },
-      };
+  if (needsQuantification && !skipQuant) {
+    if (multi || has("humidity")) {
+      steps.push(meostStep(s.stresses, useTempNum, samples, weeks));
+    } else if (has("thermal")) {
+      steps.push(altArrheniusStep(useTempNum, testTempNum, samples, weeks, cl));
+    } else if (has("vibration") || has("voltage")) {
+      steps.push(altIplStep(s.stresses, samples));
+    } else if (has("cycles")) {
+      steps.push(enduranceStep(samples, weeks, cl, chi2));
     }
-
-    return {
-      method: "Time-Terminated",
-      title: "Time-Terminated Reliability Demonstration",
-      subtitle: `χ²-based | ${samples} units × ${weeks} weeks`,
-      rationale: `A time-terminated test runs ${samples} units for a fixed duration, accepts a pre-specified number of failures, and uses the chi-squared distribution to calculate the demonstrated MTBF. With ${samples} units over ${weeks} weeks (${totalHrs.toLocaleString()} total unit-hours), you can demonstrate MTBF ≥ ${demoMtbf0.toLocaleString()} hrs at ${cl}% confidence with zero failures.`,
-      color: "border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30",
-      headerColor: "bg-emerald-600",
-      icon: FlaskConical,
-      parameters: [
-        { label: "Sample size",                      value: `${samples} units` },
-        { label: "Test duration per unit",           value: `${weeks * 168} hrs (${weeks} weeks)` },
-        { label: "Total unit-hours",                 value: `${totalHrs.toLocaleString()} hrs` },
-        { label: "Demonstrated MTBF (0 failures)",   value: `${demoMtbf0.toLocaleString()} hrs`, note: `At ${cl}% confidence` },
-        { label: "MTBF target",                      value: `${Math.round(mtbf).toLocaleString()} hrs` },
-        { label: "Accept/reject criterion",          value: "Calculated by Reliability Demo tool for each failure count" },
-      ],
-      protocol: [
-        `Place all ${samples} units under test simultaneously.`,
-        "Apply rated load and environmental conditions throughout.",
-        "Log all failures with exact time-to-failure, symptom, and root cause.",
-        `Continue until ${weeks * 168} hours are accumulated per unit (or unit fails).`,
-        "Calculate demonstrated MTBF from total accumulated time and failure count using χ² tables.",
-        "Compare demonstrated MTBF vs. the target — pass or fail.",
-        "Document the complete test report for design review and compliance records.",
-      ],
-      alternatives: [
-        { method: "Success Test",        when: "More samples available and you can afford a zero-failure criterion" },
-        { method: "Sequential SPRT",     when: "You want to stop testing as soon as the decision is clear" },
-      ],
-      toolLink: { label: "Reliability Demo Calculator", href: "/reliability-demo" },
-    };
   }
 
-  return null;
+  // ── Step 3: Analysis ───────────────────────────────────────────────────────
+  // Life Data Analysis follows any quantification test (except HALT-only programs)
+  const hasQuant = steps.some(st => st.stepPhase === "Quantification");
+  if (hasQuant) {
+    steps.push(lifeDataStep());
+  }
+
+  // ── Step 4: Compliance demonstration ──────────────────────────────────────
+  // Always include if goal includes demonstrate-compliance, or for prototype/production phases
+  const needsDemo =
+    s.goal === "demonstrate-compliance" ||
+    s.phase === "prototype" ||
+    s.phase === "production";
+
+  if (needsDemo) {
+    steps.push(reliabilityDemoStep(samples, weeks, mtbf, cl, chi2));
+  }
+
+  return steps;
 }
 
-// ─── Single-select option card ────────────────────────────────────────────────
+// ─── Option card (single-select) ─────────────────────────────────────────────
 
 function OptionCard<T extends string>({
   value, selected, onSelect, icon: Icon, label, description,
@@ -349,9 +363,7 @@ function OptionCard<T extends string>({
       onClick={() => onSelect(value)}
       className={cn(
         "w-full text-left px-4 py-3 rounded-lg border-2 transition-all duration-150",
-        selected
-          ? "border-primary bg-primary/5 shadow-sm"
-          : "border-border hover:border-primary/40 hover:bg-muted/50"
+        selected ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-primary/40 hover:bg-muted/50"
       )}
     >
       <div className="flex items-start gap-3">
@@ -366,7 +378,7 @@ function OptionCard<T extends string>({
   );
 }
 
-// ─── Multi-select option card (checkbox style) ────────────────────────────────
+// ─── Check card (multi-select) ────────────────────────────────────────────────
 
 function CheckCard({
   value, selected, onToggle, icon: Icon, label, description,
@@ -379,9 +391,7 @@ function CheckCard({
       onClick={() => onToggle(value)}
       className={cn(
         "w-full text-left px-4 py-3 rounded-lg border-2 transition-all duration-150",
-        selected
-          ? "border-primary bg-primary/5 shadow-sm"
-          : "border-border hover:border-primary/40 hover:bg-muted/50"
+        selected ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-primary/40 hover:bg-muted/50"
       )}
     >
       <div className="flex items-start gap-3">
@@ -401,7 +411,7 @@ function CheckCard({
   );
 }
 
-// ─── Step wrapper ─────────────────────────────────────────────────────────────
+// ─── Step section wrapper ─────────────────────────────────────────────────────
 
 function StepSection({ num, title, children }: { num: number; title: string; children: React.ReactNode }) {
   return (
@@ -417,44 +427,113 @@ function StepSection({ num, title, children }: { num: number; title: string; chi
   );
 }
 
-// ─── Data ─────────────────────────────────────────────────────────────────────
+// ─── Program step card ────────────────────────────────────────────────────────
+
+function ProgramStepCard({ step, index, total }: { step: ProgramStep; index: number; total: number }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div className={cn("rounded-xl border-2 overflow-hidden", step.color)}>
+      {/* Header */}
+      <button
+        className={cn("w-full px-5 py-4 text-white text-left flex items-start gap-3", step.headerColor)}
+        onClick={() => setOpen(o => !o)}
+      >
+        <div className="flex-1">
+          <div className="flex items-center gap-2 mb-1">
+            <step.icon className="w-4 h-4 opacity-90" />
+            <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full", step.badgeColor)}>{step.stepPhase}</span>
+            <span className="text-xs opacity-70 font-mono ml-auto">Step {index + 1} of {total}</span>
+          </div>
+          <h3 className="text-base font-bold">{step.title}</h3>
+          <p className="text-xs opacity-85 mt-0.5">{step.subtitle}</p>
+        </div>
+        <div className="shrink-0 mt-1 opacity-70">
+          {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        </div>
+      </button>
+
+      {open && (
+        <div className="p-5 space-y-5">
+          {/* Rationale */}
+          <p className="text-sm text-foreground leading-relaxed">{step.rationale}</p>
+
+          {/* Parameters */}
+          <div>
+            <h4 className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-2">Test parameters</h4>
+            <div className="space-y-2">
+              {step.parameters.map((p, i) => (
+                <div key={i} className="flex flex-col gap-0.5 border-b border-border/50 pb-2 last:border-0 last:pb-0">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="text-xs text-muted-foreground">{p.label}</span>
+                    <span className="text-sm font-semibold text-foreground text-right">{p.value}</span>
+                  </div>
+                  {p.note && <p className="text-xs text-muted-foreground italic">{p.note}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Protocol */}
+          <div>
+            <h4 className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-2">Protocol</h4>
+            <ol className="space-y-1.5">
+              {step.protocol.map((s, i) => (
+                <li key={i} className="flex items-start gap-3 text-sm">
+                  <span className="w-5 h-5 rounded-full bg-foreground/10 text-foreground text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    {i + 1}
+                  </span>
+                  <span className="text-foreground leading-relaxed">{s}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          {/* Tool link */}
+          {step.toolLink && (
+            <div className="pt-1 border-t border-border">
+              <Link href={step.toolLink.href}>
+                <Button variant="outline" size="sm" className="gap-2">
+                  <ArrowRight className="w-3.5 h-3.5" />
+                  Open {step.toolLink.label}
+                </Button>
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Static data ──────────────────────────────────────────────────────────────
 
 const PHASES: { value: Phase; label: string; description: string; icon: React.ElementType }[] = [
-  { value: "early-design",  label: "Early / Concept Design",        description: "Architecture defined, no prototype hardware yet — explore and discover weaknesses.", icon: Target },
-  { value: "detail-design", label: "Detail Design (pre-DVT)",        description: "Design drawings released, first engineering samples available.",                    icon: AlertTriangle },
-  { value: "prototype",     label: "DVT / Prototype Testing",        description: "Design verification hardware available — time to run formal tests.",                icon: FlaskConical },
-  { value: "production",    label: "Production Verification",        description: "Design frozen, validating that production builds meet reliability spec.",            icon: CheckCircle2 },
+  { value: "early-design",  label: "Early / Concept Design",   description: "Architecture defined, no prototype hardware yet.", icon: Target },
+  { value: "detail-design", label: "Detail Design (pre-DVT)",  description: "Design drawings released, first engineering samples available.", icon: AlertTriangle },
+  { value: "prototype",     label: "DVT / Prototype Testing",  description: "Design verification hardware available — time to run formal tests.", icon: FlaskConical },
+  { value: "production",    label: "Production Verification",  description: "Design frozen, validating that production builds meet reliability spec.", icon: CheckCircle2 },
 ];
 
 const GOALS: { value: Goal; label: string; description: string; icon: React.ElementType }[] = [
-  { value: "find-failures",           label: "Find & remove failure modes",        description: "Discover what breaks, when, and why — before committing to production tooling.", icon: AlertTriangle },
-  { value: "quantify-life",           label: "Quantify product life",               description: "Measure MTBF, B10 life, or warranty return rate under real-world stress.",       icon: TrendingUp },
-  { value: "demonstrate-compliance",  label: "Demonstrate compliance to a spec",   description: "Statistically prove the design meets its MTBF or B10 life target.",             icon: CheckCircle2 },
+  { value: "find-failures",          label: "Find & remove failure modes",      description: "Discover what breaks, when, and why — before committing to production tooling.", icon: AlertTriangle },
+  { value: "quantify-life",          label: "Quantify product life",             description: "Measure MTBF, B10 life, or warranty return rate under real-world stress.",       icon: TrendingUp },
+  { value: "demonstrate-compliance", label: "Demonstrate compliance to a spec", description: "Statistically prove the design meets its MTBF or B10 life target.",             icon: CheckCircle2 },
 ];
 
 const STRESSES: { value: StressType; label: string; description: string; icon: React.ElementType }[] = [
-  { value: "thermal",   label: "Thermal (temperature)",          description: "Insulation aging, solder fatigue, polymer creep — temperature is the dominant driver.",          icon: Thermometer },
-  { value: "vibration", label: "Vibration / mechanical shock",   description: "Structural fatigue, connector fretting, bearing wear from vibration or road loads.",              icon: Wind },
-  { value: "voltage",   label: "Electrical / voltage stress",    description: "Dielectric breakdown, electromigration, overvoltage failure of capacitors or MOSFETs.",           icon: Cpu },
-  { value: "cycles",    label: "Mechanical cycles (wear)",       description: "Door hinges, seals, pumps, gears — wear-out at use rate, typically cannot be accelerated.",       icon: RotateCcw },
-  { value: "humidity",  label: "Humidity / corrosion",           description: "Moisture ingress, corrosion, electrochemical migration — often combined with thermal cycling.",   icon: Activity },
+  { value: "thermal",   label: "Thermal (temperature)",        description: "Insulation aging, solder fatigue, polymer creep.",                         icon: Thermometer },
+  { value: "vibration", label: "Vibration / mechanical shock", description: "Structural fatigue, connector fretting, bearing wear.",                     icon: Wind },
+  { value: "voltage",   label: "Electrical / voltage stress",  description: "Dielectric breakdown, electromigration, capacitor or MOSFET failure.",      icon: Cpu },
+  { value: "cycles",    label: "Mechanical cycles (wear)",     description: "Door hinges, seals, pumps, gears — wear-out at use rate.",                  icon: RotateCcw },
+  { value: "humidity",  label: "Humidity / corrosion",         description: "Moisture ingress, corrosion, electrochemical migration.",                    icon: Activity },
 ];
-
-const CONFIDENCE_LEVELS = [60, 80, 90, 95];
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function TestPlanner() {
   const [state, setState] = useState<WizardState>({
-    phase:           "",
-    goal:            "",
-    mtbfTarget:      "5000",
-    confidenceLevel: 90,
-    stresses:        [],
-    useTemp:         "40",
-    maxTestTemp:     "85",
-    sampleCount:     "10",
-    durationWeeks:   "8",
+    phase: "", goal: "", mtbfTarget: "5000", confidenceLevel: 90,
+    stresses: [], useTemp: "40", maxTestTemp: "85", sampleCount: "10", durationWeeks: "8",
   });
 
   const set = <K extends keyof WizardState>(key: K, val: WizardState[K]) =>
@@ -463,80 +542,59 @@ export default function TestPlanner() {
   const toggleStress = (v: StressType) =>
     setState(prev => ({
       ...prev,
-      stresses: prev.stresses.includes(v)
-        ? prev.stresses.filter(s => s !== v)
-        : [...prev.stresses, v],
+      stresses: prev.stresses.includes(v) ? prev.stresses.filter(s => s !== v) : [...prev.stresses, v],
     }));
 
-  const hasThermal = state.stresses.includes("thermal");
-  const canGenerate = !!(state.phase && state.goal && state.stresses.length > 0);
-
-  const recommendation = useMemo(() => getRecommendation(state), [state]);
+  const hasThermal   = state.stresses.includes("thermal");
+  const canGenerate  = !!(state.phase && state.goal && state.stresses.length > 0);
+  const program      = useMemo(() => buildProgram(state), [state]);
 
   return (
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500 max-w-2xl mx-auto">
         <VVBanner activeHref="/test-planner" />
 
-        {/* Page header */}
         <div>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
             <FlaskConical className="w-6 h-6 text-teal-500" />
             Reliability Test Planner
           </h1>
           <p className="text-sm text-muted-foreground font-mono mt-1">
-            Answer three questions — get a complete, ready-to-run test plan
+            Answer three questions — get a complete, sequenced test program
           </p>
         </div>
 
-        {/* ── Step 1: Phase ─────────────────────────────────────────────── */}
+        {/* Step 1 */}
         <StepSection num={1} title="Where are you in the development process?">
           {PHASES.map(p => (
-            <OptionCard
-              key={p.value} value={p.value}
-              selected={state.phase === p.value}
-              onSelect={v => set("phase", v)}
-              icon={p.icon} label={p.label} description={p.description}
-            />
+            <OptionCard key={p.value} value={p.value} selected={state.phase === p.value}
+              onSelect={v => set("phase", v)} icon={p.icon} label={p.label} description={p.description} />
           ))}
         </StepSection>
 
-        {/* ── Step 2: Goal & Target ─────────────────────────────────────── */}
+        {/* Step 2 */}
         <StepSection num={2} title="What is the primary goal of this test?">
           {GOALS.map(g => (
-            <OptionCard
-              key={g.value} value={g.value}
-              selected={state.goal === g.value}
-              onSelect={v => set("goal", v)}
-              icon={g.icon} label={g.label} description={g.description}
-            />
+            <OptionCard key={g.value} value={g.value} selected={state.goal === g.value}
+              onSelect={v => set("goal", v)} icon={g.icon} label={g.label} description={g.description} />
           ))}
 
           {state.goal && state.goal !== "find-failures" && (
             <div className="pt-3 space-y-4 border-t border-border mt-1">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium">MTBF target (hours)</Label>
-                <Input
-                  type="number" value={state.mtbfTarget}
-                  onChange={e => set("mtbfTarget", e.target.value)}
-                  placeholder="e.g. 5000" className="max-w-xs"
-                />
+                <Input type="number" value={state.mtbfTarget} onChange={e => set("mtbfTarget", e.target.value)}
+                  placeholder="e.g. 5000" className="max-w-xs" />
                 <p className="text-xs text-muted-foreground">The reliability requirement this test must demonstrate or quantify against.</p>
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium">Confidence level</Label>
                 <div className="flex gap-2 flex-wrap">
-                  {CONFIDENCE_LEVELS.map(cl => (
-                    <button
-                      key={cl}
-                      onClick={() => set("confidenceLevel", cl)}
-                      className={cn(
-                        "px-4 py-1.5 rounded-lg border text-sm font-medium transition-all",
-                        state.confidenceLevel === cl
-                          ? "border-primary bg-primary/10 text-primary"
-                          : "border-border hover:border-primary/40 text-muted-foreground"
-                      )}
-                    >
+                  {[60, 80, 90, 95].map(cl => (
+                    <button key={cl} onClick={() => set("confidenceLevel", cl)}
+                      className={cn("px-4 py-1.5 rounded-lg border text-sm font-medium transition-all",
+                        state.confidenceLevel === cl ? "border-primary bg-primary/10 text-primary" : "border-border hover:border-primary/40 text-muted-foreground"
+                      )}>
                       {cl}%
                     </button>
                   ))}
@@ -546,18 +604,13 @@ export default function TestPlanner() {
           )}
         </StepSection>
 
-        {/* ── Step 3: Stresses & Resources ──────────────────────────────── */}
+        {/* Step 3 */}
         <StepSection num={3} title="Which stresses drive failures in your product? (select all that apply)">
           {STRESSES.map(s => (
-            <CheckCard
-              key={s.value} value={s.value}
-              selected={state.stresses.includes(s.value)}
-              onToggle={toggleStress}
-              icon={s.icon} label={s.label} description={s.description}
-            />
+            <CheckCard key={s.value} value={s.value} selected={state.stresses.includes(s.value)}
+              onToggle={toggleStress} icon={s.icon} label={s.label} description={s.description} />
           ))}
 
-          {/* Thermal-specific inputs */}
           {hasThermal && (
             <div className="pt-3 border-t border-border space-y-3 mt-1">
               <div className="space-y-1.5">
@@ -571,7 +624,6 @@ export default function TestPlanner() {
             </div>
           )}
 
-          {/* Resources — shown once at least one stress is picked */}
           {state.stresses.length > 0 && (
             <div className="pt-3 border-t border-border space-y-3 mt-1">
               <div className="space-y-1.5">
@@ -586,87 +638,39 @@ export default function TestPlanner() {
           )}
         </StepSection>
 
-        {/* ── Recommendation ────────────────────────────────────────────── */}
-        {canGenerate && recommendation ? (
-          <div className={cn("rounded-xl border-2 overflow-hidden", recommendation.color)}>
-            <div className={cn("px-5 py-4 text-white", recommendation.headerColor)}>
-              <div className="flex items-center gap-2 mb-1">
-                <recommendation.icon className="w-5 h-5" />
-                <span className="text-xs font-mono uppercase tracking-widest opacity-80">Recommended Test Method</span>
-              </div>
-              <h2 className="text-lg font-bold">{recommendation.title}</h2>
-              <p className="text-sm opacity-90 mt-0.5">{recommendation.subtitle}</p>
+        {/* ── Program output ─────────────────────────────────────────────── */}
+        {canGenerate && program.length > 0 ? (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-foreground">
+                Recommended Test Program
+                <span className="ml-2 text-xs font-normal text-muted-foreground font-mono">
+                  {program.length} test{program.length > 1 ? "s" : ""} · run in sequence
+                </span>
+              </h2>
             </div>
-
-            <div className="p-5 space-y-6">
-              <div>
-                <h3 className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-2">Why this method</h3>
-                <p className="text-sm text-foreground leading-relaxed">{recommendation.rationale}</p>
-              </div>
-
-              <div>
-                <h3 className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-2">Test parameters</h3>
-                <div className="space-y-2">
-                  {recommendation.parameters.map((p, i) => (
-                    <div key={i} className="flex flex-col gap-0.5 border-b border-border/50 pb-2 last:border-0 last:pb-0">
-                      <div className="flex items-baseline justify-between gap-4">
-                        <span className="text-xs text-muted-foreground">{p.label}</span>
-                        <span className="text-sm font-semibold text-foreground text-right">{p.value}</span>
-                      </div>
-                      {p.note && <p className="text-xs text-muted-foreground italic">{p.note}</p>}
-                    </div>
-                  ))}
+            {/* Flow indicator */}
+            <div className="flex items-center gap-1 flex-wrap">
+              {program.map((step, i) => (
+                <div key={step.id} className="flex items-center gap-1">
+                  <span className={cn("text-xs font-semibold px-2.5 py-1 rounded-full", step.badgeColor)}>
+                    {i + 1}. {step.method}
+                  </span>
+                  {i < program.length - 1 && <ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />}
                 </div>
-              </div>
-
-              <div>
-                <h3 className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-2">Step-by-step protocol</h3>
-                <ol className="space-y-2">
-                  {recommendation.protocol.map((step, i) => (
-                    <li key={i} className="flex items-start gap-3 text-sm">
-                      <span className="w-5 h-5 rounded-full bg-foreground/10 text-foreground text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                        {i + 1}
-                      </span>
-                      <span className="text-foreground leading-relaxed">{step}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-
-              <div>
-                <h3 className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-2">Consider instead if…</h3>
-                <div className="space-y-2">
-                  {recommendation.alternatives.map((a, i) => (
-                    <div key={i} className="flex items-start gap-2 text-sm">
-                      <ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-0.5" />
-                      <span>
-                        <span className="font-medium text-foreground">{a.method}</span>
-                        <span className="text-muted-foreground"> — {a.when}</span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {recommendation.toolLink && (
-                <div className="pt-2 border-t border-border">
-                  <Link href={recommendation.toolLink.href}>
-                    <Button className="w-full gap-2">
-                      <LineChart className="w-4 h-4" />
-                      Open {recommendation.toolLink.label}
-                    </Button>
-                  </Link>
-                </div>
-              )}
+              ))}
             </div>
+            {program.map((step, i) => (
+              <ProgramStepCard key={step.id} step={step} index={i} total={program.length} />
+            ))}
           </div>
         ) : canGenerate ? (
           <div className="border border-border rounded-xl p-6 text-center text-muted-foreground text-sm">
-            No recommendation matched your inputs — try adjusting your goal or stress selection.
+            No program matched your inputs — try adjusting your goal or stress selection.
           </div>
         ) : (
           <div className="border border-dashed border-border rounded-xl p-6 text-center text-muted-foreground text-sm">
-            Complete all three steps above to generate your test plan.
+            Complete all three steps above to generate your test program.
           </div>
         )}
       </div>
