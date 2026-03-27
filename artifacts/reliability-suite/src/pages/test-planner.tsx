@@ -11,7 +11,6 @@ import {
   AlertTriangle, ArrowRight, Target, Wind, Cpu, RotateCcw,
   LineChart, TrendingUp, Check, ChevronDown, ChevronUp,
 } from "lucide-react";
-import { useState as useLocalState } from "react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -21,7 +20,7 @@ type StressType = "thermal" | "vibration" | "voltage" | "humidity" | "cycles";
 type StepPhase  = "Discovery" | "Quantification" | "Analysis" | "Compliance";
 
 interface WizardState {
-  phase:           Phase | "";
+  phases:          Phase[];
   goal:            Goal  | "";
   mtbfTarget:      string;
   confidenceLevel: number;
@@ -52,21 +51,26 @@ interface ProgramStep {
 
 type GoalAvailability = { available: true } | { available: false; reason: string };
 
-function goalAvailability(phase: Phase | "", goal: Goal): GoalAvailability {
-  if (!phase) return { available: true };
-  const rules: Record<Phase, Partial<Record<Goal, string>>> = {
-    "early-design": {
-      "quantify-life":          "No stable hardware yet. Quantification requires physical prototypes — come back at Detail Design or DVT.",
-      "demonstrate-compliance": "Compliance demonstration requires a stable design and DVT hardware. Select Prototype or Production phase.",
-    },
-    "detail-design": {
-      "demonstrate-compliance": "Too early for a compliance test — the design isn't frozen yet. Select DVT / Prototype or Production phase.",
-    },
-    "prototype":    {},
-    "production":   {},
-  };
-  const reason = rules[phase]?.[goal];
-  return reason ? { available: false, reason } : { available: true };
+const PHASE_GOAL_BLOCKS: Record<Phase, Partial<Record<Goal, string>>> = {
+  "early-design": {
+    "quantify-life":          "No stable hardware yet — quantification requires a physical prototype.",
+    "demonstrate-compliance": "Compliance testing requires stable hardware and a frozen design.",
+  },
+  "detail-design": {
+    "demonstrate-compliance": "Too early for a compliance test — the design isn't frozen yet.",
+  },
+  "prototype":  {},
+  "production": {},
+};
+
+function goalAvailability(phases: Phase[], goal: Goal): GoalAvailability {
+  if (phases.length === 0) return { available: true };
+  // Available if ANY selected phase allows it
+  const anyAllows = phases.some(p => !PHASE_GOAL_BLOCKS[p]?.[goal]);
+  if (anyAllows) return { available: true };
+  // All phases block it — collect unique reasons
+  const reasons = [...new Set(phases.map(p => PHASE_GOAL_BLOCKS[p]?.[goal]).filter(Boolean))];
+  return { available: false, reason: reasons.join(" ") };
 }
 
 // ─── Step builders ────────────────────────────────────────────────────────────
@@ -304,10 +308,15 @@ function reliabilityDemoStep(samples: number, weeks: number, mtbf: number, cl: n
 // ─── Program builder ──────────────────────────────────────────────────────────
 
 function buildProgram(s: WizardState): ProgramStep[] {
-  if (!s.phase || !s.goal || s.stresses.length === 0) return [];
+  if (s.phases.length === 0 || !s.goal || s.stresses.length === 0) return [];
 
-  const has   = (t: StressType) => s.stresses.includes(t);
-  const multi = s.stresses.length >= 2;
+  const hasPhase = (p: Phase) => s.phases.includes(p);
+  const has      = (t: StressType) => s.stresses.includes(t);
+  const multi    = s.stresses.length >= 2;
+
+  // "most advanced" phase drives program decisions
+  const phaseOrder: Phase[] = ["early-design", "detail-design", "prototype", "production"];
+  const maxPhase = phaseOrder.slice().reverse().find(p => hasPhase(p)) ?? "early-design";
 
   const samples     = Math.max(1, parseInt(s.sampleCount)   || 10);
   const weeks       = Math.max(1, parseInt(s.durationWeeks) || 8);
@@ -326,17 +335,18 @@ function buildProgram(s: WizardState): ProgramStep[] {
   const steps: ProgramStep[] = [];
 
   // ── Step 1: Discovery ──────────────────────────────────────────────────────
-  // HALT is always recommended for early design or find-failures goal
-  const needsHalt = s.phase === "early-design" || s.goal === "find-failures";
+  // HALT if early-design is one of the selected phases, or goal is find-failures
+  const needsHalt = hasPhase("early-design") || s.goal === "find-failures";
   if (needsHalt) {
     steps.push(haltStep(selectedLabels));
   }
 
   // ── Step 2: Quantification ─────────────────────────────────────────────────
-  // Skip quantification if goal is purely demonstrate-compliance AND we're in production
-  const needsQuantification = s.goal !== "demonstrate-compliance" || s.phase !== "production";
-  // Also skip if the only goal is find-failures (HALT covers it)
-  const skipQuant = s.goal === "find-failures" && s.phase === "early-design";
+  // Skip only if purely compliance goal AND the most advanced phase is production
+  const needsQuantification = !(s.goal === "demonstrate-compliance" && maxPhase === "production");
+  // Also skip if goal is purely find-failures AND no prototype/production phase selected
+  const onlyEarlyOrDetail = s.phases.every(p => p === "early-design" || p === "detail-design");
+  const skipQuant = s.goal === "find-failures" && onlyEarlyOrDetail;
 
   if (needsQuantification && !skipQuant) {
     if (multi || has("humidity")) {
@@ -351,18 +361,17 @@ function buildProgram(s: WizardState): ProgramStep[] {
   }
 
   // ── Step 3: Analysis ───────────────────────────────────────────────────────
-  // Life Data Analysis follows any quantification test (except HALT-only programs)
   const hasQuant = steps.some(st => st.stepPhase === "Quantification");
   if (hasQuant) {
     steps.push(lifeDataStep());
   }
 
   // ── Step 4: Compliance demonstration ──────────────────────────────────────
-  // Always include if goal includes demonstrate-compliance, or for prototype/production phases
+  // Include if goal is compliance, or prototype/production is among selected phases
   const needsDemo =
     s.goal === "demonstrate-compliance" ||
-    s.phase === "prototype" ||
-    s.phase === "production";
+    hasPhase("prototype") ||
+    hasPhase("production");
 
   if (needsDemo) {
     steps.push(reliabilityDemoStep(samples, weeks, mtbf, cl, chi2));
@@ -407,17 +416,17 @@ function OptionCard<T extends string>({
   );
 }
 
-// ─── Check card (multi-select) ────────────────────────────────────────────────
+// ─── Check card (multi-select, generic) ──────────────────────────────────────
 
 function CheckCard({
-  value, selected, onToggle, icon: Icon, label, description,
+  selected, onToggle, icon: Icon, label, description,
 }: {
-  value: StressType; selected: boolean; onToggle: (v: StressType) => void;
+  selected: boolean; onToggle: () => void;
   icon?: React.ElementType; label: string; description?: string;
 }) {
   return (
     <button
-      onClick={() => onToggle(value)}
+      onClick={onToggle}
       className={cn(
         "w-full text-left px-4 py-3 rounded-lg border-2 transition-all duration-150",
         selected ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-primary/40 hover:bg-muted/50"
@@ -537,10 +546,10 @@ function ProgramStepCard({ step, index, total }: { step: ProgramStep; index: num
 // ─── Static data ──────────────────────────────────────────────────────────────
 
 const PHASES: { value: Phase; label: string; description: string; icon: React.ElementType }[] = [
-  { value: "early-design",  label: "Early / Concept Design",   description: "Architecture defined, no prototype hardware yet.", icon: Target },
-  { value: "detail-design", label: "Detail Design (pre-DVT)",  description: "Design drawings released, first engineering samples available.", icon: AlertTriangle },
-  { value: "prototype",     label: "DVT / Prototype Testing",  description: "Design verification hardware available — time to run formal tests.", icon: FlaskConical },
-  { value: "production",    label: "Production Verification",  description: "Design frozen, validating that production builds meet reliability spec.", icon: CheckCircle2 },
+  { value: "early-design",  label: "No hardware yet",                  description: "Working from drawings, simulations, or CAD only — no physical parts to test.", icon: Target },
+  { value: "detail-design", label: "First engineering samples arrived", description: "Have initial physical parts, but the design is still actively changing.", icon: AlertTriangle },
+  { value: "prototype",     label: "Verification hardware is ready",    description: "Have stable prototype hardware — ready to run formal, documented tests.", icon: FlaskConical },
+  { value: "production",    label: "Design is frozen / in production",  description: "Design is fully released; validating that production builds hit the spec.", icon: CheckCircle2 },
 ];
 
 const GOALS: { value: Goal; label: string; description: string; icon: React.ElementType }[] = [
@@ -561,17 +570,21 @@ const STRESSES: { value: StressType; label: string; description: string; icon: R
 
 export default function TestPlanner() {
   const [state, setState] = useState<WizardState>({
-    phase: "", goal: "", mtbfTarget: "5000", confidenceLevel: 90,
+    phases: [], goal: "", mtbfTarget: "5000", confidenceLevel: 90,
     stresses: [], useTemp: "40", maxTestTemp: "85", sampleCount: "10", durationWeeks: "8",
   });
 
   const set = <K extends keyof WizardState>(key: K, val: WizardState[K]) =>
     setState(prev => ({ ...prev, [key]: val }));
 
-  const setPhase = (phase: Phase) =>
+  const togglePhase = (p: Phase) =>
     setState(prev => {
-      const goalStillValid = !prev.goal || goalAvailability(phase, prev.goal as Goal).available;
-      return { ...prev, phase, goal: goalStillValid ? prev.goal : "" };
+      const newPhases = prev.phases.includes(p)
+        ? prev.phases.filter(x => x !== p)
+        : [...prev.phases, p];
+      const goalValid = !prev.goal || newPhases.length === 0 ||
+        goalAvailability(newPhases, prev.goal as Goal).available;
+      return { ...prev, phases: newPhases, goal: goalValid ? prev.goal : "" };
     });
 
   const toggleStress = (v: StressType) =>
@@ -581,7 +594,7 @@ export default function TestPlanner() {
     }));
 
   const hasThermal   = state.stresses.includes("thermal");
-  const canGenerate  = !!(state.phase && state.goal && state.stresses.length > 0);
+  const canGenerate  = !!(state.phases.length > 0 && state.goal && state.stresses.length > 0);
   const program      = useMemo(() => buildProgram(state), [state]);
 
   return (
@@ -600,17 +613,19 @@ export default function TestPlanner() {
         </div>
 
         {/* Step 1 */}
-        <StepSection num={1} title="Where are you in the development process?">
+        <StepSection num={1} title="Which of these describes your current situation? (select all that apply)">
           {PHASES.map(p => (
-            <OptionCard key={p.value} value={p.value} selected={state.phase === p.value}
-              onSelect={setPhase} icon={p.icon} label={p.label} description={p.description} />
+            <CheckCard key={p.value}
+              selected={state.phases.includes(p.value)}
+              onToggle={() => togglePhase(p.value)}
+              icon={p.icon} label={p.label} description={p.description} />
           ))}
         </StepSection>
 
         {/* Step 2 */}
         <StepSection num={2} title="What is the primary goal of this test?">
           {GOALS.map(g => {
-            const avail = goalAvailability(state.phase, g.value);
+            const avail = goalAvailability(state.phases, g.value);
             return (
               <OptionCard key={g.value} value={g.value} selected={state.goal === g.value}
                 onSelect={v => set("goal", v)} icon={g.icon} label={g.label} description={g.description}
@@ -647,8 +662,8 @@ export default function TestPlanner() {
         {/* Step 3 */}
         <StepSection num={3} title="Which stresses drive failures in your product? (select all that apply)">
           {STRESSES.map(s => (
-            <CheckCard key={s.value} value={s.value} selected={state.stresses.includes(s.value)}
-              onToggle={toggleStress} icon={s.icon} label={s.label} description={s.description} />
+            <CheckCard key={s.value} selected={state.stresses.includes(s.value)}
+              onToggle={() => toggleStress(s.value)} icon={s.icon} label={s.label} description={s.description} />
           ))}
 
           {hasThermal && (
