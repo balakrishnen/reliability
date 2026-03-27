@@ -108,13 +108,19 @@ Calc tools (Reliability Growth, Prediction, Demo) use server-side endpoints in `
 
 **calc.ts endpoints** (all under `/api/calc/`):
 - `POST /calc/fta` — FTA top event probability + Birnbaum importance
-- `POST /calc/alt` — Arrhenius acceleration factor + projected life
-- `POST /calc/stress-strength` — Normal/Lognormal interference relief probability
-- `POST /calc/maintainability` — System MTBF, MTTR, availability from BOM
+- `POST /calc/alt` — Arrhenius OR Inverse Power Law (IPL) acceleration factor + projected life with 90% chi-squared MTBF confidence bounds + curve points for chart
+- `POST /calc/stress-strength` — Normal/Lognormal interference relief probability + distribution points for Recharts AreaChart
+- `POST /calc/maintainability` — System MTBF, MTTR, inherent availability + per-component contribution %  + availability % details
 - `POST /calc/reliability-growth` — Crow-AMSAA MLE (β, λ, MTBF instantaneous, projection to goal)
 - `GET /calc/reliability-prediction/categories` — Part categories + env/quality factor tables
 - `POST /calc/reliability-prediction` — Parts count MTBF prediction (MIL-HDBK-217 style)
 - `POST /calc/reliability-demo` — Test planning: time-terminated (χ²), binomial sample size, sequential SPRT boundaries
+
+**Key UI improvements (latest)**:
+- **ALT page**: Arrhenius + IPL model selector; Recharts LineChart showing AF-vs-stress curve with test/use reference lines; 90% CI on MTBF; IPL presets (vibration n≈4, voltage n≈9)
+- **Stress-Strength page**: Recharts AreaChart with gradients (amber=stress, emerald=strength), dashed interference reference lines, tooltips, washing machine bearing example
+- **FMEA detail page**: `SodSlider` range-input component with color gradient (green→amber→red) for S/O/D in Add/Edit dialogs; live RPN preview; color-coded S/O/D badges in worksheet table; delete button per row
+- **Maintainability page**: Recharts BarChart (3-tab: Failure Contribution % / MTBF yr / Availability %) + component detail table; 5 washing machine parts pre-loaded
 
 - `pnpm --filter @workspace/api-server run dev` — run the dev server
 - `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)

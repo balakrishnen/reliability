@@ -155,74 +155,139 @@ router.post("/calc/fta", (req, res) => {
   });
 });
 
+// chi-squared quantile approx (Wilson-Hilferty) for confidence intervals
+function chiSquaredQuantile(p: number, df: number): number {
+  if (df <= 0) return 0;
+  const z = normalQuantile(p);
+  const x = (2 / (9 * df)) * Math.pow(1 + z * Math.sqrt(2 / (9 * df)) - (2 / (9 * df)), 3) * df;
+  return Math.max(0, 1 - (2 / (9 * df)) + z * Math.sqrt(2 / (9 * df)));
+}
+function normalQuantile(p: number): number {
+  // Beasley-Springer-Moro approximation
+  const a = [0, -3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.383577518672690e2, -3.066479806614716e1, 2.506628277459239];
+  const b = [0, -5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1, -1.328068155288572e1];
+  const c = [0, -7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [0, 7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416];
+  const pLow = 0.02425, pHigh = 1 - pLow;
+  if (p < pLow) {
+    const q = Math.sqrt(-2 * Math.log(p));
+    return (((((c[1]*q+c[2])*q+c[3])*q+c[4])*q+c[5])*q+c[6]) / ((((d[1]*q+d[2])*q+d[3])*q+d[4])*q+1);
+  } else if (p <= pHigh) {
+    const q = p - 0.5, r = q * q;
+    return (((((a[1]*r+a[2])*r+a[3])*r+a[4])*r+a[5])*r+a[6])*q / (((((b[1]*r+b[2])*r+b[3])*r+b[4])*r+b[5])*r+1);
+  } else {
+    const q = Math.sqrt(-2 * Math.log(1 - p));
+    return -(((((c[1]*q+c[2])*q+c[3])*q+c[4])*q+c[5])*q+c[6]) / ((((d[1]*q+d[2])*q+d[3])*q+d[4])*q+1);
+  }
+}
+
 router.post("/calc/alt", (req, res) => {
-  const { activationEnergy, testTemp, useTemp, testLife, failureCount, sampleSize, model } =
+  const { activationEnergy, testTemp, useTemp, testLife, failureCount, sampleSize,
+          model, stressExponent, testStress, useStress } =
     req.body as {
-      activationEnergy: number;
-      testTemp: number;
-      useTemp: number;
-      testLife: number;
-      failureCount: number;
-      sampleSize: number;
-      model?: "arrhenius" | "inverse-power";
+      activationEnergy?: number; testTemp?: number; useTemp?: number;
+      testLife: number; failureCount?: number; sampleSize?: number;
+      model?: "arrhenius" | "ipl";
+      stressExponent?: number; testStress?: number; useStress?: number;
     };
 
-  const Ea = parseFloat(String(activationEnergy));
-  const T_test_C = parseFloat(String(testTemp));
-  const T_use_C = parseFloat(String(useTemp));
   const L_test = parseFloat(String(testLife));
-  const f = parseInt(String(failureCount ?? 0));
-  const n = parseInt(String(sampleSize ?? 1));
+  const f = Math.max(0, parseInt(String(failureCount ?? 0)));
+  const N = Math.max(1, parseInt(String(sampleSize ?? 1)));
+  const activeModel = model ?? "arrhenius";
 
-  if (isNaN(Ea) || isNaN(T_test_C) || isNaN(T_use_C) || isNaN(L_test)) {
-    return res.status(400).json({ message: "Invalid input parameters." });
+  if (isNaN(L_test) || L_test <= 0)
+    return res.status(400).json({ message: "Test life must be a positive number." });
+
+  let AF = 1, lifeAtUse = L_test;
+  let curvePoints: Array<{ x: number; af: number; life: number }> = [];
+  let xLabel = "Temperature (°C)";
+
+  if (activeModel === "ipl") {
+    const n = parseFloat(String(stressExponent ?? 2));
+    const S_test = parseFloat(String(testStress ?? 1));
+    const S_use  = parseFloat(String(useStress ?? 0.5));
+    if (isNaN(n) || isNaN(S_test) || isNaN(S_use))
+      return res.status(400).json({ message: "Invalid IPL parameters." });
+    if (S_test <= S_use)
+      return res.status(400).json({ message: "Test stress must be greater than use stress." });
+    AF = Math.pow(S_test / S_use, n);
+    lifeAtUse = L_test * AF;
+    xLabel = "Stress Level";
+    // Generate curve from 0.5×useStress to 1.5×testStress
+    const sMin = S_use * 0.5, sMax = S_test * 1.5;
+    const steps = 20;
+    curvePoints = Array.from({ length: steps }, (_, i) => {
+      const s = sMin + (sMax - sMin) * i / (steps - 1);
+      const af = Math.pow(S_test / Math.max(s, 0.001), n);
+      return { x: parseFloat(s.toFixed(4)), af: parseFloat(af.toFixed(4)), life: parseFloat((L_test * af).toFixed(2)) };
+    });
+  } else {
+    const Ea = parseFloat(String(activationEnergy ?? 0.7));
+    const T_test_C = parseFloat(String(testTemp ?? 85));
+    const T_use_C  = parseFloat(String(useTemp ?? 25));
+    if (isNaN(Ea) || isNaN(T_test_C) || isNaN(T_use_C))
+      return res.status(400).json({ message: "Invalid Arrhenius parameters." });
+    if (T_test_C <= T_use_C)
+      return res.status(400).json({ message: "Test temperature must be higher than use temperature." });
+    const k = 8.617333e-5;
+    const T_test_K = T_test_C + 273.15;
+    const T_use_K  = T_use_C  + 273.15;
+    AF = Math.exp((Ea / k) * (1 / T_use_K - 1 / T_test_K));
+    lifeAtUse = L_test * AF;
+    // Generate 25-point curve from -20 to 160 °C plus exact test & use temps
+    const temps = new Set<number>([-20, 0, 20, 40, 60, 80, 100, 120, 140, 160, Math.round(T_test_C), Math.round(T_use_C)]);
+    curvePoints = [...temps].sort((a, b) => a - b).map(t => {
+      const tK = t + 273.15;
+      const af = Math.exp((Ea / k) * (1 / tK - 1 / T_test_K));
+      return { x: t, af: parseFloat(af.toFixed(4)), life: parseFloat((L_test * af).toFixed(2)) };
+    });
+    xLabel = "Temperature (°C)";
   }
-  if (T_test_C <= T_use_C) {
-    return res.status(400).json({ message: "Test temperature must be higher than use temperature." });
-  }
-  if (L_test <= 0) {
-    return res.status(400).json({ message: "Test life must be positive." });
-  }
 
-  const k = 8.617333e-5;
-  const T_test_K = T_test_C + 273.15;
-  const T_use_K = T_use_C + 273.15;
-
-  const AF = Math.exp((Ea / k) * (1 / T_use_K - 1 / T_test_K));
-  const lifeAtUse = L_test * AF;
-
+  // Exponential model derived metrics (if failures observed)
   let mtbfAtUse: number | null = null;
-  let b10AtUse: number | null = null;
-  let b50AtUse: number | null = null;
+  let b10AtUse:  number | null = null;
   let reliability1000h: number | null = null;
+  let mtbfLower90: number | null = null;
+  let mtbfUpper90: number | null = null;
 
-  if (f > 0 && n > 0) {
-    const totalTestTime = L_test * n;
-    const lambdaTest = f / totalTestTime;
-    const lambdaUse = lambdaTest / AF;
-    mtbfAtUse = 1 / lambdaUse;
-    b10AtUse = -Math.log(0.9) / lambdaUse;
-    b50AtUse = -Math.log(0.5) / lambdaUse;
-    reliability1000h = Math.exp(-lambdaUse * 1000);
+  if (N > 0) {
+    const totalTime = L_test * N;
+    const lambdaTest = f > 0 ? f / totalTime : 0.5 / totalTime; // MLE or 0.5-failure estimate
+    const lambdaUse  = lambdaTest / AF;
+    if (lambdaUse > 0) {
+      mtbfAtUse     = 1 / lambdaUse;
+      b10AtUse      = -Math.log(0.9) / lambdaUse;
+      reliability1000h = Math.exp(-lambdaUse * 1000);
+      // 90% chi-squared confidence bounds on MTBF
+      const chi2Low  = normalQuantile(0.95) * Math.sqrt(2 * (f === 0 ? 1 : f));
+      const chi2High = normalQuantile(0.05) * Math.sqrt(2 * (f === 0 ? 1 : f));
+      const df_lower = 2 * (f + 1);
+      const df_upper = f === 0 ? 2 : 2 * f;
+      // Use simple chi2 approx: 2*T*lambda ~ chi2(2f)
+      // Lower MTBF = 2*totalTestTime / chi2(0.95, 2f+2)
+      const z95 = 1.645;
+      const chi2Upper = df_lower * (1 + z95 * Math.sqrt(2 / df_lower) - 2 / (3 * df_lower));
+      const chi2Lower = df_upper > 0 ? df_upper * (1 - z95 * Math.sqrt(2 / df_upper) - 2 / (3 * df_upper)) : 0;
+      mtbfLower90 = chi2Upper > 0 ? (2 * totalTime / chi2Upper) * AF : null;
+      mtbfUpper90 = chi2Lower > 0 ? (2 * totalTime / chi2Lower) * AF : null;
+    }
   }
-
-  const temperaturePoints = [-20, 0, 20, 40, 60, 80, 100, 120, 150].map((t) => {
-    const tK = t + 273.15;
-    const af = Math.exp((Ea / k) * (1 / tK - 1 / T_test_K));
-    return { temp: t, af, life: L_test * af };
-  });
 
   return res.json({
+    model: activeModel,
     accelerationFactor: AF,
     lifeAtUse,
     mtbfAtUse,
     b10AtUse,
-    b50AtUse,
     reliability1000h,
-    testTemp: T_test_C,
-    useTemp: T_use_C,
-    activationEnergy: Ea,
-    temperaturePoints,
+    mtbfLower90,
+    mtbfUpper90,
+    xLabel,
+    curvePoints,
+    testX: activeModel === "ipl" ? parseFloat(String(testStress)) : parseFloat(String(testTemp)),
+    useX:  activeModel === "ipl" ? parseFloat(String(useStress))  : parseFloat(String(useTemp)),
   });
 });
 
@@ -368,25 +433,6 @@ router.post("/calc/maintainability", (req, res) => {
     componentDetails,
   });
 });
-
-// ─── Chi-squared and normal quantile helpers ──────────────────────────────────
-
-function normalQuantile(p: number): number {
-  if (p <= 0) return -Infinity;
-  if (p >= 1) return Infinity;
-  const a = [2.515517, 0.802853, 0.010328];
-  const b = [1.432788, 0.189269, 0.001308];
-  const q = p < 0.5 ? p : 1 - p;
-  const t = Math.sqrt(-2 * Math.log(q));
-  const z = t - (a[0] + t * (a[1] + t * a[2])) / (1 + t * (b[0] + t * (b[1] + t * b[2])));
-  return p < 0.5 ? -z : z;
-}
-
-function chiSquaredQuantile(p: number, dof: number): number {
-  const z = normalQuantile(p);
-  const h = 2 / (9 * dof);
-  return dof * Math.pow(1 - h + z * Math.sqrt(h), 3);
-}
 
 // ─── Reliability Growth — Crow-AMSAA ─────────────────────────────────────────
 

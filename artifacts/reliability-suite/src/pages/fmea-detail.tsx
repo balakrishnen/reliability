@@ -11,7 +11,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
   ResponsiveContainer, Cell,
 } from "recharts";
-import { ArrowLeft, Plus, Settings2 } from "lucide-react";
+import { ArrowLeft, Plus, Settings2, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TOOLTIP_STYLE = {
@@ -51,6 +51,47 @@ function getRiskLabel(s: number, o: number): string {
   if (r >= 36) return "HIGH";
   if (r >= 16) return "MEDIUM";
   return "LOW";
+}
+
+// S/O/D color coding
+function sodColor(v: number): string {
+  if (v >= 9) return "#ef4444";
+  if (v >= 7) return "#f97316";
+  if (v >= 4) return "#f59e0b";
+  return "#22c55e";
+}
+
+function SodSlider({
+  label, value, onChange,
+}: {
+  label: string; value: number; onChange: (v: number) => void;
+}) {
+  const col = sodColor(value);
+  return (
+    <div className="space-y-1.5">
+      <div className="flex justify-between items-center">
+        <label className="text-xs font-mono text-muted-foreground">{label}</label>
+        <div
+          className="text-sm font-bold font-mono px-2 py-0.5 rounded-md min-w-[2.2rem] text-center"
+          style={{ color: col, backgroundColor: col + "22", border: `1px solid ${col}55` }}
+        >
+          {value}
+        </div>
+      </div>
+      <input
+        type="range" min={1} max={10} step={1} value={value}
+        onChange={e => onChange(parseInt(e.target.value))}
+        className="w-full h-2 rounded-lg appearance-none cursor-pointer"
+        style={{
+          background: `linear-gradient(to right, ${col} 0%, ${col} ${(value - 1) / 9 * 100}%, hsl(var(--border)) ${(value - 1) / 9 * 100}%, hsl(var(--border)) 100%)`,
+          accentColor: col,
+        }}
+      />
+      <div className="flex justify-between text-[9px] text-muted-foreground font-mono">
+        <span>1 (best)</span><span>10 (worst)</span>
+      </div>
+    </div>
+  );
 }
 
 function SectionHeader({ title, description }: { title: string; description?: string }) {
@@ -195,7 +236,7 @@ export default function FmeaDetail() {
   const [, params] = useRoute("/fmea/:id");
   const id = Number(params?.id);
   const { data: study, isLoading } = useGetFmeaStudy(id, { query: { enabled: !!id } });
-  const { addMode, updateMode } = useFmeaMutations();
+  const { addMode, updateMode, deleteMode } = useFmeaMutations();
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [modeForm, setModeForm] = useState<any>({ severity: 1, occurrence: 1, detection: 1 });
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -255,14 +296,28 @@ export default function FmeaDetail() {
                 <div className="col-span-2 space-y-2"><label className="text-xs">Failure Mode</label><Input value={modeForm.failureMode || ""} onChange={e => setModeForm({ ...modeForm, failureMode: e.target.value })} /></div>
                 <div className="space-y-2"><label className="text-xs">Effects</label><Textarea value={modeForm.failureEffect || ""} onChange={e => setModeForm({ ...modeForm, failureEffect: e.target.value })} /></div>
                 <div className="space-y-2"><label className="text-xs">Causes</label><Textarea value={modeForm.failureCause || ""} onChange={e => setModeForm({ ...modeForm, failureCause: e.target.value })} /></div>
-                <div className="col-span-2 flex gap-4 p-4 bg-secondary/20 rounded-lg border border-border/50">
-                  <div className="flex-1 space-y-2"><label className="text-xs font-mono text-muted-foreground">Severity (1-10)</label><Input type="number" min={1} max={10} value={modeForm.severity} onChange={e => setModeForm({ ...modeForm, severity: parseInt(e.target.value) })} className="font-mono bg-background" /></div>
-                  <div className="flex-1 space-y-2"><label className="text-xs font-mono text-muted-foreground">Occurrence (1-10)</label><Input type="number" min={1} max={10} value={modeForm.occurrence} onChange={e => setModeForm({ ...modeForm, occurrence: parseInt(e.target.value) })} className="font-mono bg-background" /></div>
-                  <div className="flex-1 space-y-2"><label className="text-xs font-mono text-muted-foreground">Detection (1-10)</label><Input type="number" min={1} max={10} value={modeForm.detection} onChange={e => setModeForm({ ...modeForm, detection: parseInt(e.target.value) })} className="font-mono bg-background" /></div>
-                  <div className="flex-1 flex flex-col justify-end">
-                    <div className="text-center p-2 bg-background border border-border rounded font-mono font-bold text-lg">
+                <div className="col-span-2 p-4 bg-secondary/10 rounded-lg border border-border/50 space-y-4">
+                  <div className="grid grid-cols-3 gap-6">
+                    <SodSlider label="Severity (impact)" value={modeForm.severity || 1}
+                      onChange={v => setModeForm({ ...modeForm, severity: v })} />
+                    <SodSlider label="Occurrence (freq)" value={modeForm.occurrence || 1}
+                      onChange={v => setModeForm({ ...modeForm, occurrence: v })} />
+                    <SodSlider label="Detection (control)" value={modeForm.detection || 1}
+                      onChange={v => setModeForm({ ...modeForm, detection: v })} />
+                  </div>
+                  <div className="flex items-center justify-center gap-2">
+                    <span className="text-xs text-muted-foreground font-mono">RPN =</span>
+                    <div
+                      className="text-xl font-bold font-mono px-4 py-1.5 rounded-lg border"
+                      style={{
+                        color: getRpnBarColor((modeForm.severity || 1) * (modeForm.occurrence || 1) * (modeForm.detection || 1)),
+                        backgroundColor: getRpnBarColor((modeForm.severity || 1) * (modeForm.occurrence || 1) * (modeForm.detection || 1)) + "22",
+                        borderColor: getRpnBarColor((modeForm.severity || 1) * (modeForm.occurrence || 1) * (modeForm.detection || 1)) + "55",
+                      }}
+                    >
                       {(modeForm.severity || 1) * (modeForm.occurrence || 1) * (modeForm.detection || 1)}
                     </div>
+                    <span className="text-xs text-muted-foreground font-mono">S × O × D</span>
                   </div>
                 </div>
                 <div className="col-span-2 space-y-2"><label className="text-xs">Recommended Actions</label><Textarea value={modeForm.recommendedActions || ""} onChange={e => setModeForm({ ...modeForm, recommendedActions: e.target.value })} /></div>
@@ -323,9 +378,14 @@ export default function FmeaDetail() {
                     <div className="text-muted-foreground text-[10px]">Cause: {mode.failureCause}</div>
                   </td>
                   <td className="p-3 border-r border-border/30 align-top text-muted-foreground">{mode.failureEffect}</td>
-                  <td className="p-3 text-center border-r border-border/30 font-mono align-top font-bold">{mode.severity}</td>
-                  <td className="p-3 text-center border-r border-border/30 font-mono align-top font-bold">{mode.occurrence}</td>
-                  <td className="p-3 text-center border-r border-border/30 font-mono align-top font-bold">{mode.detection}</td>
+                  {[mode.severity, mode.occurrence, mode.detection].map((v, i) => (
+                    <td key={i} className="p-2 text-center border-r border-border/30 align-top">
+                      <div className="inline-flex items-center justify-center w-7 h-7 rounded-md text-xs font-bold font-mono"
+                        style={{ color: sodColor(v), backgroundColor: sodColor(v) + "22", border: `1px solid ${sodColor(v)}55` }}>
+                        {v}
+                      </div>
+                    </td>
+                  ))}
                   <td className="p-3 text-center border-r border-border/30 align-top">
                     <div className={cn("px-2 py-0.5 rounded border font-mono font-bold text-xs inline-block", getRpnColor(mode.rpn))}>
                       {mode.rpn}
@@ -349,9 +409,18 @@ export default function FmeaDetail() {
                     )}
                   </td>
                   <td className="p-2 text-center align-top">
+                    <div className="flex flex-col items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <button
+                        onClick={() => deleteMode({ modeId: mode.id })}
+                        className="p-1 rounded hover:bg-red-500/20 text-muted-foreground hover:text-red-400 transition-colors"
+                        title="Delete row"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
                     <Dialog open={editingId === mode.id} onOpenChange={o => !o && setEditingId(null)}>
                       <DialogTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => openEdit(mode)}>
+                        <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity -mt-1" onClick={() => openEdit(mode)}>
                           <Settings2 className="w-3 h-3 text-muted-foreground hover:text-primary" />
                         </Button>
                       </DialogTrigger>
@@ -361,10 +430,34 @@ export default function FmeaDetail() {
                           <div className="space-y-2"><label className="text-xs">Component</label><Input value={modeForm.component || ""} onChange={e => setModeForm({ ...modeForm, component: e.target.value })} /></div>
                           <div className="space-y-2"><label className="text-xs">Function</label><Input value={modeForm.function || ""} onChange={e => setModeForm({ ...modeForm, function: e.target.value })} /></div>
                           <div className="col-span-2 space-y-2"><label className="text-xs">Actions Taken</label><Textarea value={modeForm.actionTaken || ""} onChange={e => setModeForm({ ...modeForm, actionTaken: e.target.value })} /></div>
-                          <div className="col-span-2 flex gap-4 p-4 bg-primary/5 rounded-lg border border-primary/20">
-                            <div className="flex-1 space-y-2"><label className="text-xs font-mono text-muted-foreground">Rev Severity</label><Input type="number" value={modeForm.revisedSeverity || ""} onChange={e => setModeForm({ ...modeForm, revisedSeverity: parseInt(e.target.value) })} className="bg-background" /></div>
-                            <div className="flex-1 space-y-2"><label className="text-xs font-mono text-muted-foreground">Rev Occurrence</label><Input type="number" value={modeForm.revisedOccurrence || ""} onChange={e => setModeForm({ ...modeForm, revisedOccurrence: parseInt(e.target.value) })} className="bg-background" /></div>
-                            <div className="flex-1 space-y-2"><label className="text-xs font-mono text-muted-foreground">Rev Detection</label><Input type="number" value={modeForm.revisedDetection || ""} onChange={e => setModeForm({ ...modeForm, revisedDetection: parseInt(e.target.value) })} className="bg-background" /></div>
+                          <div className="col-span-2 p-4 bg-primary/5 rounded-lg border border-primary/20 space-y-4">
+                            <p className="text-xs font-mono text-muted-foreground">Revised S / O / D after corrective actions</p>
+                            <div className="grid grid-cols-3 gap-6">
+                              <SodSlider label="Rev Severity"   value={modeForm.revisedSeverity   ?? modeForm.severity   ?? 1}
+                                onChange={v => setModeForm({ ...modeForm, revisedSeverity: v })} />
+                              <SodSlider label="Rev Occurrence" value={modeForm.revisedOccurrence ?? modeForm.occurrence ?? 1}
+                                onChange={v => setModeForm({ ...modeForm, revisedOccurrence: v })} />
+                              <SodSlider label="Rev Detection"  value={modeForm.revisedDetection  ?? modeForm.detection  ?? 1}
+                                onChange={v => setModeForm({ ...modeForm, revisedDetection: v })} />
+                            </div>
+                            {modeForm.revisedSeverity && (
+                              <div className="flex items-center justify-center gap-2">
+                                <span className="text-xs text-muted-foreground font-mono">Revised RPN =</span>
+                                <div className="text-xl font-bold font-mono px-4 py-1.5 rounded-lg border"
+                                  style={{
+                                    color: getRpnBarColor((modeForm.revisedSeverity ?? 1) * (modeForm.revisedOccurrence ?? 1) * (modeForm.revisedDetection ?? 1)),
+                                    backgroundColor: getRpnBarColor((modeForm.revisedSeverity ?? 1) * (modeForm.revisedOccurrence ?? 1) * (modeForm.revisedDetection ?? 1)) + "22",
+                                    borderColor: getRpnBarColor((modeForm.revisedSeverity ?? 1) * (modeForm.revisedOccurrence ?? 1) * (modeForm.revisedDetection ?? 1)) + "55",
+                                  }}>
+                                  {(modeForm.revisedSeverity ?? 1) * (modeForm.revisedOccurrence ?? 1) * (modeForm.revisedDetection ?? 1)}
+                                </div>
+                                {modeForm.rpn && (
+                                  <span className="text-xs text-emerald-400 font-mono">
+                                    ({Math.round((1 - (modeForm.revisedSeverity ?? 1) * (modeForm.revisedOccurrence ?? 1) * (modeForm.revisedDetection ?? 1) / modeForm.rpn) * 100)}% reduction)
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </div>
                         <Button onClick={handleUpdate} className="w-full mt-4">Update Row</Button>
