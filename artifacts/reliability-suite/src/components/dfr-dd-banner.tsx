@@ -170,6 +170,7 @@ const VV_STEPS: PhaseStep[] = [
     icon: LayoutGrid,
     desc: "Choose test method, calculate sample size and test time, prioritize by risk score — before you commit hardware.",
     tools: [
+      { label: "Test Planner", href: "/test-planner", icon: FlaskConical },
       { label: "Risk Matrix", href: "/risk-matrix", icon: LayoutGrid },
       { label: "Reliability Demo", href: "/reliability-demo", icon: FlaskConical },
     ],

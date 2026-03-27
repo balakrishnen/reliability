@@ -41,6 +41,7 @@ const phases = [
     label: "Verification & Validation",
     sublabel: "Test · Accelerate · Demonstrate",
     items: [
+      { name: "Test Planner", href: "/test-planner", icon: FlaskConical },
       { name: "MEOST", href: "/meost", icon: Layers },
       { name: "ALT — Arrhenius", href: "/alt", icon: Thermometer },
       { name: "Risk Matrix", href: "/risk-matrix", icon: LayoutGrid },
