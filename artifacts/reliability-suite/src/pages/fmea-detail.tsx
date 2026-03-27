@@ -14,8 +14,6 @@ import {
 import { ArrowLeft, Plus, Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const TABS = ["Worksheet", "Risk Matrix", "RPN Pareto"];
-
 const TOOLTIP_STYLE = {
   backgroundColor: "hsl(var(--card))",
   borderColor: "hsl(var(--border))",
@@ -55,6 +53,15 @@ function getRiskLabel(s: number, o: number): string {
   return "LOW";
 }
 
+function SectionHeader({ title, description }: { title: string; description?: string }) {
+  return (
+    <div className="pt-6 pb-2 border-t border-border/40">
+      <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+      {description && <p className="text-xs text-muted-foreground font-mono mt-0.5">{description}</p>}
+    </div>
+  );
+}
+
 function RiskMatrix({ modes }: { modes: any[] }) {
   const cellSize = 42;
   const labelW = 28;
@@ -66,11 +73,9 @@ function RiskMatrix({ modes }: { modes: any[] }) {
         {/* Matrix grid */}
         <div className="overflow-auto">
           <div className="relative" style={{ paddingLeft: labelW, paddingTop: topH }}>
-            {/* Top axis label */}
             <div className="absolute top-0 left-0 right-0 flex items-center justify-center text-xs text-muted-foreground font-mono" style={{ height: topH, left: labelW }}>
               Occurrence →
             </div>
-            {/* Left axis label */}
             <div
               className="absolute text-xs text-muted-foreground font-mono"
               style={{
@@ -86,7 +91,6 @@ function RiskMatrix({ modes }: { modes: any[] }) {
               Severity →
             </div>
 
-            {/* Column headers */}
             <div className="flex" style={{ marginBottom: 2 }}>
               {Array.from({ length: 10 }, (_, i) => (
                 <div key={i} className="flex items-center justify-center text-xs text-muted-foreground font-mono font-bold" style={{ width: cellSize }}>
@@ -95,19 +99,16 @@ function RiskMatrix({ modes }: { modes: any[] }) {
               ))}
             </div>
 
-            {/* Grid rows (S from 10 down to 1) */}
             {Array.from({ length: 10 }, (_, rowIdx) => {
               const s = 10 - rowIdx;
               return (
                 <div key={s} className="flex items-center" style={{ marginBottom: 2 }}>
-                  {/* Row header */}
                   <div
                     className="flex items-center justify-center text-xs text-muted-foreground font-mono font-bold"
                     style={{ width: labelW, position: "absolute", left: 0 }}
                   >
                     {s}
                   </div>
-                  {/* Cells */}
                   {Array.from({ length: 10 }, (_, colIdx) => {
                     const o = colIdx + 1;
                     const cellModes = modes.filter(m => m.severity === s && m.occurrence === o);
@@ -126,7 +127,6 @@ function RiskMatrix({ modes }: { modes: any[] }) {
                             style={{
                               width: 18, height: 18, fontSize: 8,
                               backgroundColor: getRpnBarColor(m.rpn),
-                              title: m.failureMode,
                             }}
                           >
                             {m.rpn}
@@ -196,7 +196,6 @@ export default function FmeaDetail() {
   const id = Number(params?.id);
   const { data: study, isLoading } = useGetFmeaStudy(id, { query: { enabled: !!id } });
   const { addMode, updateMode } = useFmeaMutations();
-  const [activeTab, setActiveTab] = useState("Worksheet");
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [modeForm, setModeForm] = useState<any>({ severity: 1, occurrence: 1, detection: 1 });
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -294,196 +293,167 @@ export default function FmeaDetail() {
           </div>
         </div>
 
-        {/* Tab bar */}
-        <div className="flex gap-1 border-b border-border/40">
-          {TABS.map(tab => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={cn(
-                "px-4 py-2 text-xs font-mono uppercase tracking-wider transition-colors border-b-2 -mb-px",
-                activeTab === tab ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
+        {/* WORKSHEET */}
+        <SectionHeader title="Worksheet" description="Full FMEA table — click the gear icon on any row to edit" />
+        <div className="bg-card border border-border/50 shadow-xl overflow-x-auto rounded-xl">
+          <table className="w-full text-xs text-left min-w-[1100px]">
+            <thead className="bg-secondary/40 font-mono text-[10px] uppercase tracking-wider text-muted-foreground border-b border-border/50">
+              <tr>
+                <th className="p-3 w-44 border-r border-border/30">Item / Function</th>
+                <th className="p-3 w-44 border-r border-border/30">Failure Mode & Causes</th>
+                <th className="p-3 w-44 border-r border-border/30">Effects</th>
+                <th className="p-3 w-8 text-center border-r border-border/30">S</th>
+                <th className="p-3 w-8 text-center border-r border-border/30">O</th>
+                <th className="p-3 w-8 text-center border-r border-border/30">D</th>
+                <th className="p-3 w-14 text-center border-r border-border/30 font-bold">RPN</th>
+                <th className="p-3 border-r border-border/30">Recommended Actions</th>
+                <th className="p-3 w-14 text-center border-r border-border/30">Rev RPN</th>
+                <th className="p-3 w-8 text-center" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/30">
+              {modes.map(mode => (
+                <tr key={mode.id} className="hover:bg-secondary/10 transition-colors group">
+                  <td className="p-3 border-r border-border/30 align-top">
+                    <div className="font-medium text-foreground mb-0.5">{mode.component}</div>
+                    <div className="text-muted-foreground text-[10px]">{mode.function}</div>
+                  </td>
+                  <td className="p-3 border-r border-border/30 align-top">
+                    <div className="font-medium text-destructive mb-0.5">{mode.failureMode}</div>
+                    <div className="text-muted-foreground text-[10px]">Cause: {mode.failureCause}</div>
+                  </td>
+                  <td className="p-3 border-r border-border/30 align-top text-muted-foreground">{mode.failureEffect}</td>
+                  <td className="p-3 text-center border-r border-border/30 font-mono align-top font-bold">{mode.severity}</td>
+                  <td className="p-3 text-center border-r border-border/30 font-mono align-top font-bold">{mode.occurrence}</td>
+                  <td className="p-3 text-center border-r border-border/30 font-mono align-top font-bold">{mode.detection}</td>
+                  <td className="p-3 text-center border-r border-border/30 align-top">
+                    <div className={cn("px-2 py-0.5 rounded border font-mono font-bold text-xs inline-block", getRpnColor(mode.rpn))}>
+                      {mode.rpn}
+                    </div>
+                  </td>
+                  <td className="p-3 border-r border-border/30 align-top text-muted-foreground text-[11px]">
+                    {mode.recommendedActions || <span className="opacity-30 italic">No actions defined</span>}
+                    {mode.responsibility && (
+                      <div className="mt-1 text-[9px] uppercase font-mono bg-secondary/30 inline-block px-1 rounded">
+                        Owner: {mode.responsibility}
+                      </div>
+                    )}
+                  </td>
+                  <td className="p-3 text-center border-r border-border/30 align-top">
+                    {mode.revisedRpn ? (
+                      <div className={cn("px-2 py-0.5 rounded border font-mono font-bold text-xs inline-block", getRpnColor(mode.revisedRpn))}>
+                        {mode.revisedRpn}
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground/40">—</span>
+                    )}
+                  </td>
+                  <td className="p-2 text-center align-top">
+                    <Dialog open={editingId === mode.id} onOpenChange={o => !o && setEditingId(null)}>
+                      <DialogTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => openEdit(mode)}>
+                          <Settings2 className="w-3 h-3 text-muted-foreground hover:text-primary" />
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-2xl bg-card border-border">
+                        <DialogHeader><DialogTitle>Edit Failure Mode</DialogTitle></DialogHeader>
+                        <div className="grid grid-cols-2 gap-4 mt-4">
+                          <div className="space-y-2"><label className="text-xs">Component</label><Input value={modeForm.component || ""} onChange={e => setModeForm({ ...modeForm, component: e.target.value })} /></div>
+                          <div className="space-y-2"><label className="text-xs">Function</label><Input value={modeForm.function || ""} onChange={e => setModeForm({ ...modeForm, function: e.target.value })} /></div>
+                          <div className="col-span-2 space-y-2"><label className="text-xs">Actions Taken</label><Textarea value={modeForm.actionTaken || ""} onChange={e => setModeForm({ ...modeForm, actionTaken: e.target.value })} /></div>
+                          <div className="col-span-2 flex gap-4 p-4 bg-primary/5 rounded-lg border border-primary/20">
+                            <div className="flex-1 space-y-2"><label className="text-xs font-mono text-muted-foreground">Rev Severity</label><Input type="number" value={modeForm.revisedSeverity || ""} onChange={e => setModeForm({ ...modeForm, revisedSeverity: parseInt(e.target.value) })} className="bg-background" /></div>
+                            <div className="flex-1 space-y-2"><label className="text-xs font-mono text-muted-foreground">Rev Occurrence</label><Input type="number" value={modeForm.revisedOccurrence || ""} onChange={e => setModeForm({ ...modeForm, revisedOccurrence: parseInt(e.target.value) })} className="bg-background" /></div>
+                            <div className="flex-1 space-y-2"><label className="text-xs font-mono text-muted-foreground">Rev Detection</label><Input type="number" value={modeForm.revisedDetection || ""} onChange={e => setModeForm({ ...modeForm, revisedDetection: parseInt(e.target.value) })} className="bg-background" /></div>
+                          </div>
+                        </div>
+                        <Button onClick={handleUpdate} className="w-full mt-4">Update Row</Button>
+                      </DialogContent>
+                    </Dialog>
+                  </td>
+                </tr>
+              ))}
+              {modes.length === 0 && (
+                <tr>
+                  <td colSpan={10} className="p-12 text-center text-muted-foreground font-mono">
+                    No failure modes added. Click "Add Row" to get started.
+                  </td>
+                </tr>
               )}
-            >
-              {tab}
-            </button>
-          ))}
+            </tbody>
+          </table>
         </div>
 
-        {/* WORKSHEET TAB */}
-        {activeTab === "Worksheet" && (
-          <div className="bg-card border border-border/50 shadow-xl overflow-x-auto rounded-xl">
-            <table className="w-full text-xs text-left min-w-[1100px]">
-              <thead className="bg-secondary/40 font-mono text-[10px] uppercase tracking-wider text-muted-foreground border-b border-border/50">
-                <tr>
-                  <th className="p-3 w-44 border-r border-border/30">Item / Function</th>
-                  <th className="p-3 w-44 border-r border-border/30">Failure Mode & Causes</th>
-                  <th className="p-3 w-44 border-r border-border/30">Effects</th>
-                  <th className="p-3 w-8 text-center border-r border-border/30">S</th>
-                  <th className="p-3 w-8 text-center border-r border-border/30">O</th>
-                  <th className="p-3 w-8 text-center border-r border-border/30">D</th>
-                  <th className="p-3 w-14 text-center border-r border-border/30 font-bold">RPN</th>
-                  <th className="p-3 border-r border-border/30">Recommended Actions</th>
-                  <th className="p-3 w-14 text-center border-r border-border/30">Rev RPN</th>
-                  <th className="p-3 w-8 text-center" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/30">
-                {modes.map(mode => (
-                  <tr key={mode.id} className="hover:bg-secondary/10 transition-colors group">
-                    <td className="p-3 border-r border-border/30 align-top">
-                      <div className="font-medium text-foreground mb-0.5">{mode.component}</div>
-                      <div className="text-muted-foreground text-[10px]">{mode.function}</div>
-                    </td>
-                    <td className="p-3 border-r border-border/30 align-top">
-                      <div className="font-medium text-destructive mb-0.5">{mode.failureMode}</div>
-                      <div className="text-muted-foreground text-[10px]">Cause: {mode.failureCause}</div>
-                    </td>
-                    <td className="p-3 border-r border-border/30 align-top text-muted-foreground">{mode.failureEffect}</td>
-                    <td className="p-3 text-center border-r border-border/30 font-mono align-top font-bold">{mode.severity}</td>
-                    <td className="p-3 text-center border-r border-border/30 font-mono align-top font-bold">{mode.occurrence}</td>
-                    <td className="p-3 text-center border-r border-border/30 font-mono align-top font-bold">{mode.detection}</td>
-                    <td className="p-3 text-center border-r border-border/30 align-top">
-                      <div className={cn("px-2 py-0.5 rounded border font-mono font-bold text-xs inline-block", getRpnColor(mode.rpn))}>
-                        {mode.rpn}
-                      </div>
-                    </td>
-                    <td className="p-3 border-r border-border/30 align-top text-muted-foreground text-[11px]">
-                      {mode.recommendedActions || <span className="opacity-30 italic">No actions defined</span>}
-                      {mode.responsibility && (
-                        <div className="mt-1 text-[9px] uppercase font-mono bg-secondary/30 inline-block px-1 rounded">
-                          Owner: {mode.responsibility}
-                        </div>
-                      )}
-                    </td>
-                    <td className="p-3 text-center border-r border-border/30 align-top">
-                      {mode.revisedRpn ? (
-                        <div className={cn("px-2 py-0.5 rounded border font-mono font-bold text-xs inline-block", getRpnColor(mode.revisedRpn))}>
-                          {mode.revisedRpn}
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground/40">—</span>
-                      )}
-                    </td>
-                    <td className="p-2 text-center align-top">
-                      <Dialog open={editingId === mode.id} onOpenChange={o => !o && setEditingId(null)}>
-                        <DialogTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => openEdit(mode)}>
-                            <Settings2 className="w-3 h-3 text-muted-foreground hover:text-primary" />
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent className="max-w-2xl bg-card border-border">
-                          <DialogHeader><DialogTitle>Edit Failure Mode</DialogTitle></DialogHeader>
-                          <div className="grid grid-cols-2 gap-4 mt-4">
-                            <div className="space-y-2"><label className="text-xs">Component</label><Input value={modeForm.component || ""} onChange={e => setModeForm({ ...modeForm, component: e.target.value })} /></div>
-                            <div className="space-y-2"><label className="text-xs">Function</label><Input value={modeForm.function || ""} onChange={e => setModeForm({ ...modeForm, function: e.target.value })} /></div>
-                            <div className="col-span-2 space-y-2"><label className="text-xs">Actions Taken</label><Textarea value={modeForm.actionTaken || ""} onChange={e => setModeForm({ ...modeForm, actionTaken: e.target.value })} /></div>
-                            <div className="col-span-2 flex gap-4 p-4 bg-primary/5 rounded-lg border border-primary/20">
-                              <div className="flex-1 space-y-2"><label className="text-xs font-mono text-muted-foreground">Rev Severity</label><Input type="number" value={modeForm.revisedSeverity || ""} onChange={e => setModeForm({ ...modeForm, revisedSeverity: parseInt(e.target.value) })} className="bg-background" /></div>
-                              <div className="flex-1 space-y-2"><label className="text-xs font-mono text-muted-foreground">Rev Occurrence</label><Input type="number" value={modeForm.revisedOccurrence || ""} onChange={e => setModeForm({ ...modeForm, revisedOccurrence: parseInt(e.target.value) })} className="bg-background" /></div>
-                              <div className="flex-1 space-y-2"><label className="text-xs font-mono text-muted-foreground">Rev Detection</label><Input type="number" value={modeForm.revisedDetection || ""} onChange={e => setModeForm({ ...modeForm, revisedDetection: parseInt(e.target.value) })} className="bg-background" /></div>
-                            </div>
-                          </div>
-                          <Button onClick={handleUpdate} className="w-full mt-4">Update Row</Button>
-                        </DialogContent>
-                      </Dialog>
-                    </td>
-                  </tr>
-                ))}
-                {modes.length === 0 && (
-                  <tr>
-                    <td colSpan={10} className="p-12 text-center text-muted-foreground font-mono">
-                      No failure modes added. Click "Add Row" to get started.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* RISK MATRIX TAB */}
-        {activeTab === "Risk Matrix" && (
-          <div className="bg-card border border-border/50 rounded-xl p-6 shadow-md">
-            <div className="mb-6">
-              <h3 className="font-semibold text-sm">Risk Matrix — Severity × Occurrence</h3>
-              <p className="text-xs text-muted-foreground font-mono mt-1">
-                Each dot represents a failure mode positioned at its (S, O) coordinates. Dot colour = RPN severity.
-              </p>
+        {/* RISK MATRIX */}
+        <SectionHeader title="Risk Matrix" description="Severity × Occurrence — each dot is a failure mode positioned at its (S, O) coordinates" />
+        <div className="bg-card border border-border/50 rounded-xl p-6 shadow-md">
+          {modes.length === 0 ? (
+            <div className="h-64 flex items-center justify-center text-muted-foreground font-mono text-sm border border-dashed border-border/50 rounded-xl">
+              Add failure modes to populate the risk matrix
             </div>
+          ) : (
+            <RiskMatrix modes={modes} />
+          )}
+        </div>
+
+        {/* RPN PARETO */}
+        <SectionHeader title="RPN Pareto Chart" description="Failure modes ranked by Risk Priority Number — highest first" />
+        <div className="space-y-4">
+          <div className="bg-card border border-border/50 rounded-xl p-6 shadow-md" style={{ height: 80 + modes.length * 52 }}>
             {modes.length === 0 ? (
-              <div className="h-64 flex items-center justify-center text-muted-foreground font-mono text-sm border border-dashed border-border/50 rounded-xl">
-                Add failure modes to populate the risk matrix
+              <div className="h-48 flex items-center justify-center text-muted-foreground font-mono text-sm border border-dashed border-border/50 rounded-xl">
+                Add failure modes to see the Pareto chart
               </div>
             ) : (
-              <RiskMatrix modes={modes} />
+              <ResponsiveContainer width="100%" height={modes.length * 48 + 20}>
+                <BarChart
+                  data={sortedByRpn.map(m => ({ name: m.failureMode?.slice(0, 30) || m.component, rpn: m.rpn, component: m.component }))}
+                  layout="vertical"
+                  margin={{ top: 5, right: 60, bottom: 5, left: 20 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
+                  <XAxis type="number" tick={{ fontSize: 11, fontFamily: "JetBrains Mono", fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" domain={[0, 1000]} label={{ value: "RPN", position: "insideRight", offset: 10, fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                  <YAxis type="category" dataKey="name" tick={{ fontSize: 10, fontFamily: "JetBrains Mono", fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" width={160} />
+                  <RechartsTooltip contentStyle={TOOLTIP_STYLE} formatter={(v: any, _: any, p: any) => [v, `RPN — ${p.payload.component}`]} />
+                  <Bar dataKey="rpn" radius={[0, 4, 4, 0]} label={{ position: "right", fontSize: 11, fontFamily: "JetBrains Mono", fill: "hsl(var(--muted-foreground))" }}>
+                    {sortedByRpn.map((m, i) => (
+                      <Cell key={i} fill={getRpnBarColor(m.rpn)} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
             )}
           </div>
-        )}
 
-        {/* RPN PARETO TAB */}
-        {activeTab === "RPN Pareto" && (
-          <div className="space-y-4">
-            <div className="bg-card border border-border/50 rounded-xl p-6 shadow-md" style={{ height: 80 + modes.length * 52 }}>
+          {/* Before / After RPN comparison */}
+          {modes.some(m => m.revisedRpn) && (
+            <div className="bg-card border border-border/50 rounded-xl p-6 shadow-md">
               <div className="mb-4">
-                <h3 className="font-semibold text-sm">RPN Pareto Chart</h3>
-                <p className="text-xs text-muted-foreground font-mono mt-0.5">Failure modes ranked by Risk Priority Number — highest first</p>
+                <h3 className="font-semibold text-sm">Before / After RPN Comparison</h3>
+                <p className="text-xs text-muted-foreground font-mono mt-0.5">Original vs revised RPN after corrective actions</p>
               </div>
-              {modes.length === 0 ? (
-                <div className="h-48 flex items-center justify-center text-muted-foreground font-mono text-sm border border-dashed border-border/50 rounded-xl">
-                  Add failure modes to see the Pareto chart
-                </div>
-              ) : (
-                <ResponsiveContainer width="100%" height={modes.length * 48 + 20}>
-                  <BarChart
-                    data={sortedByRpn.map(m => ({ name: m.failureMode?.slice(0, 30) || m.component, rpn: m.rpn, component: m.component }))}
-                    layout="vertical"
-                    margin={{ top: 5, right: 60, bottom: 5, left: 20 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
-                    <XAxis type="number" tick={{ fontSize: 11, fontFamily: "JetBrains Mono", fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" domain={[0, 1000]} label={{ value: "RPN", position: "insideRight", offset: 10, fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
-                    <YAxis type="category" dataKey="name" tick={{ fontSize: 10, fontFamily: "JetBrains Mono", fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" width={160} />
-                    <RechartsTooltip contentStyle={TOOLTIP_STYLE} formatter={(v: any, _: any, p: any) => [v, `RPN — ${p.payload.component}`]} />
-                    <Bar dataKey="rpn" radius={[0, 4, 4, 0]} label={{ position: "right", fontSize: 11, fontFamily: "JetBrains Mono", fill: "hsl(var(--muted-foreground))" }}>
-                      {sortedByRpn.map((m, i) => (
-                        <Cell key={i} fill={getRpnBarColor(m.rpn)} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
-            </div>
-
-            {/* Before / After RPN comparison */}
-            {modes.some(m => m.revisedRpn) && (
-              <div className="bg-card border border-border/50 rounded-xl p-6 shadow-md">
-                <div className="mb-4">
-                  <h3 className="font-semibold text-sm">Before / After RPN Comparison</h3>
-                  <p className="text-xs text-muted-foreground font-mono mt-0.5">Original vs revised RPN after corrective actions</p>
-                </div>
-                <div className="space-y-2">
-                  {modes.filter(m => m.revisedRpn).map(m => {
-                    const reduction = ((m.rpn - m.revisedRpn) / m.rpn * 100).toFixed(0);
-                    return (
-                      <div key={m.id} className="flex items-center gap-3">
-                        <div className="text-xs text-muted-foreground font-mono w-40 truncate">{m.failureMode}</div>
-                        <div className="flex-1 flex items-center gap-2">
-                          <div className="flex-1 bg-secondary/30 rounded-full h-5 relative overflow-hidden">
-                            <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(m.rpn / 1000) * 100}%`, backgroundColor: getRpnBarColor(m.rpn) }} />
-                            <div className="absolute inset-y-0 left-0 rounded-full opacity-60" style={{ width: `${(m.revisedRpn / 1000) * 100}%`, backgroundColor: "#22c55e" }} />
-                          </div>
-                          <div className="text-xs font-mono text-muted-foreground w-24 text-right">
-                            {m.rpn} → {m.revisedRpn} <span className="text-emerald-400">(-{reduction}%)</span>
-                          </div>
+              <div className="space-y-2">
+                {modes.filter(m => m.revisedRpn).map(m => {
+                  const reduction = ((m.rpn - m.revisedRpn) / m.rpn * 100).toFixed(0);
+                  return (
+                    <div key={m.id} className="flex items-center gap-3">
+                      <div className="text-xs text-muted-foreground font-mono w-40 truncate">{m.failureMode}</div>
+                      <div className="flex-1 flex items-center gap-2">
+                        <div className="flex-1 bg-secondary/30 rounded-full h-5 relative overflow-hidden">
+                          <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(m.rpn / 1000) * 100}%`, backgroundColor: getRpnBarColor(m.rpn) }} />
+                          <div className="absolute inset-y-0 left-0 rounded-full opacity-60" style={{ width: `${(m.revisedRpn / 1000) * 100}%`, backgroundColor: "#22c55e" }} />
+                        </div>
+                        <div className="text-xs font-mono text-muted-foreground w-24 text-right">
+                          {m.rpn} → {m.revisedRpn} <span className="text-emerald-400">(-{reduction}%)</span>
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
+                    </div>
+                  );
+                })}
               </div>
-            )}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </div>
     </Layout>
   );

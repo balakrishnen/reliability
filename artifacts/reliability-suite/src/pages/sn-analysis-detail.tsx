@@ -14,8 +14,6 @@ import {
 import { Calculator, Save, Plus, Trash2, ArrowLeft, FlaskConical } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const TABS = ["Data Sheet", "S-N Curve", "Parameters"];
-
 const TOOLTIP_STYLE = {
   backgroundColor: "hsl(var(--card))",
   borderColor: "hsl(var(--border))",
@@ -47,6 +45,15 @@ function ParamBox({ label, value, unit, sub }: { label: string; value?: number |
   );
 }
 
+function SectionHeader({ title, description }: { title: string; description?: string }) {
+  return (
+    <div className="pt-6 pb-2 border-t border-border/40">
+      <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+      {description && <p className="text-xs text-muted-foreground font-mono mt-0.5">{description}</p>}
+    </div>
+  );
+}
+
 function CustomDot(props: any) {
   const { cx, cy, payload } = props;
   if (payload?.runout) {
@@ -67,7 +74,6 @@ export default function SnAnalysisDetail() {
   const { data: analysis, isLoading } = useGetSnAnalysis(id);
   const { updateAnalysis, computeAnalysis, isUpdating, isComputing } = useSnMutations();
 
-  const [activeTab, setActiveTab] = useState("Data Sheet");
   const [points, setPoints] = useState<SnDataPoint[]>([]);
   const [results, setResults] = useState<SnComputeResult | null>(null);
   const [name, setName] = useState("");
@@ -111,7 +117,6 @@ export default function SnAnalysisDetail() {
     await handleSave();
     const res = await computeAnalysis(id);
     setResults(res as SnComputeResult);
-    setActiveTab("S-N Curve");
   };
 
   if (isLoading) {
@@ -135,8 +140,9 @@ export default function SnAnalysisDetail() {
 
   return (
     <Layout>
-      <div className="space-y-6 animate-in fade-in duration-500">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
+      <div className="space-y-4 animate-in fade-in duration-500 pb-20">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-4 flex-wrap border-b border-border/40 pb-4">
           <div>
             <Link href="/sn-analysis" className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-2">
               <ArrowLeft className="w-4 h-4" /> S-N Analyses
@@ -166,245 +172,223 @@ export default function SnAnalysisDetail() {
           </div>
         </div>
 
-        <div className="flex border-b border-border/50 gap-0">
-          {TABS.map(tab => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={cn(
-                "px-4 py-2.5 text-sm font-medium font-mono transition-colors border-b-2 -mb-px",
-                activeTab === tab
-                  ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
-
-        {activeTab === "Data Sheet" && (
-          <Card className="p-0 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border/50 bg-secondary/20">
-                    <th className="text-left px-4 py-3 font-mono text-xs text-muted-foreground uppercase tracking-wider w-8">#</th>
-                    <th className="text-left px-4 py-3 font-mono text-xs text-muted-foreground uppercase tracking-wider">Stress Amplitude (MPa)</th>
-                    <th className="text-left px-4 py-3 font-mono text-xs text-muted-foreground uppercase tracking-wider">Cycles to Failure</th>
-                    <th className="text-left px-4 py-3 font-mono text-xs text-muted-foreground uppercase tracking-wider">Run-out</th>
-                    <th className="px-4 py-3 w-10" />
+        {/* DATA SHEET */}
+        <SectionHeader title="Data Sheet" description="Stress amplitude vs cycles — add at least 4 points to fit a curve" />
+        <Card className="p-0 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border/50 bg-secondary/20">
+                  <th className="text-left px-4 py-3 font-mono text-xs text-muted-foreground uppercase tracking-wider w-8">#</th>
+                  <th className="text-left px-4 py-3 font-mono text-xs text-muted-foreground uppercase tracking-wider">Stress Amplitude (MPa)</th>
+                  <th className="text-left px-4 py-3 font-mono text-xs text-muted-foreground uppercase tracking-wider">Cycles to Failure</th>
+                  <th className="text-left px-4 py-3 font-mono text-xs text-muted-foreground uppercase tracking-wider">Run-out</th>
+                  <th className="px-4 py-3 w-10" />
+                </tr>
+              </thead>
+              <tbody>
+                {points.map((pt, i) => (
+                  <tr key={i} className="border-b border-border/30 hover:bg-secondary/10 transition-colors group">
+                    <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{i + 1}</td>
+                    <td className="px-4 py-2">
+                      <Input
+                        type="number"
+                        min={0}
+                        value={pt.load}
+                        onChange={e => handleUpdatePoint(i, "load", parseFloat(e.target.value) || 0)}
+                        className="h-8 font-mono text-sm w-36"
+                      />
+                    </td>
+                    <td className="px-4 py-2">
+                      <Input
+                        type="number"
+                        min={0}
+                        value={pt.cycles}
+                        onChange={e => handleUpdatePoint(i, "cycles", parseFloat(e.target.value) || 0)}
+                        className="h-8 font-mono text-sm w-36"
+                      />
+                    </td>
+                    <td className="px-4 py-2">
+                      <Checkbox
+                        checked={pt.runout}
+                        onCheckedChange={v => handleUpdatePoint(i, "runout", Boolean(v))}
+                      />
+                    </td>
+                    <td className="px-4 py-2">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive"
+                        onClick={() => handleRemovePoint(i)}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {points.map((pt, i) => (
-                    <tr key={i} className="border-b border-border/30 hover:bg-secondary/10 transition-colors group">
-                      <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{i + 1}</td>
-                      <td className="px-4 py-2">
-                        <Input
-                          type="number"
-                          min={0}
-                          value={pt.load}
-                          onChange={e => handleUpdatePoint(i, "load", parseFloat(e.target.value) || 0)}
-                          className="h-8 font-mono text-sm w-36"
-                        />
-                      </td>
-                      <td className="px-4 py-2">
-                        <Input
-                          type="number"
-                          min={0}
-                          value={pt.cycles}
-                          onChange={e => handleUpdatePoint(i, "cycles", parseFloat(e.target.value) || 0)}
-                          className="h-8 font-mono text-sm w-36"
-                        />
-                      </td>
-                      <td className="px-4 py-2">
-                        <Checkbox
-                          checked={pt.runout}
-                          onCheckedChange={v => handleUpdatePoint(i, "runout", Boolean(v))}
-                        />
-                      </td>
-                      <td className="px-4 py-2">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive"
-                          onClick={() => handleRemovePoint(i)}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                  {points.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-12 text-center text-muted-foreground font-mono text-sm">
-                        No data points. Add at least 4 to fit a curve.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+                ))}
+                {points.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-12 text-center text-muted-foreground font-mono text-sm">
+                      No data points. Add at least 4 to fit a curve.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <div className="p-4 border-t border-border/30">
+            <Button variant="outline" size="sm" onClick={handleAddPoint}>
+              <Plus className="w-4 h-4 mr-1.5" /> Add Point
+            </Button>
+          </div>
+        </Card>
+
+        {/* S-N CURVE */}
+        <SectionHeader title="S-N Curve" description="Wöhler diagram — stress amplitude vs cycles to failure (log-log)" />
+        {!hasCurve ? (
+          <Card className="h-80 flex items-center justify-center">
+            <div className="text-center text-muted-foreground font-mono text-sm space-y-2">
+              <p>No curve fitted yet.</p>
+              <p className="text-xs">Add at least 4 data points and click "Fit Curve".</p>
             </div>
-            <div className="p-4 border-t border-border/30">
-              <Button variant="outline" size="sm" onClick={handleAddPoint}>
-                <Plus className="w-4 h-4 mr-1.5" /> Add Point
-              </Button>
+          </Card>
+        ) : (
+          <Card className="p-6">
+            <div className="h-96">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart margin={{ top: 10, right: 20, left: 10, bottom: 10 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.4} />
+                  <XAxis
+                    dataKey="cycles"
+                    type="number"
+                    scale="log"
+                    domain={["auto", "auto"]}
+                    tickFormatter={v => v >= 1e6 ? `${(v / 1e6).toFixed(0)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(0)}k` : `${v}`}
+                    tick={AXIS_STYLE}
+                    label={{ value: "Cycles N", position: "insideBottom", offset: -4, style: AXIS_STYLE }}
+                  />
+                  <YAxis
+                    dataKey="stress"
+                    type="number"
+                    scale="log"
+                    domain={["auto", "auto"]}
+                    tickFormatter={v => `${v}`}
+                    tick={AXIS_STYLE}
+                    label={{ value: "Stress σ_a (MPa)", angle: -90, position: "insideLeft", style: AXIS_STYLE }}
+                  />
+                  <RechartsTooltip
+                    contentStyle={TOOLTIP_STYLE}
+                    formatter={(val: any, name: string) => [
+                      typeof val === "number" ? val.toFixed(2) : val,
+                      name === "stress" ? "σ_a (MPa)" : "Cycles N",
+                    ]}
+                  />
+                  <Line
+                    data={wohlerData}
+                    type="monotone"
+                    dataKey="stress"
+                    stroke="hsl(207, 90%, 40%)"
+                    strokeWidth={2}
+                    dot={false}
+                    name="Fitted Curve"
+                  />
+                  <Scatter
+                    data={scatterData.filter(p => !p.runout).map(p => ({ cycles: p.cycles, stress: p.load }))}
+                    fill="hsl(207, 90%, 40%)"
+                    opacity={0.85}
+                    name="Failure"
+                    shape={<CustomDot />}
+                  />
+                  <Scatter
+                    data={scatterData.filter(p => p.runout).map(p => ({ cycles: p.cycles, stress: p.load }))}
+                    fill="hsl(var(--muted-foreground))"
+                    opacity={0.6}
+                    name="Run-out"
+                    shape={<CustomDot />}
+                  />
+                  {results?.nd && (
+                    <ReferenceLine
+                      x={results.nd}
+                      stroke="hsl(var(--muted-foreground))"
+                      strokeDasharray="6 3"
+                      label={{ value: "N_D", style: { ...AXIS_STYLE, fontSize: 10 } }}
+                    />
+                  )}
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="mt-3 flex gap-4 text-xs font-mono text-muted-foreground flex-wrap">
+              <span className="flex items-center gap-1.5">
+                <span className="w-3 h-0.5 bg-primary inline-block" /> Wöhler curve
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block opacity-85" /> Failure
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full border border-primary inline-block" /> Run-out →
+              </span>
             </div>
           </Card>
         )}
 
-        {activeTab === "S-N Curve" && (
-          <div className="space-y-4">
-            {!hasCurve ? (
-              <Card className="h-80 flex items-center justify-center">
-                <div className="text-center text-muted-foreground font-mono text-sm space-y-2">
-                  <p>No curve fitted yet.</p>
-                  <p className="text-xs">Add at least 4 data points and click "Fit Curve".</p>
-                </div>
-              </Card>
-            ) : (
-              <Card className="p-4">
-                <div className="text-xs font-mono text-muted-foreground mb-3 uppercase tracking-wider">Wöhler S-N Diagram (log-log)</div>
-                <div className="h-80">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart margin={{ top: 10, right: 20, left: 10, bottom: 10 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.4} />
-                      <XAxis
-                        dataKey="cycles"
-                        type="number"
-                        scale="log"
-                        domain={["auto", "auto"]}
-                        tickFormatter={v => v >= 1e6 ? `${(v / 1e6).toFixed(0)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(0)}k` : `${v}`}
-                        tick={AXIS_STYLE}
-                        label={{ value: "Cycles N", position: "insideBottom", offset: -4, style: AXIS_STYLE }}
-                      />
-                      <YAxis
-                        dataKey="stress"
-                        type="number"
-                        scale="log"
-                        domain={["auto", "auto"]}
-                        tickFormatter={v => `${v}`}
-                        tick={AXIS_STYLE}
-                        label={{ value: "Stress σ_a (MPa)", angle: -90, position: "insideLeft", style: AXIS_STYLE }}
-                      />
-                      <RechartsTooltip
-                        contentStyle={TOOLTIP_STYLE}
-                        formatter={(val: any, name: string) => [
-                          typeof val === "number" ? val.toFixed(2) : val,
-                          name === "stress" ? "σ_a (MPa)" : "Cycles N",
-                        ]}
-                      />
-                      <Line
-                        data={wohlerData}
-                        type="monotone"
-                        dataKey="stress"
-                        stroke="hsl(207, 90%, 40%)"
-                        strokeWidth={2}
-                        dot={false}
-                        name="Fitted Curve"
-                      />
-                      <Scatter
-                        data={scatterData.filter(p => !p.runout).map(p => ({ cycles: p.cycles, stress: p.load }))}
-                        fill="hsl(207, 90%, 40%)"
-                        opacity={0.85}
-                        name="Failure"
-                        shape={<CustomDot />}
-                      />
-                      <Scatter
-                        data={scatterData.filter(p => p.runout).map(p => ({ cycles: p.cycles, stress: p.load }))}
-                        fill="hsl(var(--muted-foreground))"
-                        opacity={0.6}
-                        name="Run-out"
-                        shape={<CustomDot />}
-                      />
-                      {results?.nd && (
-                        <ReferenceLine
-                          x={results.nd}
-                          stroke="hsl(var(--muted-foreground))"
-                          strokeDasharray="6 3"
-                          label={{ value: "N_D", style: { ...AXIS_STYLE, fontSize: 10 } }}
-                        />
-                      )}
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="mt-2 flex gap-4 text-xs font-mono text-muted-foreground flex-wrap">
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-3 h-0.5 bg-primary inline-block" /> Wöhler curve
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block opacity-85" /> Failure
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full border border-primary inline-block" /> Run-out →
-                  </span>
-                </div>
-              </Card>
-            )}
-          </div>
-        )}
+        {/* PARAMETERS */}
+        <SectionHeader title="Fitted Parameters" description="Basquin equation coefficients and scatter ratios" />
+        <Card className="p-6">
+          {results == null ? (
+            <div className="text-muted-foreground font-mono text-sm text-center py-8">
+              No parameters yet. Click "Fit Curve" to compute.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              <ParamBox label="Slope k" value={results.k} />
+              <ParamBox label="N_D" value={results.nd} unit="cycles" />
+              <ParamBox label="S_D" value={results.sd} unit="MPa" />
+              <ParamBox label="T_s (scatter ratio)" value={results.ts ?? analysis.ts} />
+              <ParamBox label="T_n (scatter ratio)" value={results.tn ?? analysis.tn} />
+            </div>
+          )}
+        </Card>
 
-        {activeTab === "Parameters" && (
-          <div className="space-y-6">
-            <Card className="p-6">
-              <div className="text-xs font-mono text-muted-foreground uppercase tracking-wider mb-4">Fitted Parameters</div>
-              {results == null ? (
-                <div className="text-muted-foreground font-mono text-sm text-center py-8">
-                  No parameters yet. Click "Fit Curve" to compute.
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                  <ParamBox label="Slope k" value={results.k} />
-                  <ParamBox label="N_D" value={results.nd} unit="cycles" />
-                  <ParamBox label="S_D" value={results.sd} unit="MPa" />
-                  <ParamBox label="T_s (scatter ratio)" value={results.ts ?? analysis.ts} />
-                  <ParamBox label="T_n (scatter ratio)" value={results.tn ?? analysis.tn} />
-                </div>
-              )}
-            </Card>
-
-            <Card className="p-6">
-              <div className="text-xs font-mono text-muted-foreground uppercase tracking-wider mb-4">S-N Equation</div>
-              {results?.k && results.nd && results.sd ? (
-                <div className="font-mono text-sm space-y-2 text-foreground">
-                  <div className="bg-secondary/20 rounded-lg p-4 border border-border/30 text-base">
-                    N · (S / {results.sd.toFixed(1)})^{results.k.toFixed(3)} = {results.nd.toExponential(2)}
-                  </div>
-                  <p className="text-xs text-muted-foreground pt-2">
-                    where N = cycles to failure, S = stress amplitude (MPa),
-                    k = Basquin slope, N_D = endurance limit cycles, S_D = endurance stress amplitude.
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Method: <span className="text-foreground">{results.engine === "pylife/scipy" ? "pylife MaxLikeFull (MLE)" : results.method ?? "MaxLikeFull"}</span>
-                  </p>
-                </div>
-              ) : (
-                <div className="text-muted-foreground font-mono text-sm text-center py-8">
-                  Fit the curve first to see the equation.
-                </div>
-              )}
-            </Card>
-
-            <Card className="p-6">
-              <div className="text-xs font-mono text-muted-foreground uppercase tracking-wider mb-4">Material Properties</div>
-              <div className="space-y-3 max-w-sm">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Material</label>
-                  <Input
-                    value={material}
-                    onChange={e => setMaterial(e.target.value)}
-                    placeholder="e.g. SAE 4340, Al 2024-T3"
-                  />
-                </div>
-                <Button variant="outline" size="sm" onClick={handleSave} disabled={isUpdating}>
-                  <Save className="w-4 h-4 mr-1.5" />
-                  {isUpdating ? "Saving…" : "Save"}
-                </Button>
+        <Card className="p-6">
+          <div className="text-xs font-mono text-muted-foreground uppercase tracking-wider mb-4">S-N Equation</div>
+          {results?.k && results.nd && results.sd ? (
+            <div className="font-mono text-sm space-y-2 text-foreground">
+              <div className="bg-secondary/20 rounded-lg p-4 border border-border/30 text-base">
+                N · (S / {results.sd.toFixed(1)})^{results.k.toFixed(3)} = {results.nd.toExponential(2)}
               </div>
-            </Card>
+              <p className="text-xs text-muted-foreground pt-2">
+                where N = cycles to failure, S = stress amplitude (MPa),
+                k = Basquin slope, N_D = endurance limit cycles, S_D = endurance stress amplitude.
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Method: <span className="text-foreground">{results.engine === "pylife/scipy" ? "pylife MaxLikeFull (MLE)" : results.method ?? "MaxLikeFull"}</span>
+              </p>
+            </div>
+          ) : (
+            <div className="text-muted-foreground font-mono text-sm text-center py-8">
+              Fit the curve first to see the equation.
+            </div>
+          )}
+        </Card>
+
+        {/* MATERIAL PROPERTIES */}
+        <SectionHeader title="Material Properties" description="Record the material associated with this S-N dataset" />
+        <Card className="p-6">
+          <div className="space-y-3 max-w-sm">
+            <div className="space-y-1.5">
+              <label className="text-xs font-mono text-muted-foreground uppercase tracking-wider">Material</label>
+              <Input
+                value={material}
+                onChange={e => setMaterial(e.target.value)}
+                placeholder="e.g. SAE 4340, Al 2024-T3"
+              />
+            </div>
+            <Button variant="outline" size="sm" onClick={handleSave} disabled={isUpdating}>
+              <Save className="w-4 h-4 mr-1.5" />
+              {isUpdating ? "Saving…" : "Save"}
+            </Button>
           </div>
-        )}
+        </Card>
       </div>
     </Layout>
   );
