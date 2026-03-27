@@ -48,6 +48,27 @@ interface ProgramStep {
   toolLink?:   { label: string; href: string };
 }
 
+// ─── Phase → goal constraints ─────────────────────────────────────────────────
+
+type GoalAvailability = { available: true } | { available: false; reason: string };
+
+function goalAvailability(phase: Phase | "", goal: Goal): GoalAvailability {
+  if (!phase) return { available: true };
+  const rules: Record<Phase, Partial<Record<Goal, string>>> = {
+    "early-design": {
+      "quantify-life":          "No stable hardware yet. Quantification requires physical prototypes — come back at Detail Design or DVT.",
+      "demonstrate-compliance": "Compliance demonstration requires a stable design and DVT hardware. Select Prototype or Production phase.",
+    },
+    "detail-design": {
+      "demonstrate-compliance": "Too early for a compliance test — the design isn't frozen yet. Select DVT / Prototype or Production phase.",
+    },
+    "prototype":    {},
+    "production":   {},
+  };
+  const reason = rules[phase]?.[goal];
+  return reason ? { available: false, reason } : { available: true };
+}
+
 // ─── Step builders ────────────────────────────────────────────────────────────
 
 function haltStep(selectedLabels: string): ProgramStep {
@@ -353,26 +374,34 @@ function buildProgram(s: WizardState): ProgramStep[] {
 // ─── Option card (single-select) ─────────────────────────────────────────────
 
 function OptionCard<T extends string>({
-  value, selected, onSelect, icon: Icon, label, description,
+  value, selected, onSelect, icon: Icon, label, description, disabled, disabledReason,
 }: {
   value: T; selected: boolean; onSelect: (v: T) => void;
   icon?: React.ElementType; label: string; description?: string;
+  disabled?: boolean; disabledReason?: string;
 }) {
   return (
     <button
-      onClick={() => onSelect(value)}
+      onClick={() => !disabled && onSelect(value)}
+      disabled={disabled}
+      aria-pressed={!disabled && selected}
       className={cn(
         "w-full text-left px-4 py-3 rounded-lg border-2 transition-all duration-150",
-        selected ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-primary/40 hover:bg-muted/50"
+        disabled
+          ? "border-border/40 bg-muted/20 opacity-50 cursor-not-allowed"
+          : selected
+            ? "border-primary bg-primary/5 shadow-sm"
+            : "border-border hover:border-primary/40 hover:bg-muted/50"
       )}
     >
       <div className="flex items-start gap-3">
-        {Icon && <Icon className={cn("w-4 h-4 mt-0.5 shrink-0", selected ? "text-primary" : "text-muted-foreground")} />}
+        {Icon && <Icon className={cn("w-4 h-4 mt-0.5 shrink-0", disabled ? "text-muted-foreground/50" : selected ? "text-primary" : "text-muted-foreground")} />}
         <div className="flex-1">
-          <p className={cn("text-sm font-medium", selected ? "text-primary" : "text-foreground")}>{label}</p>
-          {description && <p className="text-xs text-muted-foreground mt-0.5">{description}</p>}
+          <p className={cn("text-sm font-medium", disabled ? "text-muted-foreground/60" : selected ? "text-primary" : "text-foreground")}>{label}</p>
+          {description && !disabledReason && <p className="text-xs text-muted-foreground mt-0.5">{description}</p>}
+          {disabledReason && <p className="text-xs text-muted-foreground/70 mt-1 italic">{disabledReason}</p>}
         </div>
-        {selected && <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />}
+        {selected && !disabled && <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />}
       </div>
     </button>
   );
@@ -539,6 +568,12 @@ export default function TestPlanner() {
   const set = <K extends keyof WizardState>(key: K, val: WizardState[K]) =>
     setState(prev => ({ ...prev, [key]: val }));
 
+  const setPhase = (phase: Phase) =>
+    setState(prev => {
+      const goalStillValid = !prev.goal || goalAvailability(phase, prev.goal as Goal).available;
+      return { ...prev, phase, goal: goalStillValid ? prev.goal : "" };
+    });
+
   const toggleStress = (v: StressType) =>
     setState(prev => ({
       ...prev,
@@ -568,16 +603,21 @@ export default function TestPlanner() {
         <StepSection num={1} title="Where are you in the development process?">
           {PHASES.map(p => (
             <OptionCard key={p.value} value={p.value} selected={state.phase === p.value}
-              onSelect={v => set("phase", v)} icon={p.icon} label={p.label} description={p.description} />
+              onSelect={setPhase} icon={p.icon} label={p.label} description={p.description} />
           ))}
         </StepSection>
 
         {/* Step 2 */}
         <StepSection num={2} title="What is the primary goal of this test?">
-          {GOALS.map(g => (
-            <OptionCard key={g.value} value={g.value} selected={state.goal === g.value}
-              onSelect={v => set("goal", v)} icon={g.icon} label={g.label} description={g.description} />
-          ))}
+          {GOALS.map(g => {
+            const avail = goalAvailability(state.phase, g.value);
+            return (
+              <OptionCard key={g.value} value={g.value} selected={state.goal === g.value}
+                onSelect={v => set("goal", v)} icon={g.icon} label={g.label} description={g.description}
+                disabled={!avail.available}
+                disabledReason={!avail.available ? avail.reason : undefined} />
+            );
+          })}
 
           {state.goal && state.goal !== "find-failures" && (
             <div className="pt-3 space-y-4 border-t border-border mt-1">
