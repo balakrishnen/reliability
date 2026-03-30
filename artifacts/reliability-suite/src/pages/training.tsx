@@ -13,8 +13,10 @@ import {
   CheckCircle2, Clock, ChevronRight, GraduationCap, Star, ChevronDown,
   Award, FlaskConical, BarChart3, Layers, Wrench, LayoutGrid, LayoutList,
   Map, GitFork, Sigma, Thermometer, Target, Search, Lightbulb, ArrowRight,
+  PenLine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CREQuiz } from "@/components/cre-quiz";
 
 const STORAGE_KEY = "reliasuite_training_progress";
 
@@ -2059,7 +2061,7 @@ function CurriculumList({ modules, done, toggle, onOpenModule }: {
 
 export default function Training() {
   const [selected, setSelected] = useState<Module | null>(null);
-  const [section, setSection] = useState<"process" | "courses" | "asq">("process");
+  const [section, setSection] = useState<"process" | "courses" | "asq" | "questions">("process");
   const [tab, setTab] = useState("all");
   const [asqTab, setAsqTab] = useState("all");
   const [view, setView] = useState<"grid" | "list">("grid");
@@ -2135,6 +2137,16 @@ export default function Training() {
             >
               <Award className="w-4 h-4" />
               ASQ CRE Exam Prep
+            </button>
+            <button
+              onClick={() => setSection("questions")}
+              className={cn(
+                "flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all",
+                section === "questions" ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <PenLine className="w-4 h-4" />
+              Practice Questions
             </button>
           </div>
           <div className="flex gap-1 p-1 bg-secondary/50 rounded-lg">
@@ -2337,6 +2349,25 @@ export default function Training() {
               )}
             </TabsContent>
           </Tabs>
+        )}
+
+        {section === "questions" && (
+          <div className="space-y-5">
+            <div className="rounded-lg border border-sky-200 dark:border-sky-800/50 bg-sky-50 dark:bg-sky-950/20 p-4">
+              <div className="flex gap-3 items-start">
+                <PenLine className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-semibold text-sky-800 dark:text-sky-300">ASQ CRE Sample Practice Questions — Parts 27–31</p>
+                  <p className="text-xs text-sky-700 dark:text-sky-400 mt-1">
+                    50 multiple-choice questions sourced from the ASQ Reliability & Risk Division Tech Spot series.
+                    Covers Weibull analysis, exponential distribution, system reliability, ALT, statistics, FTA, and more.
+                    Select an answer to see immediate feedback and a full solution explanation.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <CREQuiz />
+          </div>
         )}
 
         {section === "asq" && (

@@ -98,7 +98,7 @@ React + Vite SPA. Tools organized by DfR lifecycle phase:
 - **Product Planning**: Life Data Analysis (Weibull), RBD, Maintainability
 - **Design & Development**: FMEA, FTA, Stress-Strength, S-N Curve, HALT, Reliability Prediction (Parts Count / MIL-HDBK-217 style)
 - **Verification & Validation**: MEOST, ALT — Arrhenius, Risk Matrix, Reliability Growth (Crow-AMSAA), Reliability Demo (Test Time / Binomial / SPRT)
-- **Field & Deployment**: FRACAS, Training hub (Process Map, Courses, ASQ CRE prep)
+- **Field & Deployment**: FRACAS, Training hub (Process Map, Courses, ASQ CRE prep, Practice Questions)
 
 Phase banners in `dfr-dd-banner.tsx`; sidebar in `layout.tsx`.
 HALT and MEOST are client-side only tools (no DB backend).
