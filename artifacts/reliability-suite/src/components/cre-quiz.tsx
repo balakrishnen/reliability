@@ -7,15 +7,20 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import {
-  CheckCircle2, XCircle, ChevronLeft, ChevronRight, Shuffle,
-  RotateCcw, ExternalLink, Trophy, BookOpen, Target, ImageIcon,
-  ChevronDown, ChevronUp, Filter, List,
+  CheckCircle2, XCircle, Shuffle, RotateCcw, ExternalLink,
+  BookOpen, Target, ImageIcon, ChevronDown, ChevronUp,
+  ArrowLeft, Play, Trophy, Layers,
 } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 type Answer = "A" | "B" | "C" | "D";
 type AnswerMap = Record<string, Answer>;
+
+type QuizContext =
+  | { mode: "all" }
+  | { mode: "part"; bokPart: BokPart }
+  | { mode: "topic"; bokPart: BokPart; topic: string };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -28,119 +33,212 @@ function shuffleArr<T>(arr: T[]): T[] {
   return a;
 }
 
-// ── BoK Part color system ─────────────────────────────────────────────────────
+function getQuestions(ctx: QuizContext): CREQuestion[] {
+  switch (ctx.mode) {
+    case "all": return CRE_QUESTIONS;
+    case "part": return CRE_QUESTIONS.filter(q => q.bokPart === ctx.bokPart);
+    case "topic": return CRE_QUESTIONS.filter(q => q.bokPart === ctx.bokPart && q.topic === ctx.topic);
+  }
+}
+
+function contextLabel(ctx: QuizContext): string {
+  switch (ctx.mode) {
+    case "all": return "All Practice Questions";
+    case "part": {
+      const p = BOK_PARTS.find(p => p.key === ctx.bokPart);
+      return `Part ${ctx.bokPart} — ${p?.label ?? ""}`;
+    }
+    case "topic": return ctx.topic;
+  }
+}
+
+// ── BoK color system ──────────────────────────────────────────────────────────
 
 const BOK_COLORS: Record<BokPart, {
-  badge: string; activeBadge: string; border: string; bg: string;
-  stepNum: string; filterActive: string; filterInactive: string;
+  badge: string; sectionHeader: string; cardBorder: string; cardBg: string;
+  cardHover: string; stepNum: string; icon: string; partBg: string;
 }> = {
-  I:   {
+  I: {
     badge:         "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-    activeBadge:   "bg-blue-600 text-white",
-    border:        "border-blue-200 dark:border-blue-800",
-    bg:            "bg-blue-50 dark:bg-blue-950/20",
+    sectionHeader: "bg-blue-600",
+    cardBorder:    "border-blue-200 dark:border-blue-800",
+    cardBg:        "bg-blue-50/60 dark:bg-blue-950/20",
+    cardHover:     "hover:bg-blue-100 dark:hover:bg-blue-900/30 hover:border-blue-400",
     stepNum:       "bg-blue-600 text-white",
-    filterActive:  "bg-blue-600 text-white border-blue-600",
-    filterInactive:"border-border text-muted-foreground hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-300",
+    icon:          "text-blue-600 dark:text-blue-400",
+    partBg:        "bg-blue-50 dark:bg-blue-950/10",
   },
-  II:  {
+  II: {
     badge:         "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
-    activeBadge:   "bg-orange-600 text-white",
-    border:        "border-orange-200 dark:border-orange-800",
-    bg:            "bg-orange-50 dark:bg-orange-950/20",
-    stepNum:       "bg-orange-600 text-white",
-    filterActive:  "bg-orange-600 text-white border-orange-600",
-    filterInactive:"border-border text-muted-foreground hover:border-orange-400 hover:text-orange-700 dark:hover:text-orange-300",
+    sectionHeader: "bg-orange-500",
+    cardBorder:    "border-orange-200 dark:border-orange-800",
+    cardBg:        "bg-orange-50/60 dark:bg-orange-950/20",
+    cardHover:     "hover:bg-orange-100 dark:hover:bg-orange-900/30 hover:border-orange-400",
+    stepNum:       "bg-orange-500 text-white",
+    icon:          "text-orange-600 dark:text-orange-400",
+    partBg:        "bg-orange-50 dark:bg-orange-950/10",
   },
   III: {
     badge:         "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300",
-    activeBadge:   "bg-rose-600 text-white",
-    border:        "border-rose-200 dark:border-rose-800",
-    bg:            "bg-rose-50 dark:bg-rose-950/20",
+    sectionHeader: "bg-rose-600",
+    cardBorder:    "border-rose-200 dark:border-rose-800",
+    cardBg:        "bg-rose-50/60 dark:bg-rose-950/20",
+    cardHover:     "hover:bg-rose-100 dark:hover:bg-rose-900/30 hover:border-rose-400",
     stepNum:       "bg-rose-600 text-white",
-    filterActive:  "bg-rose-600 text-white border-rose-600",
-    filterInactive:"border-border text-muted-foreground hover:border-rose-400 hover:text-rose-700 dark:hover:text-rose-300",
+    icon:          "text-rose-600 dark:text-rose-400",
+    partBg:        "bg-rose-50 dark:bg-rose-950/10",
   },
-  IV:  {
+  IV: {
     badge:         "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300",
-    activeBadge:   "bg-teal-600 text-white",
-    border:        "border-teal-200 dark:border-teal-800",
-    bg:            "bg-teal-50 dark:bg-teal-950/20",
+    sectionHeader: "bg-teal-600",
+    cardBorder:    "border-teal-200 dark:border-teal-800",
+    cardBg:        "bg-teal-50/60 dark:bg-teal-950/20",
+    cardHover:     "hover:bg-teal-100 dark:hover:bg-teal-900/30 hover:border-teal-400",
     stepNum:       "bg-teal-600 text-white",
-    filterActive:  "bg-teal-600 text-white border-teal-600",
-    filterInactive:"border-border text-muted-foreground hover:border-teal-400 hover:text-teal-700 dark:hover:text-teal-300",
+    icon:          "text-teal-600 dark:text-teal-400",
+    partBg:        "bg-teal-50 dark:bg-teal-950/10",
   },
-  V:   {
+  V: {
     badge:         "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
-    activeBadge:   "bg-emerald-600 text-white",
-    border:        "border-emerald-200 dark:border-emerald-800",
-    bg:            "bg-emerald-50 dark:bg-emerald-950/20",
+    sectionHeader: "bg-emerald-600",
+    cardBorder:    "border-emerald-200 dark:border-emerald-800",
+    cardBg:        "bg-emerald-50/60 dark:bg-emerald-950/20",
+    cardHover:     "hover:bg-emerald-100 dark:hover:bg-emerald-900/30 hover:border-emerald-400",
     stepNum:       "bg-emerald-600 text-white",
-    filterActive:  "bg-emerald-600 text-white border-emerald-600",
-    filterInactive:"border-border text-muted-foreground hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300",
+    icon:          "text-emerald-600 dark:text-emerald-400",
+    partBg:        "bg-emerald-50 dark:bg-emerald-950/10",
   },
 };
 
-// ── Score summary ─────────────────────────────────────────────────────────────
+const BOK_DESCRIPTIONS: Record<BokPart, string> = {
+  I:  "Reliability leadership, programs, and basic concepts",
+  II: "FTA, FMEA, hazard analysis, and risk mitigation",
+  III:"Probability distributions, statistical inference, SPC",
+  IV: "ALT, Weibull analysis, system models, life testing",
+  V:  "DfR, maintainability, and life-cycle optimisation",
+};
 
-function ScoreSummary({
-  questions, answers, onRetry, onRetryWrong,
+// ── Topic Selection Screen ────────────────────────────────────────────────────
+
+function TopicSelectionView({
+  onSelect,
 }: {
-  questions: CREQuestion[];
-  answers: AnswerMap;
-  onRetry: () => void;
-  onRetryWrong: () => void;
+  onSelect: (ctx: QuizContext) => void;
 }) {
-  const correct = questions.filter(q => answers[q.id] === q.correct).length;
-  const attempted = Object.keys(answers).filter(id => questions.find(q => q.id === id)).length;
-  const pct = attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
-  const wrongIds = questions.filter(q => answers[q.id] && answers[q.id] !== q.correct).map(q => q.id);
+  const topicsPerPart = useMemo(() => {
+    const map: Partial<Record<BokPart, { topic: string; count: number }[]>> = {};
+    for (const q of CRE_QUESTIONS) {
+      if (!map[q.bokPart]) map[q.bokPart] = [];
+      const existing = map[q.bokPart]!.find(t => t.topic === q.topic);
+      if (existing) existing.count++;
+      else map[q.bokPart]!.push({ topic: q.topic, count: 1 });
+    }
+    return map;
+  }, []);
 
-  const grade =
-    pct >= 90 ? { label: "Excellent", color: "text-emerald-600 dark:text-emerald-400" } :
-    pct >= 75 ? { label: "Good", color: "text-blue-600 dark:text-blue-400" } :
-    pct >= 60 ? { label: "Fair", color: "text-amber-600 dark:text-amber-400" } :
-    { label: "Needs work", color: "text-red-600 dark:text-red-400" };
+  const activeParts = BOK_PARTS.filter(p => p.count > 0);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="rounded-xl border border-border bg-card p-8 text-center space-y-4">
-        <Trophy className="w-12 h-12 text-amber-500 mx-auto" />
+    <div className="space-y-6">
+      {/* Header stats */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-xl border border-border bg-card p-4 text-center">
+          <p className="text-2xl font-bold">{CRE_QUESTIONS.length}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Questions</p>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-4 text-center">
+          <p className="text-2xl font-bold">{activeParts.length}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">BoK Parts</p>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-4 text-center">
+          <p className="text-2xl font-bold">{CRE_QUESTION_TOPICS.length}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Topics</p>
+        </div>
+      </div>
+
+      {/* Practice all button */}
+      <button
+        onClick={() => onSelect({ mode: "all" })}
+        className="w-full flex items-center justify-between rounded-xl border-2 border-primary/30 bg-primary/5 hover:bg-primary/10 hover:border-primary/50 transition-all px-5 py-4 text-left group"
+      >
         <div>
-          <p className="text-4xl font-bold">{correct}/{attempted}</p>
-          <p className={cn("text-lg font-semibold mt-1", grade.color)}>{grade.label} — {pct}%</p>
+          <p className="font-semibold text-foreground">Practice All Questions</p>
+          <p className="text-xs text-muted-foreground mt-0.5">All {CRE_QUESTIONS.length} questions across all parts — randomise for a full exam simulation</p>
         </div>
-        <Progress value={pct} className="h-3 max-w-xs mx-auto" />
-        <div className="grid grid-cols-3 gap-4 pt-2 max-w-sm mx-auto">
-          <div className="text-center">
-            <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{correct}</p>
-            <p className="text-xs text-muted-foreground">Correct</p>
+        <div className="flex items-center gap-2 text-primary group-hover:scale-105 transition-transform">
+          <Play className="w-4 h-4 fill-primary" />
+          <span className="text-sm font-semibold">Start</span>
+        </div>
+      </button>
+
+      {/* BoK part sections */}
+      {activeParts.map(part => {
+        const c = BOK_COLORS[part.key];
+        const topics = topicsPerPart[part.key] ?? [];
+
+        return (
+          <div key={part.key} className="rounded-xl border border-border overflow-hidden">
+            {/* Part header */}
+            <div className={cn("px-5 py-3.5 flex items-center justify-between", c.sectionHeader)}>
+              <div>
+                <p className="text-xs font-mono text-white/70 uppercase tracking-widest">CRE Part {part.key}</p>
+                <p className="text-base font-bold text-white">{part.label}</p>
+                <p className="text-xs text-white/70 mt-0.5">{BOK_DESCRIPTIONS[part.key]}</p>
+              </div>
+              <button
+                onClick={() => onSelect({ mode: "part", bokPart: part.key })}
+                className="flex items-center gap-1.5 bg-white/20 hover:bg-white/30 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
+              >
+                <Play className="w-3 h-3 fill-white" />
+                All {part.count}
+              </button>
+            </div>
+
+            {/* Topic cards */}
+            <div className={cn("p-4 grid gap-2.5", "grid-cols-2 sm:grid-cols-3")}>
+              {topics.map(({ topic, count }) => (
+                <button
+                  key={topic}
+                  onClick={() => onSelect({ mode: "topic", bokPart: part.key, topic })}
+                  className={cn(
+                    "text-left rounded-lg border px-3.5 py-3 transition-all group",
+                    c.cardBorder, c.cardBg, c.cardHover
+                  )}
+                >
+                  <p className="text-sm font-medium text-foreground leading-tight group-hover:text-foreground transition-colors">
+                    {topic}
+                  </p>
+                  <p className={cn("text-xs mt-1.5 font-semibold", c.icon)}>
+                    {count} question{count !== 1 ? "s" : ""}
+                  </p>
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="text-center">
-            <p className="text-2xl font-bold text-red-600 dark:text-red-400">{wrongIds.length}</p>
-            <p className="text-xs text-muted-foreground">Incorrect</p>
-          </div>
-          <div className="text-center">
-            <p className="text-2xl font-bold text-muted-foreground">{questions.length - attempted}</p>
-            <p className="text-xs text-muted-foreground">Skipped</p>
-          </div>
+        );
+      })}
+
+      {/* Coming soon parts */}
+      <div className="rounded-xl border border-dashed border-border px-5 py-4">
+        <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-2">Coming Soon</p>
+        <div className="flex gap-2 flex-wrap">
+          {BOK_PARTS.filter(p => p.count === 0).map(p => (
+            <span key={p.key} className="text-xs px-2.5 py-1 rounded-full bg-muted text-muted-foreground">
+              Part {p.key} — {p.label}
+            </span>
+          ))}
         </div>
       </div>
-      <div className="flex gap-3 justify-center flex-wrap">
-        <Button onClick={onRetry} className="gap-2">
-          <RotateCcw className="w-4 h-4" /> Restart Quiz
-        </Button>
-        {wrongIds.length > 0 && (
-          <Button variant="outline" onClick={onRetryWrong} className="gap-2">
-            <Target className="w-4 h-4" /> Retry {wrongIds.length} incorrect
-          </Button>
-        )}
-      </div>
+
+      <p className="text-[10px] text-muted-foreground text-center leading-relaxed">
+        Questions sourced from <strong>ASQ Reliability & Risk Division</strong> Tech Spot, Parts 27–31 by Tim Gaens.{" "}
+        <a href="https://asqrrd.org/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">asqrrd.org</a>
+      </p>
     </div>
   );
 }
 
-// ── Step-by-step explanation ──────────────────────────────────────────────────
+// ── Explanation panel ─────────────────────────────────────────────────────────
 
 function ExplanationPanel({ question }: { question: CREQuestion }) {
   const [open, setOpen] = useState(false);
@@ -161,12 +259,7 @@ function ExplanationPanel({ question }: { question: CREQuestion }) {
 
       {open && (
         <div className="border-t border-border bg-muted/10 p-4 space-y-4">
-          {/* Summary */}
-          <p className="text-sm text-muted-foreground italic leading-relaxed">
-            {question.explanation}
-          </p>
-
-          {/* Numbered steps */}
+          <p className="text-sm text-muted-foreground italic leading-relaxed">{question.explanation}</p>
           <ol className="space-y-2.5">
             {question.steps.map((step, i) => (
               <li key={i} className="flex gap-3 items-start">
@@ -180,16 +273,14 @@ function ExplanationPanel({ question }: { question: CREQuestion }) {
               </li>
             ))}
           </ol>
-
-          {/* Source link */}
           <a
             href={question.sourceUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline mt-1"
+            className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
           >
             <ExternalLink className="w-3 h-3" />
-            View original question on ASQ RRD (Part {question.part})
+            View original question (Part {question.part})
           </a>
         </div>
       )}
@@ -197,408 +288,359 @@ function ExplanationPanel({ question }: { question: CREQuestion }) {
   );
 }
 
-// ── Question card ─────────────────────────────────────────────────────────────
+// ── Score Summary ─────────────────────────────────────────────────────────────
 
-function QuestionCard({
-  question, index, total, answer, onAnswer, onPrev, onNext, onSkip,
+function ScoreSummary({
+  questions, answers, context, onBack, onRetry, onRetryWrong,
+}: {
+  questions: CREQuestion[];
+  answers: AnswerMap;
+  context: QuizContext;
+  onBack: () => void;
+  onRetry: () => void;
+  onRetryWrong: () => void;
+}) {
+  const correct = questions.filter(q => answers[q.id] === q.correct).length;
+  const attempted = Object.keys(answers).filter(id => questions.find(q => q.id === id)).length;
+  const pct = attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
+  const wrongCount = questions.filter(q => answers[q.id] && answers[q.id] !== q.correct).length;
+
+  const grade =
+    pct >= 90 ? { label: "Excellent", color: "text-emerald-600 dark:text-emerald-400" } :
+    pct >= 75 ? { label: "Good", color: "text-blue-600 dark:text-blue-400" } :
+    pct >= 60 ? { label: "Fair", color: "text-amber-600 dark:text-amber-400" } :
+    { label: "Needs work", color: "text-red-600 dark:text-red-400" };
+
+  return (
+    <div className="space-y-5 animate-in fade-in duration-300">
+      <button onClick={onBack} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <ArrowLeft className="w-4 h-4" /> Back to Topics
+      </button>
+      <div className="rounded-xl border border-border bg-card p-8 text-center space-y-4">
+        <Trophy className="w-12 h-12 text-amber-500 mx-auto" />
+        <div>
+          <p className="text-sm text-muted-foreground">{contextLabel(context)}</p>
+          <p className="text-4xl font-bold mt-1">{correct}/{attempted}</p>
+          <p className={cn("text-lg font-semibold mt-1", grade.color)}>{grade.label} — {pct}%</p>
+        </div>
+        <Progress value={pct} className="h-3 max-w-xs mx-auto" />
+        <div className="grid grid-cols-3 gap-4 max-w-xs mx-auto">
+          <div className="text-center">
+            <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{correct}</p>
+            <p className="text-xs text-muted-foreground">Correct</p>
+          </div>
+          <div className="text-center">
+            <p className="text-2xl font-bold text-red-600 dark:text-red-400">{wrongCount}</p>
+            <p className="text-xs text-muted-foreground">Incorrect</p>
+          </div>
+          <div className="text-center">
+            <p className="text-2xl font-bold text-muted-foreground">{questions.length - attempted}</p>
+            <p className="text-xs text-muted-foreground">Skipped</p>
+          </div>
+        </div>
+      </div>
+      <div className="flex gap-3 justify-center flex-wrap">
+        <Button onClick={onRetry} className="gap-2">
+          <RotateCcw className="w-4 h-4" /> Retry This Set
+        </Button>
+        {wrongCount > 0 && (
+          <Button variant="outline" onClick={onRetryWrong} className="gap-2">
+            <Target className="w-4 h-4" /> Retry {wrongCount} Incorrect
+          </Button>
+        )}
+        <Button variant="outline" onClick={onBack} className="gap-2">
+          <Layers className="w-4 h-4" /> Choose Different Topic
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ── Scrollable Question Item ───────────────────────────────────────────────────
+
+function QuestionItem({
+  question, index, total, answer, onAnswer,
 }: {
   question: CREQuestion;
   index: number;
   total: number;
   answer?: Answer;
   onAnswer: (a: Answer) => void;
-  onPrev: () => void;
-  onNext: () => void;
-  onSkip: () => void;
 }) {
   const isAnswered = !!answer;
   const colors = BOK_COLORS[question.bokPart];
 
   return (
-    <div className="space-y-4 animate-in fade-in duration-200">
-      {/* Header badges */}
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className={cn("text-xs font-bold px-2.5 py-1 rounded-full", colors.badge)}>
-            Part {question.bokPart} — {question.bokTitle}
-          </span>
-          <span className="text-xs px-2.5 py-1 rounded-full bg-secondary text-secondary-foreground font-medium">
+    <div
+      id={`q-${question.id}`}
+      className={cn(
+        "rounded-xl border-2 overflow-hidden transition-all",
+        isAnswered
+          ? answer === question.correct
+            ? "border-emerald-200 dark:border-emerald-800"
+            : "border-red-200 dark:border-red-800"
+          : "border-border"
+      )}
+    >
+      {/* Question header bar */}
+      <div className={cn(
+        "flex items-center justify-between px-4 py-2.5",
+        isAnswered
+          ? answer === question.correct
+            ? "bg-emerald-50 dark:bg-emerald-950/30"
+            : "bg-red-50 dark:bg-red-950/30"
+          : "bg-muted/30"
+      )}>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-mono font-bold text-muted-foreground">Q{index + 1}</span>
+          <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full", colors.badge)}>
             {question.topic}
           </span>
           {question.hasImage && (
             <span className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
-              <ImageIcon className="w-3 h-3" /> Diagram in source
+              <ImageIcon className="w-3 h-3" /> Diagram
             </span>
           )}
         </div>
-        <span className="text-xs text-muted-foreground font-mono">
-          {index + 1}/{total}
-        </span>
+        {isAnswered && (
+          <span className={cn(
+            "flex items-center gap-1 text-xs font-semibold",
+            answer === question.correct
+              ? "text-emerald-600 dark:text-emerald-400"
+              : "text-red-600 dark:text-red-400"
+          )}>
+            {answer === question.correct
+              ? <><CheckCircle2 className="w-3.5 h-3.5" /> Correct</>
+              : <><XCircle className="w-3.5 h-3.5" /> Incorrect &mdash; {question.correct}</>}
+          </span>
+        )}
       </div>
 
-      {/* Stem */}
-      <div className={cn("rounded-xl border p-5", colors.border, colors.bg)}>
-        <p className="text-sm font-medium text-foreground leading-relaxed">
-          {question.stem}
-        </p>
-      </div>
+      <div className="p-4 space-y-3">
+        {/* Stem */}
+        <p className="text-sm font-medium text-foreground leading-relaxed">{question.stem}</p>
 
-      {/* Choices */}
-      <div className="space-y-2">
-        {question.choices.map(choice => {
-          const isSelected = answer === choice.key;
-          const isCorrect = choice.key === question.correct;
+        {/* Choices */}
+        <div className="space-y-2">
+          {question.choices.map(choice => {
+            const isSelected = answer === choice.key;
+            const isCorrect = choice.key === question.correct;
+            let style = "border-border hover:border-primary/40 hover:bg-muted/30 cursor-pointer text-foreground";
+            if (isAnswered && isCorrect) {
+              style = "border-emerald-400 dark:border-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-100";
+            } else if (isAnswered && isSelected && !isCorrect) {
+              style = "border-red-400 dark:border-red-600 bg-red-50 dark:bg-red-950/30 text-red-900 dark:text-red-100";
+            } else if (isAnswered) {
+              style = "border-border/40 text-muted-foreground";
+            }
 
-          let style = "border-border hover:border-primary/40 hover:bg-muted/40 cursor-pointer text-foreground";
-          if (isAnswered && isCorrect) {
-            style = "border-emerald-400 dark:border-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-100";
-          } else if (isAnswered && isSelected && !isCorrect) {
-            style = "border-red-400 dark:border-red-600 bg-red-50 dark:bg-red-950/30 text-red-900 dark:text-red-100";
-          } else if (isAnswered) {
-            style = "border-border/50 text-muted-foreground";
-          }
-
-          return (
-            <button
-              key={choice.key}
-              disabled={isAnswered}
-              onClick={() => onAnswer(choice.key)}
-              className={cn(
-                "w-full text-left px-4 py-3 rounded-lg border-2 transition-all duration-150 flex items-start gap-3",
-                style
-              )}
-            >
-              <span className={cn(
-                "w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 text-xs font-bold mt-0.5",
-                isAnswered && isCorrect
-                  ? "border-emerald-500 bg-emerald-500 text-white"
-                  : isAnswered && isSelected && !isCorrect
-                    ? "border-red-500 bg-red-500 text-white"
-                    : isAnswered
-                      ? "border-muted-foreground/30 text-muted-foreground/50"
-                      : "border-muted-foreground text-muted-foreground"
-              )}>
-                {isAnswered && isCorrect
-                  ? <CheckCircle2 className="w-3.5 h-3.5" />
-                  : isAnswered && isSelected && !isCorrect
-                    ? <XCircle className="w-3.5 h-3.5" />
+            return (
+              <button
+                key={choice.key}
+                disabled={isAnswered}
+                onClick={() => onAnswer(choice.key)}
+                className={cn(
+                  "w-full text-left px-3.5 py-2.5 rounded-lg border-2 transition-all duration-100 flex items-start gap-3",
+                  style
+                )}
+              >
+                <span className={cn(
+                  "w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 text-[10px] font-bold mt-0.5",
+                  isAnswered && isCorrect
+                    ? "border-emerald-500 bg-emerald-500 text-white"
+                    : isAnswered && isSelected && !isCorrect
+                      ? "border-red-500 bg-red-500 text-white"
+                      : isAnswered
+                        ? "border-muted-foreground/30 text-muted-foreground/40"
+                        : "border-muted-foreground text-muted-foreground"
+                )}>
+                  {isAnswered && isCorrect ? <CheckCircle2 className="w-3 h-3" />
+                    : isAnswered && isSelected && !isCorrect ? <XCircle className="w-3 h-3" />
                     : choice.key}
-              </span>
-              <span className="text-sm leading-relaxed">{choice.text}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Feedback banner */}
-      {isAnswered && (
-        <div className={cn(
-          "rounded-lg px-4 py-2.5 flex items-center gap-2 text-sm font-medium",
-          answer === question.correct
-            ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-            : "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800"
-        )}>
-          {answer === question.correct
-            ? <CheckCircle2 className="w-4 h-4 shrink-0" />
-            : <XCircle className="w-4 h-4 shrink-0" />}
-          {answer === question.correct
-            ? "Correct!"
-            : `Incorrect — the correct answer is ${question.correct}.`}
+                </span>
+                <span className="text-sm leading-relaxed">{choice.text}</span>
+              </button>
+            );
+          })}
         </div>
-      )}
 
-      {/* Solution */}
-      {isAnswered && <ExplanationPanel question={question} />}
-
-      {/* Navigation */}
-      <div className="flex items-center justify-between pt-1">
-        <Button variant="outline" size="sm" onClick={onPrev} disabled={index === 0} className="gap-1.5">
-          <ChevronLeft className="w-4 h-4" /> Previous
-        </Button>
-        <div className="flex gap-2">
-          {!isAnswered && (
-            <Button variant="ghost" size="sm" onClick={onSkip} className="text-muted-foreground">
-              Skip
-            </Button>
-          )}
-          <Button size="sm" onClick={onNext} disabled={index === total - 1} className="gap-1.5">
-            Next <ChevronRight className="w-4 h-4" />
-          </Button>
-        </div>
+        {/* Step-by-step solution */}
+        {isAnswered && <ExplanationPanel question={question} />}
       </div>
     </div>
   );
 }
 
-// ── BoK filter pills ──────────────────────────────────────────────────────────
+// ── Quiz view — scrollable ────────────────────────────────────────────────────
 
-function BokFilterBar({
-  selected, onChange,
+function QuizView({
+  context,
+  onBack,
 }: {
-  selected: "all" | BokPart;
-  onChange: (v: "all" | BokPart) => void;
+  context: QuizContext;
+  onBack: () => void;
 }) {
-  return (
-    <div className="space-y-2">
-      <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">
-        Filter by CRE BoK Part
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => onChange("all")}
-          className={cn(
-            "px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all",
-            selected === "all"
-              ? "bg-primary text-primary-foreground border-primary"
-              : "border-border text-muted-foreground hover:border-primary/40"
-          )}
-        >
-          All Parts ({CRE_QUESTIONS.length})
-        </button>
-        {BOK_PARTS.map(p => {
-          const c = BOK_COLORS[p.key];
-          return (
-            <button
-              key={p.key}
-              onClick={() => onChange(p.key)}
-              className={cn(
-                "px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all",
-                selected === p.key ? c.filterActive : c.filterInactive
-              )}
-            >
-              Part {p.key} — {p.label} ({p.count})
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-// ── Main component ────────────────────────────────────────────────────────────
-
-export function CREQuiz() {
-  const [selectedBok, setSelectedBok] = useState<"all" | BokPart>("all");
-  const [selectedTopic, setSelectedTopic] = useState<"all" | string>("all");
+  const baseQuestions = useMemo(() => getQuestions(context), [context]);
+  const [questions, setQuestions] = useState<CREQuestion[]>(baseQuestions);
   const [shuffled, setShuffled] = useState(false);
-  const [questionList, setQuestionList] = useState<CREQuestion[]>(CRE_QUESTIONS);
-  const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<AnswerMap>({});
-  const [showFilters, setShowFilters] = useState(false);
-  const [wrongOnlyIds, setWrongOnlyIds] = useState<Set<string> | null>(null);
-  const [finished, setFinished] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
 
-  const baseList = useMemo(() => {
-    let list = wrongOnlyIds
-      ? CRE_QUESTIONS.filter(q => wrongOnlyIds.has(q.id))
-      : CRE_QUESTIONS;
-    if (selectedBok !== "all") list = list.filter(q => q.bokPart === selectedBok);
-    if (selectedTopic !== "all") list = list.filter(q => q.topic === selectedTopic);
-    return list;
-  }, [selectedBok, selectedTopic, wrongOnlyIds]);
+  const label = contextLabel(context);
+  const colors = context.mode !== "all" ? BOK_COLORS[context.bokPart] : null;
 
-  const applyFilters = useCallback(() => {
-    const list = shuffled ? shuffleArr(baseList) : baseList;
-    setQuestionList(list);
-    setCurrentIndex(0);
+  const resetQuiz = useCallback((qs = baseQuestions) => {
+    setQuestions(qs);
     setAnswers({});
-    setFinished(false);
-  }, [baseList, shuffled]);
+    setShowSummary(false);
+    window.scrollTo({ top: 0 });
+  }, [baseQuestions]);
 
-  const reset = useCallback(() => {
-    setWrongOnlyIds(null);
-    setSelectedBok("all");
-    setSelectedTopic("all");
-    setShuffled(false);
-    setQuestionList(CRE_QUESTIONS);
-    setCurrentIndex(0);
-    setAnswers({});
-    setFinished(false);
-  }, []);
+  const toggleShuffle = useCallback(() => {
+    const next = !shuffled;
+    setShuffled(next);
+    resetQuiz(next ? shuffleArr(baseQuestions) : baseQuestions);
+  }, [shuffled, baseQuestions, resetQuiz]);
 
   const retryWrong = useCallback(() => {
-    const wrongIds = new Set(
-      questionList.filter(q => answers[q.id] && answers[q.id] !== q.correct).map(q => q.id)
-    );
-    setWrongOnlyIds(wrongIds);
-    setQuestionList(shuffleArr([...questionList].filter(q => wrongIds.has(q.id))));
-    setCurrentIndex(0);
-    setAnswers({});
-    setFinished(false);
-  }, [questionList, answers]);
+    const wrong = questions.filter(q => answers[q.id] && answers[q.id] !== q.correct);
+    resetQuiz(shuffleArr(wrong));
+  }, [questions, answers, resetQuiz]);
 
-  const handleAnswer = useCallback((a: Answer) => {
-    const q = questionList[currentIndex];
-    if (!q || answers[q.id]) return;
-    setAnswers(prev => ({ ...prev, [q.id]: a }));
-  }, [questionList, currentIndex, answers]);
+  const handleAnswer = useCallback((id: string, a: Answer) => {
+    setAnswers(prev => ({ ...prev, [id]: a }));
+  }, []);
 
-  const handleNext = useCallback(() => {
-    if (currentIndex < questionList.length - 1) {
-      setCurrentIndex(i => i + 1);
-    } else {
-      setFinished(true);
-    }
-  }, [currentIndex, questionList.length]);
+  const correct = questions.filter(q => answers[q.id] === q.correct).length;
+  const attempted = Object.keys(answers).filter(id => questions.find(q => q.id === id)).length;
+  const progressPct = questions.length > 0 ? Math.round((attempted / questions.length) * 100) : 0;
+  const allAnswered = attempted === questions.length;
 
-  const handlePrev = useCallback(() => setCurrentIndex(i => Math.max(0, i - 1)), []);
-  const handleSkip = useCallback(() => handleNext(), [handleNext]);
-
-  const correct = questionList.filter(q => answers[q.id] === q.correct).length;
-  const attempted = Object.keys(answers).filter(id => questionList.find(q => q.id === id)).length;
-  const progressPct = questionList.length > 0 ? Math.round(((currentIndex + (answers[questionList[currentIndex]?.id] ? 1 : 0)) / questionList.length) * 100) : 0;
-
-  if (finished && questionList.length > 0) {
+  if (showSummary) {
     return (
       <ScoreSummary
-        questions={questionList}
+        questions={questions}
         answers={answers}
-        onRetry={reset}
+        context={context}
+        onBack={onBack}
+        onRetry={() => resetQuiz(shuffled ? shuffleArr(baseQuestions) : baseQuestions)}
         onRetryWrong={retryWrong}
       />
     );
   }
 
-  if (questionList.length === 0) {
-    return (
-      <div className="border border-dashed border-border rounded-xl p-8 text-center text-muted-foreground text-sm">
-        No questions match the current filters. Try a different Part or Topic.
-      </div>
-    );
-  }
-
-  const currentQ = questionList[currentIndex];
-
   return (
-    <div className="space-y-5">
-      {/* Score bar */}
-      <div className="rounded-xl border border-border bg-card p-4">
-        <div className="flex items-center justify-between mb-3 flex-wrap gap-3">
-          <div className="flex items-center gap-5">
-            <div>
-              <p className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">Score</p>
-              <p className="text-2xl font-bold">{correct}<span className="text-muted-foreground text-base font-normal">/{attempted}</span></p>
-            </div>
-            <div className="h-10 w-px bg-border" />
-            <div>
-              <p className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">Question</p>
-              <p className="text-2xl font-bold">{currentIndex + 1}<span className="text-muted-foreground text-base font-normal">/{questionList.length}</span></p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="ghost" size="sm"
-              onClick={() => setShowFilters(o => !o)}
-              className={cn("gap-1.5", showFilters ? "text-primary bg-primary/10" : "text-muted-foreground")}
-            >
-              <Filter className="w-3.5 h-3.5" /> Filter
-            </Button>
-            <Button
-              variant="ghost" size="sm"
-              onClick={() => { setShuffled(s => !s); setTimeout(applyFilters, 0); }}
-              className={cn("gap-1.5", shuffled ? "text-primary bg-primary/10" : "text-muted-foreground")}
-            >
-              <Shuffle className="w-3.5 h-3.5" /> {shuffled ? "Shuffled" : "Shuffle"}
-            </Button>
-            <Button variant="ghost" size="sm" onClick={reset} className="gap-1.5 text-muted-foreground">
-              <RotateCcw className="w-3.5 h-3.5" /> Reset
-            </Button>
-          </div>
-        </div>
-        <Progress value={progressPct} className="h-1.5" />
-      </div>
-
-      {/* Filters panel */}
-      {showFilters && (
-        <div className="rounded-xl border border-border bg-card p-5 space-y-5 animate-in fade-in duration-200">
-          <BokFilterBar selected={selectedBok} onChange={setSelectedBok} />
-          <div className="space-y-2">
-            <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">Filter by Topic</p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                onClick={() => setSelectedTopic("all")}
-                className={cn(
-                  "px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all",
-                  selectedTopic === "all"
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "border-border text-muted-foreground hover:border-primary/40"
-                )}
-              >
-                All Topics
-              </button>
-              {CRE_QUESTION_TOPICS.map(t => (
-                <button
-                  key={t}
-                  onClick={() => setSelectedTopic(t)}
-                  className={cn(
-                    "px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all",
-                    selectedTopic === t
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "border-border text-muted-foreground hover:border-primary/40"
-                  )}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-          </div>
-          <Button size="sm" onClick={() => { applyFilters(); setShowFilters(false); }}>
-            Apply Filters
-          </Button>
-        </div>
-      )}
-
-      {/* Navigator dots */}
-      <div className="flex flex-wrap gap-1.5">
-        {questionList.map((q, i) => {
-          const ans = answers[q.id];
-          const isCorrect = ans === q.correct;
-          const dotColor = BOK_COLORS[q.bokPart];
-          return (
+    <div className="space-y-4">
+      {/* Sticky header */}
+      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border border-border rounded-xl p-3 shadow-sm">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-3">
             <button
-              key={q.id}
-              onClick={() => setCurrentIndex(i)}
-              title={`Q${i + 1} · Part ${q.bokPart} · ${q.topic}`}
+              onClick={onBack}
+              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Topics
+            </button>
+            <span className="text-muted-foreground/50">|</span>
+            <span className={cn(
+              "text-xs font-semibold px-2.5 py-1 rounded-full",
+              colors ? colors.badge : "bg-secondary text-secondary-foreground"
+            )}>
+              {label}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {/* Live score */}
+            <div className="flex items-center gap-1.5 text-xs">
+              <span className="font-bold text-emerald-600 dark:text-emerald-400">{correct}</span>
+              <span className="text-muted-foreground">/</span>
+              <span className="font-bold">{attempted}</span>
+              <span className="text-muted-foreground">answered</span>
+            </div>
+            <div className="h-4 w-px bg-border" />
+            <button
+              onClick={toggleShuffle}
               className={cn(
-                "w-6 h-6 rounded-full text-[9px] font-bold transition-all border-2",
-                i === currentIndex ? "ring-2 ring-primary ring-offset-1 ring-offset-background scale-110" : "",
-                ans
-                  ? isCorrect
-                    ? "bg-emerald-500 text-white border-emerald-500"
-                    : "bg-red-500 text-white border-red-500"
-                  : "bg-muted border-border text-muted-foreground hover:border-primary/40"
+                "flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg border transition-all",
+                shuffled ? "bg-primary/10 border-primary/30 text-primary" : "border-border text-muted-foreground hover:border-primary/30"
               )}
             >
-              {i + 1}
+              <Shuffle className="w-3 h-3" /> {shuffled ? "Shuffled" : "Shuffle"}
             </button>
-          );
-        })}
+            <button
+              onClick={() => resetQuiz(shuffled ? shuffleArr(baseQuestions) : baseQuestions)}
+              className="flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg border border-border text-muted-foreground hover:border-primary/30 transition-all"
+            >
+              <RotateCcw className="w-3 h-3" /> Reset
+            </button>
+          </div>
+        </div>
+
+        {/* Progress bar */}
+        <div className="mt-2.5">
+          <Progress value={progressPct} className="h-1" />
+        </div>
       </div>
 
-      {/* Active question */}
-      {currentQ && (
-        <QuestionCard
-          question={currentQ}
-          index={currentIndex}
-          total={questionList.length}
-          answer={answers[currentQ.id]}
-          onAnswer={handleAnswer}
-          onPrev={handlePrev}
-          onNext={handleNext}
-          onSkip={handleSkip}
-        />
-      )}
+      {/* All questions scrollable */}
+      <div className="space-y-4">
+        {questions.map((q, i) => (
+          <QuestionItem
+            key={q.id}
+            question={q}
+            index={i}
+            total={questions.length}
+            answer={answers[q.id]}
+            onAnswer={(a) => handleAnswer(q.id, a)}
+          />
+        ))}
+      </div>
 
-      {/* Attribution */}
-      <div className="rounded-lg border border-border/40 bg-muted/10 px-4 py-3">
-        <p className="text-[10px] text-muted-foreground leading-relaxed">
-          Questions sourced from <strong>ASQ Reliability & Risk Division (ASQRRD)</strong> Tech Spot: Sample CRE Questions, Parts 27–31.
-          Published by Tim Gaens. All rights remain with the original authors.{" "}
-          <a href="https://asqrrd.org/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-            asqrrd.org
-          </a>
-        </p>
+      {/* Footer — view results */}
+      <div className={cn(
+        "rounded-xl border-2 p-5 text-center space-y-3 transition-all",
+        allAnswered
+          ? "border-primary/30 bg-primary/5"
+          : "border-dashed border-border"
+      )}>
+        {allAnswered ? (
+          <>
+            <p className="text-sm font-medium text-foreground">
+              All {questions.length} questions answered — {correct} correct ({Math.round((correct / questions.length) * 100)}%)
+            </p>
+            <div className="flex gap-2 justify-center flex-wrap">
+              <Button onClick={() => setShowSummary(true)} className="gap-2">
+                <Trophy className="w-4 h-4" /> View Full Results
+              </Button>
+              <Button variant="outline" onClick={retryWrong} className="gap-2">
+                <Target className="w-4 h-4" /> Retry Incorrect
+              </Button>
+            </div>
+          </>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {questions.length - attempted} question{questions.length - attempted !== 1 ? "s" : ""} remaining
+          </p>
+        )}
       </div>
     </div>
   );
+}
+
+// ── Root component ────────────────────────────────────────────────────────────
+
+export function CREQuiz() {
+  const [activeContext, setActiveContext] = useState<QuizContext | null>(null);
+
+  if (activeContext) {
+    return (
+      <QuizView
+        context={activeContext}
+        onBack={() => setActiveContext(null)}
+      />
+    );
+  }
+
+  return <TopicSelectionView onSelect={setActiveContext} />;
 }
