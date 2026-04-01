@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useRoute, Link, useLocation } from "wouter";
 import { useGetProject, useListLifeDataAnalyses, useListRbdDiagrams, useListFmeaStudies, useListFracasReports } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+import { ReliAgentPanel, ReliAgentButton } from "@/components/relii-agent-panel";
 
 // ─── DfR Roadmap Data ─────────────────────────────────────────────────────────
 
@@ -202,6 +204,7 @@ export default function ProjectDetail() {
   const [, params] = useRoute("/projects/:id");
   const id = Number(params?.id);
   const [, navigate] = useLocation();
+  const [agentPanelOpen, setAgentPanelOpen] = useState(false);
 
   const { data: project, isLoading } = useGetProject(id, { query: { enabled: !!id } });
   const { data: analyses } = useListLifeDataAnalyses({ projectId: id } as any);
@@ -410,6 +413,13 @@ export default function ProjectDetail() {
           />
         </div>
       </div>
+
+      <ReliAgentButton onClick={() => setAgentPanelOpen(true)} />
+      <ReliAgentPanel
+        projectId={id}
+        isOpen={agentPanelOpen}
+        onClose={() => setAgentPanelOpen(false)}
+      />
     </Layout>
   );
 }

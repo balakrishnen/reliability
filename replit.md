@@ -116,6 +116,39 @@ Calc tools (Reliability Growth, Prediction, Demo) use server-side endpoints in `
 - `POST /calc/reliability-prediction` — Parts count MTBF prediction (MIL-HDBK-217 style)
 - `POST /calc/reliability-demo` — Test planning: time-terminated (χ²), binomial sample size, sequential SPRT boundaries
 
+## ReliAgent — AI Multi-Agent System
+
+ReliAgent is an embedded AI reliability engineering assistant using Claude (Anthropic) via Replit AI Integrations. It appears as a floating "ReliAgent" button on the project detail page and opens a slide-out panel.
+
+### Architecture
+- **Three Mission Agents** (not tool-centric):
+  - `discovery` (amber) — 01 Identifying Failure Modes: surfaces FMEA coverage gaps, systemic FRACAS patterns
+  - `analysis` (blue) — 02 Understanding Failure Modes: Weibull interpretation, RBD reliability, ALT adequacy
+  - `resolution` (emerald) — 03 Removing Failure Modes: corrective action plans, verification tests, closure tracking
+- **SSE Streaming**: `anthropic.messages.stream()` → `data: {content}` → `data: {done:true}` via `fetch` + `ReadableStream` (NOT EventSource)
+- **Project Context**: `project-context.ts` builds a rich markdown context from DB (FMEA, FRACAS, life data, RBD) injected into system prompt
+- **Conversation DB**: `conversations` + `messages` tables with `agentType` and `projectId` columns
+
+### Key Files
+- `artifacts/api-server/src/routes/anthropic/index.ts` — Express router (conversations CRUD + SSE message endpoint)
+- `artifacts/api-server/src/routes/anthropic/agent-prompts.ts` — System prompts for 3 agents with escalation triggers
+- `artifacts/api-server/src/routes/anthropic/project-context.ts` — DB context builder (markdown tables for FMEA/FRACAS/life data/RBD)
+- `artifacts/reliability-suite/src/components/relii-agent-panel.tsx` — Full panel UI: agent selector, conversation list, SSE chat view
+- `lib/db/src/schema/conversations.ts` — conversations table (id, title, agentType, projectId, timestamps)
+- `lib/db/src/schema/messages.ts` — messages table (id, conversationId, role, content, createdAt)
+
+### API Endpoints
+- `GET /api/anthropic/conversations?projectId=` — list conversations
+- `POST /api/anthropic/conversations` — create (title, agentType, projectId)
+- `GET /api/anthropic/conversations/:id` — get with messages
+- `DELETE /api/anthropic/conversations/:id` — delete
+- `POST /api/anthropic/conversations/:id/messages` — SSE streaming (user content → Claude → streamed tokens)
+
+### Integrations
+- Uses `@workspace/integrations-anthropic-ai` — `import { anthropic } from "@workspace/integrations-anthropic-ai"`
+- No API key needed — billed to Replit credits via AI_INTEGRATIONS_ANTHROPIC_BASE_URL + AI_INTEGRATIONS_ANTHROPIC_API_KEY
+- Model: `claude-sonnet-4-6`
+
 **Key UI improvements (latest)**:
 - **ALT page**: Arrhenius + IPL model selector; Recharts LineChart showing AF-vs-stress curve with test/use reference lines; 90% CI on MTBF; IPL presets (vibration n≈4, voltage n≈9)
 - **Stress-Strength page**: Recharts AreaChart with gradients (amber=stress, emerald=strength), dashed interference reference lines, tooltips, washing machine bearing example

@@ -10,6 +10,7 @@ import snAnalysisRouter from "./sn-analysis";
 import simulateRouter from "./simulate";
 import trainingRouter from "./training";
 import calcRouter from "./calc";
+import anthropicRouter from "./anthropic/index.js";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(snAnalysisRouter);
 router.use(simulateRouter);
 router.use(trainingRouter);
 router.use(calcRouter);
+router.use(anthropicRouter);
 
 export default router;

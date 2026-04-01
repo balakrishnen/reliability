@@ -580,6 +580,86 @@ export interface DashboardSummary {
   recentActivity: ActivityItem[];
 }
 
+export type AnthropicConversationAgentType =
+  (typeof AnthropicConversationAgentType)[keyof typeof AnthropicConversationAgentType];
+
+export const AnthropicConversationAgentType = {
+  discovery: "discovery",
+  analysis: "analysis",
+  resolution: "resolution",
+} as const;
+
+export interface AnthropicConversation {
+  id: number;
+  title: string;
+  agentType: AnthropicConversationAgentType;
+  projectId: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AnthropicMessageRole =
+  (typeof AnthropicMessageRole)[keyof typeof AnthropicMessageRole];
+
+export const AnthropicMessageRole = {
+  user: "user",
+  assistant: "assistant",
+} as const;
+
+export interface AnthropicMessage {
+  id: number;
+  conversationId: number;
+  role: AnthropicMessageRole;
+  content: string;
+  createdAt: string;
+}
+
+export type AnthropicConversationWithMessagesAgentType =
+  (typeof AnthropicConversationWithMessagesAgentType)[keyof typeof AnthropicConversationWithMessagesAgentType];
+
+export const AnthropicConversationWithMessagesAgentType = {
+  discovery: "discovery",
+  analysis: "analysis",
+  resolution: "resolution",
+} as const;
+
+export interface AnthropicConversationWithMessages {
+  id: number;
+  title: string;
+  agentType: AnthropicConversationWithMessagesAgentType;
+  projectId: number;
+  createdAt: string;
+  updatedAt: string;
+  messages: AnthropicMessage[];
+}
+
+export type CreateAnthropicConversationBodyAgentType =
+  (typeof CreateAnthropicConversationBodyAgentType)[keyof typeof CreateAnthropicConversationBodyAgentType];
+
+export const CreateAnthropicConversationBodyAgentType = {
+  discovery: "discovery",
+  analysis: "analysis",
+  resolution: "resolution",
+} as const;
+
+export interface CreateAnthropicConversationBody {
+  title: string;
+  agentType: CreateAnthropicConversationBodyAgentType;
+  projectId: number;
+}
+
+export interface SendAnthropicMessageBody {
+  content: string;
+}
+
+export interface AnthropicError {
+  error: string;
+}
+
+export type ListAnthropicConversationsParams = {
+  projectId?: number;
+};
+
 export type ListLifeDataAnalysesParams = {
   projectId?: number;
 };
