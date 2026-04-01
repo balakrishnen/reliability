@@ -3,7 +3,13 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CheckCircle2, Clock, Sparkles, ChevronDown, ChevronRight, Moon, Sun, Info } from "lucide-react";
+import {
+  CheckCircle2, Clock, Sparkles, ChevronDown, ChevronRight,
+  Moon, Sun, Info, Database, Server, Globe, Cpu, GitBranch,
+  Shield, AlertTriangle, Eye, Lock, Activity, Users, BookOpen,
+  Zap, ArrowRight, ArrowDown, Network, Bot, Brain, Layers,
+  FlaskConical, FileText, RefreshCw
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { useTheme } from "@/hooks/useTheme";
@@ -361,25 +367,552 @@ function AppSettingsTab() {
   );
 }
 
+function ArchBox({ icon, title, subtitle, pills, color }: {
+  icon: React.ReactNode;
+  title: string;
+  subtitle: string;
+  pills?: string[];
+  color: string;
+}) {
+  return (
+    <div className={cn("rounded-xl border-2 p-4 shadow-sm", color)}>
+      <div className="flex items-center gap-2 mb-2">
+        {icon}
+        <span className="font-bold text-sm">{title}</span>
+      </div>
+      <p className="text-xs text-muted-foreground mb-3 leading-relaxed">{subtitle}</p>
+      {pills && (
+        <div className="flex flex-wrap gap-1.5">
+          {pills.map(p => (
+            <span key={p} className="text-[10px] font-mono bg-background/60 border border-border/60 rounded px-2 py-0.5">{p}</span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FlowArrow({ label, vertical }: { label?: string; vertical?: boolean }) {
+  return (
+    <div className={cn("flex items-center justify-center gap-1 text-muted-foreground", vertical ? "flex-col py-1" : "flex-row px-1")}>
+      {label && <span className="text-[10px] font-mono text-muted-foreground">{label}</span>}
+      {vertical
+        ? <ArrowDown className="w-4 h-4 text-muted-foreground/50" />
+        : <ArrowRight className="w-4 h-4 text-muted-foreground/50" />}
+    </div>
+  );
+}
+
+function ArchitectureTab() {
+  return (
+    <div className="space-y-8">
+      <div>
+        <h2 className="text-lg font-bold mb-1">Full-Stack Web Architecture</h2>
+        <p className="text-sm text-muted-foreground">ReliaSuite SaaS — layered service architecture from browser to database.</p>
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center gap-3">
+          <div className="h-px flex-1 bg-border" />
+          <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-widest">Presentation Layer</span>
+          <div className="h-px flex-1 bg-border" />
+        </div>
+        <ArchBox
+          icon={<Globe className="w-5 h-5 text-sky-500" />}
+          title="React + Vite Frontend"
+          subtitle="Single-page application served from the browser. Wouter routing, React Query for data fetching, Recharts for all reliability charts. Dark/light mode via CSS variables."
+          pills={["React 18", "Vite", "TypeScript", "Wouter", "React Query", "Recharts", "Tailwind CSS", "shadcn/ui"]}
+          color="border-sky-200 bg-sky-50/40 dark:border-sky-500/20 dark:bg-sky-500/5"
+        />
+
+        <FlowArrow label="REST API / JSON" vertical />
+
+        <div className="flex items-center gap-3">
+          <div className="h-px flex-1 bg-border" />
+          <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-widest">API Layer</span>
+          <div className="h-px flex-1 bg-border" />
+        </div>
+        <ArchBox
+          icon={<Server className="w-5 h-5 text-blue-500" />}
+          title="Express API Server"
+          subtitle="Node.js REST API server. Mounts all routes under /api. Validates requests with Zod, enforces CORS, and coordinates between the database and the Python compute engine. Will host LangGraph orchestration for ReliAgent."
+          pills={["Express 5", "TypeScript", "Zod", "Drizzle ORM", "LangGraph (Phase 2)", "Port 8080"]}
+          color="border-blue-200 bg-blue-50/40 dark:border-blue-500/20 dark:bg-blue-500/5"
+        />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-1">
+          <FlowArrow label="SQL queries" vertical />
+          <FlowArrow label="HTTP / JSON" vertical />
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className="h-px flex-1 bg-border" />
+          <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-widest">Data & Compute Layer</span>
+          <div className="h-px flex-1 bg-border" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <ArchBox
+            icon={<Database className="w-5 h-5 text-emerald-500" />}
+            title="PostgreSQL Database"
+            subtitle="Primary data store for all project data, FMEA studies, FRACAS reports, life datasets, and RBD models. Drizzle ORM for schema management and type-safe queries."
+            pills={["PostgreSQL 16", "Drizzle ORM", "drizzle-zod", "Replit Managed"]}
+            color="border-emerald-200 bg-emerald-50/40 dark:border-emerald-500/20 dark:bg-emerald-500/5"
+          />
+          <ArchBox
+            icon={<Cpu className="w-5 h-5 text-amber-500" />}
+            title="Python Compute Engine"
+            subtitle="FastAPI service for computationally intensive reliability mathematics. Weibull MLE with censored data support, S-N curve fitting via pylife (Bosch Research), load-strength interference calculations."
+            pills={["FastAPI", "pylife 2.2.1", "scipy", "numpy", "pandas", "Port 8000"]}
+            color="border-amber-200 bg-amber-50/40 dark:border-amber-500/20 dark:bg-amber-500/5"
+          />
+        </div>
+
+        <FlowArrow label="Tool calls / HTTP" vertical />
+
+        <div className="flex items-center gap-3">
+          <div className="h-px flex-1 bg-border" />
+          <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-widest">External Services (Phase 2)</span>
+          <div className="h-px flex-1 bg-border" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <ArchBox
+            icon={<Brain className="w-5 h-5 text-rose-500" />}
+            title="LLM Providers"
+            subtitle="Claude (Anthropic), GPT-4 (OpenAI), or Gemini Pro. Accessed through Replit AI Integration proxy — no key management required."
+            pills={["Anthropic Claude", "OpenAI GPT-4", "Replit AI Proxy"]}
+            color="border-rose-200 bg-rose-50/40 dark:border-rose-500/20 dark:bg-rose-500/5"
+          />
+          <ArchBox
+            icon={<Network className="w-5 h-5 text-teal-500" />}
+            title="OpenClaw (Enterprise)"
+            subtitle="Self-hosted agent runtime for enterprise customers who need Slack/Teams integration and on-premise data control. Connects via ReliaSuite skill package."
+            pills={["OpenClaw Skill", "Webhook Bridge", "Slack", "Teams"]}
+            color="border-teal-200 bg-teal-50/40 dark:border-teal-500/20 dark:bg-teal-500/5"
+          />
+          <ArchBox
+            icon={<GitBranch className="w-5 h-5 text-orange-500" />}
+            title="Event Sources"
+            subtitle="Webhooks from field data systems, design change notifications, and manufacturing test results that trigger the ReliAgent background monitoring loop."
+            pills={["Webhooks", "Field Data", "Design Changes", "Test Results"]}
+            color="border-orange-200 bg-orange-50/40 dark:border-orange-500/20 dark:bg-orange-500/5"
+          />
+        </div>
+      </div>
+
+      <Card className="p-5 border-border/60">
+        <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
+          <Layers className="w-4 h-4 text-muted-foreground" />
+          Request Flow — Example: Weibull Fit
+        </h3>
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+          {[
+            "Engineer uploads failure data",
+            "React POSTs to /api/life-data/:id/compute",
+            "Express validates with Zod",
+            "Calls py-engine /compute/weibull-mle",
+            "scipy fits Weibull MLE",
+            "Results stored in PostgreSQL",
+            "React Query refreshes charts",
+            "R(t), h(t), PDF rendered in Recharts"
+          ].map((step, i, arr) => (
+            <span key={i} className="flex items-center gap-2">
+              <span className="bg-secondary border border-border/60 rounded px-2 py-1 leading-snug">{step}</span>
+              {i < arr.length - 1 && <ArrowRight className="w-3 h-3 text-muted-foreground/40 shrink-0" />}
+            </span>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function AgentBox({ icon, title, subtitle, tools, color }: {
+  icon: React.ReactNode;
+  title: string;
+  subtitle: string;
+  tools?: string[];
+  color: string;
+}) {
+  return (
+    <div className={cn("rounded-xl border-2 p-4 shadow-sm h-full", color)}>
+      <div className="flex items-center gap-2 mb-2">
+        {icon}
+        <span className="font-bold text-sm">{title}</span>
+      </div>
+      <p className="text-xs text-muted-foreground mb-3 leading-relaxed">{subtitle}</p>
+      {tools && (
+        <div>
+          <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider mb-1.5">Tools</p>
+          <div className="flex flex-wrap gap-1">
+            {tools.map(t => (
+              <span key={t} className="text-[10px] font-mono bg-background/60 border border-border/60 rounded px-2 py-0.5">{t}</span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MultiAgentTab() {
+  return (
+    <div className="space-y-8">
+      <div>
+        <h2 className="text-lg font-bold mb-1">ReliAgent — Multi-Agent Architecture</h2>
+        <p className="text-sm text-muted-foreground">LangGraph-orchestrated specialist agents, each with their own tools, memory, and human-in-the-loop approval gates.</p>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <div className="h-px flex-1 bg-border" />
+        <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-widest">Engineer Interface</span>
+        <div className="h-px flex-1 bg-border" />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <ArchBox
+          icon={<Globe className="w-5 h-5 text-sky-500" />}
+          title="Web Agent Panel (SaaS)"
+          subtitle="Persistent AI chat sidebar embedded in the project workspace. Engineers interact in natural language directly inside ReliaSuite. No separate app required."
+          pills={["React Chat UI", "Server-Sent Events", "Project-scoped context"]}
+          color="border-sky-200 bg-sky-50/40 dark:border-sky-500/20 dark:bg-sky-500/5"
+        />
+        <ArchBox
+          icon={<Network className="w-5 h-5 text-teal-500" />}
+          title="OpenClaw Enterprise Bridge"
+          subtitle="For enterprise customers: a ReliaSuite skill installed on their self-hosted OpenClaw instance. Brings full agent capability to Slack, Teams, and Discord."
+          pills={["Slack", "Teams", "Discord", "Webhook API", "Self-hosted"]}
+          color="border-teal-200 bg-teal-50/40 dark:border-teal-500/20 dark:bg-teal-500/5"
+        />
+      </div>
+
+      <FlowArrow label="Structured message + project context" vertical />
+
+      <div className="flex items-center gap-3">
+        <div className="h-px flex-1 bg-border" />
+        <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-widest">Master Orchestrator</span>
+        <div className="h-px flex-1 bg-border" />
+      </div>
+
+      <ArchBox
+        icon={<Brain className="w-5 h-5 text-rose-500" />}
+        title="LangGraph Master Orchestrator"
+        subtitle="State machine graph that receives all engineer messages, determines intent, routes to the correct specialist agent sub-graph, manages human-in-the-loop interrupt nodes (for approval gates), and maintains persistent state across the full product program lifecycle via PostgreSQL checkpointing."
+        pills={["LangGraph", "Conditional routing", "Interrupt nodes", "PostgreSQL checkpointer", "Streaming output", "Audit trail"]}
+        color="border-rose-200 bg-rose-50/40 dark:border-rose-500/20 dark:bg-rose-500/5"
+      />
+
+      <FlowArrow label="Route to specialist sub-graph" vertical />
+
+      <div className="flex items-center gap-3">
+        <div className="h-px flex-1 bg-border" />
+        <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-widest">Specialist Agents</span>
+        <div className="h-px flex-1 bg-border" />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <AgentBox
+          icon={<AlertTriangle className="w-4 h-4 text-amber-500" />}
+          title="FMEA Agent"
+          subtitle="Generates initial failure mode worksheets from system descriptions. Suggests S/O/D scores from historical patterns. Flags critical failure modes requiring immediate attention."
+          tools={["suggest_failure_modes()", "score_rpn()", "query_fracas_history()", "generate_worksheet()"]}
+          color="border-amber-200 bg-amber-50/40 dark:border-amber-500/20 dark:bg-amber-500/5"
+        />
+        <AgentBox
+          icon={<Activity className="w-4 h-4 text-blue-500" />}
+          title="Life Data Agent"
+          subtitle="Recommends optimal distribution fits (Weibull / Lognormal / Exponential) using AIC/BIC scoring. Interprets β and η parameters in engineering terms. Flags anomalous data points."
+          tools={["fit_distribution()", "goodness_of_fit()", "explain_parameters()", "detect_outliers()"]}
+          color="border-blue-200 bg-blue-50/40 dark:border-blue-500/20 dark:bg-blue-500/5"
+        />
+        <AgentBox
+          icon={<FlaskConical className="w-4 h-4 text-teal-500" />}
+          title="ALT / HALT Agent"
+          subtitle="Designs accelerated test plans using Arrhenius or IPL models. Calculates required test time, sample sizes, and acceleration factors. Validates test conditions against component ratings."
+          tools={["design_alt_plan()", "calc_acceleration()", "validate_conditions()", "project_field_life()"]}
+          color="border-teal-200 bg-teal-50/40 dark:border-teal-500/20 dark:bg-teal-500/5"
+        />
+        <AgentBox
+          icon={<RefreshCw className="w-4 h-4 text-emerald-500" />}
+          title="FRACAS / RCA Agent"
+          subtitle="Mines failure report patterns to surface recurring root causes. Drafts corrective action reports. Clusters failures by system, failure mode, and date to identify field trends."
+          tools={["cluster_failures()", "identify_root_cause()", "draft_rca_report()", "predict_recurrence()"]}
+          color="border-emerald-200 bg-emerald-50/40 dark:border-emerald-500/20 dark:bg-emerald-500/5"
+        />
+        <AgentBox
+          icon={<BookOpen className="w-4 h-4 text-orange-500" />}
+          title="Standards Agent"
+          subtitle="Answers questions about MIL-STD-1629A, IEC 60812, IEC 61709, and AIAG-VDA FMEA. Cross-checks analysis outputs against standard requirements. Flags non-conformances."
+          tools={["query_standard()", "check_conformance()", "generate_checklist()", "cite_clause()"]}
+          color="border-orange-200 bg-orange-50/40 dark:border-orange-500/20 dark:bg-orange-500/5"
+        />
+        <AgentBox
+          icon={<FileText className="w-4 h-4 text-rose-500" />}
+          title="Report Generation Agent"
+          subtitle="Composes executive reliability reports with AI-written summaries, chart commentary, and compliance formatting. Exports to PDF. Adapts tone for engineering teams vs. executive stakeholders."
+          tools={["generate_report()", "write_summary()", "format_compliance()", "export_pdf()"]}
+          color="border-rose-200 bg-rose-50/40 dark:border-rose-500/20 dark:bg-rose-500/5"
+        />
+      </div>
+
+      <FlowArrow label="Tool calls" vertical />
+
+      <div className="flex items-center gap-3">
+        <div className="h-px flex-1 bg-border" />
+        <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-widest">Shared Tool Layer</span>
+        <div className="h-px flex-1 bg-border" />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <ArchBox
+          icon={<Cpu className="w-5 h-5 text-amber-500" />}
+          title="Python Compute Engine"
+          subtitle="All reliability math lives here. Agents call these tools and interpret the results in plain language for the engineer."
+          pills={["weibull_mle()", "sn_curve()", "failure_probability()", "rrx_fit()"]}
+          color="border-amber-200 bg-amber-50/40 dark:border-amber-500/20 dark:bg-amber-500/5"
+        />
+        <ArchBox
+          icon={<Database className="w-5 h-5 text-emerald-500" />}
+          title="PostgreSQL Database"
+          subtitle="Agents read and write project data, store analysis results, and persist the agent memory checkpoint across sessions."
+          pills={["read_project()", "write_analysis()", "query_history()", "checkpoint_state()"]}
+          color="border-emerald-200 bg-emerald-50/40 dark:border-emerald-500/20 dark:bg-emerald-500/5"
+        />
+        <ArchBox
+          icon={<Users className="w-5 h-5 text-sky-500" />}
+          title="Human-in-the-Loop Gates"
+          subtitle="LangGraph interrupt nodes pause execution and surface decisions to the engineer. No consequential action taken without explicit approval."
+          pills={["approve_fmea()", "sign_off_test()", "confirm_rca()", "release_report()"]}
+          color="border-sky-200 bg-sky-50/40 dark:border-sky-500/20 dark:bg-sky-500/5"
+        />
+      </div>
+
+      <Card className="p-5 border-border/60">
+        <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
+          <Bot className="w-4 h-4 text-muted-foreground" />
+          Observe → Reason → Act → Escalate Loop
+        </h3>
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+          {[
+            "Field data arrives via webhook",
+            "FRACAS Agent detects anomaly cluster",
+            "RCA Agent identifies root cause",
+            "→ Human gate: confirm root cause",
+            "Engineer approves",
+            "FMEA Agent updates occurrence scores",
+            "Report Agent drafts corrective action",
+            "Audit log entry written",
+          ].map((step, i, arr) => (
+            <span key={i} className="flex items-center gap-2">
+              <span className={cn(
+                "rounded px-2 py-1 border leading-snug",
+                step.startsWith("→ Human")
+                  ? "bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-500/10 dark:border-amber-500/30 dark:text-amber-300"
+                  : "bg-secondary border-border/60"
+              )}>{step}</span>
+              {i < arr.length - 1 && <ArrowRight className="w-3 h-3 text-muted-foreground/40 shrink-0" />}
+            </span>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+interface GuardrailSection {
+  icon: React.ReactNode;
+  color: string;
+  title: string;
+  description: string;
+  items: { name: string; detail: string }[];
+}
+
+const GUARDRAIL_SECTIONS: GuardrailSection[] = [
+  {
+    icon: <Eye className="w-5 h-5 text-blue-500" />,
+    color: "border-blue-200 bg-blue-50/40 dark:border-blue-500/20 dark:bg-blue-500/5",
+    title: "Output Validation",
+    description: "Every numerical output from an AI agent is independently verified before being shown to the engineer.",
+    items: [
+      { name: "Cross-calculation check", detail: "AI-generated Weibull parameters are re-fed into the Python compute engine and compared against independently computed values. Discrepancy > 1% triggers a warning." },
+      { name: "Physics-of-failure sanity check", detail: "Activation energies, acceleration factors, and B-life values are bounded against known material limits. Values outside physics-plausible ranges are flagged with a ⚠ indicator." },
+      { name: "Distribution plausibility", detail: "β < 0.5 triggers a 'infant mortality pattern — verify data quality' notice. β > 4.0 triggers a 'rapid wear-out — check usage assumptions' notice." },
+      { name: "Structured output schema", detail: "All agent responses are parsed against a Zod schema before display. Malformed or incomplete responses are rejected and the agent is asked to retry." },
+    ],
+  },
+  {
+    icon: <Activity className="w-5 h-5 text-amber-500" />,
+    color: "border-amber-200 bg-amber-50/40 dark:border-amber-500/20 dark:bg-amber-500/5",
+    title: "Confidence & Uncertainty Quantification",
+    description: "AI outputs are never presented as ground truth. Uncertainty is surfaced explicitly.",
+    items: [
+      { name: "Confidence banding on predictions", detail: "All reliability predictions include 90% confidence bounds calculated via chi-squared or bootstrap methods. Agents must report both the point estimate and the interval." },
+      { name: "Data sufficiency warning", detail: "Weibull analysis with n < 6 failures triggers a 'limited sample — wide confidence bounds expected' notice. FMEA suggestions with no FRACAS history precedent are labeled 'low confidence'." },
+      { name: "Model uncertainty disclosure", detail: "When the LLM is reasoning about a failure mode it has low precedent for, it discloses this: 'I have limited training data for this failure mechanism. Recommend consulting domain expert.'" },
+      { name: "Competing model comparison", detail: "Distribution fitting always shows the top 3 candidate distributions with AIC/BIC scores, not just the 'winner'. Engineer chooses the final model." },
+    ],
+  },
+  {
+    icon: <Users className="w-5 h-5 text-emerald-500" />,
+    color: "border-emerald-200 bg-emerald-50/40 dark:border-emerald-500/20 dark:bg-emerald-500/5",
+    title: "Human-in-the-Loop Gates",
+    description: "No AI output enters the official project record without explicit engineer sign-off.",
+    items: [
+      { name: "Two-key approval for critical decisions", detail: "Any AI suggestion that modifies FMEA S/O/D scores above 7, changes a B10 life estimate by > 20%, or closes a FRACAS corrective action requires approval from two named engineers." },
+      { name: "Draft-only AI outputs", detail: "AI-generated FMEA rows, RCA summaries, and reliability reports are always created in 'draft' state. They appear with a blue AI-generated banner until an engineer explicitly approves them." },
+      { name: "Escalation interrupt nodes", detail: "LangGraph interrupt nodes pause agent execution at defined checkpoints. The agent cannot proceed to the next step until the engineer responds to the escalation prompt." },
+      { name: "Reject and explain", detail: "Engineers can reject any AI suggestion. The rejection is logged with the engineer's reason. After 3 rejections of the same suggestion type, the agent adjusts its approach and notifies the engineer." },
+    ],
+  },
+  {
+    icon: <FileText className="w-5 h-5 text-teal-500" />,
+    color: "border-teal-200 bg-teal-50/40 dark:border-teal-500/20 dark:bg-teal-500/5",
+    title: "Reproducibility Ledger",
+    description: "Every AI-assisted analysis must be reproducible and auditable for design review and regulatory submissions.",
+    items: [
+      { name: "Immutable audit trail", detail: "Every agent action is logged with: timestamp, agent ID, model version, input parameters, output, confidence score, and engineer approval status. Logs are append-only." },
+      { name: "Model version pinning", detail: "The LLM model version used for each analysis is recorded. When the model is updated, prior analyses are not re-run — they remain linked to the version that produced them." },
+      { name: "Input snapshot", detail: "The exact dataset and parameters used for each AI-assisted computation are stored in the audit log. An analysis can be reproduced exactly by replaying the stored inputs." },
+      { name: "AI vs. Reality tracker", detail: "For each AI reliability prediction, the predicted failure rate is tracked against actual field failures. Prediction accuracy is reported monthly and used to calibrate future suggestions." },
+    ],
+  },
+  {
+    icon: <Lock className="w-5 h-5 text-orange-500" />,
+    color: "border-orange-200 bg-orange-50/40 dark:border-orange-500/20 dark:bg-orange-500/5",
+    title: "Data Privacy & Security",
+    description: "Proprietary design data, supplier information, and field failure data never leave the organization's control boundary.",
+    items: [
+      { name: "No training data leakage", detail: "The AI integration uses Replit's managed proxy, which enforces that customer data is never used to train third-party models. API calls are stateless — no conversation history is retained by the LLM provider." },
+      { name: "Tenant isolation", detail: "Each organization's data is isolated at the database level. The agent context window is scoped to the authenticated user's projects only — cross-tenant data access is architecturally impossible." },
+      { name: "Enterprise self-hosted option", detail: "Organizations with strict data sovereignty requirements can deploy the OpenClaw enterprise bridge, keeping all data on their own infrastructure while still accessing ReliaSuite's analysis tools via API." },
+      { name: "PII scrubbing before LLM calls", detail: "Engineer names, supplier names, and customer identifiers are replaced with anonymized tokens before being sent to the LLM. The token map is stored server-side and re-applied to responses." },
+    ],
+  },
+  {
+    icon: <Shield className="w-5 h-5 text-rose-500" />,
+    color: "border-rose-200 bg-rose-50/40 dark:border-rose-500/20 dark:bg-rose-500/5",
+    title: "AI Ethics & Governance",
+    description: "ReliAgent is designed to augment engineering judgment, not replace it. These policies enforce that boundary.",
+    items: [
+      { name: "FMEA of the AI system", detail: "ReliAgent itself is subject to an FMEA. Failure modes include: hallucinated failure modes, underestimated severity, missed failure mechanisms, and incorrect escalation thresholds. Each has S/O/D scores and mitigations." },
+      { name: "No autonomous regulatory submissions", detail: "AI agents are prohibited from generating or submitting any document that is part of a regulatory filing without explicit human authorship sign-off at the organization level." },
+      { name: "Bias monitoring", detail: "AI suggestions are audited quarterly for systematic bias — e.g., consistently under-scoring occurrence for certain component categories. Bias findings trigger model recalibration and are disclosed in the audit log." },
+      { name: "Ethical use policy acknowledgment", detail: "Engineers must acknowledge the AI Ethical Use Policy on first use and annually. The policy defines: permitted uses, prohibited automation, required human oversight steps, and escalation contacts." },
+      { name: "AI literacy baseline", detail: "All ReliaSuite AI features include embedded micro-training: 'Why did the AI suggest this?' explanations, confidence indicator tooltips, and links to the relevant reliability standard. No black boxes." },
+    ],
+  },
+];
+
+function GuardrailSectionCard({ section }: { section: GuardrailSection }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div className={cn("rounded-xl border-2 overflow-hidden shadow-sm", section.color)}>
+      <button
+        className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-secondary/30 transition-colors"
+        onClick={() => setOpen(o => !o)}
+      >
+        <div className="flex items-center gap-3">
+          {section.icon}
+          <div>
+            <p className="font-bold text-sm">{section.title}</p>
+            <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{section.description}</p>
+          </div>
+        </div>
+        <div className="shrink-0 ml-4">
+          {open
+            ? <ChevronDown className="w-4 h-4 text-muted-foreground" />
+            : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
+        </div>
+      </button>
+      {open && (
+        <div className="border-t border-border/60 divide-y divide-border/40">
+          {section.items.map((item, i) => (
+            <div key={i} className="px-5 py-4 hover:bg-secondary/20 transition-colors">
+              <p className="text-sm font-semibold mb-1">{item.name}</p>
+              <p className="text-xs text-muted-foreground leading-relaxed">{item.detail}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GuardrailsTab() {
+  return (
+    <div className="space-y-8">
+      <div>
+        <h2 className="text-lg font-bold mb-1">AI Evaluation & Guardrails</h2>
+        <p className="text-sm text-muted-foreground">
+          ReliAgent is designed for safety-critical engineering decisions. These guardrails define how the system validates AI outputs, enforces human oversight, and maintains an auditable record for design review and regulatory submissions.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        {[
+          { label: "Guardrail Domains", value: "6", color: "text-foreground" },
+          { label: "Validation Rules", value: "24", color: "text-blue-600 dark:text-blue-400" },
+          { label: "Human Gates", value: "4", color: "text-amber-600 dark:text-amber-400" },
+          { label: "Audit Points", value: "Every action", color: "text-emerald-600 dark:text-emerald-400" },
+        ].map(({ label, value, color }) => (
+          <Card key={label} className="p-4 shadow-sm">
+            <p className="text-xs font-mono text-muted-foreground uppercase tracking-wider">{label}</p>
+            <p className={cn("text-xl font-bold mt-1 font-mono", color)}>{value}</p>
+          </Card>
+        ))}
+      </div>
+
+      <Card className="p-5 border-amber-200 bg-amber-50/40 dark:border-amber-500/20 dark:bg-amber-500/5">
+        <div className="flex items-start gap-3">
+          <Zap className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold text-sm mb-1">Core Principle: AI Augments, Never Replaces</p>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              In reliability engineering, a missed failure mode can result in product recalls, liability, or safety incidents. ReliAgent is explicitly designed as a <strong>decision-support system</strong>, not an autonomous decision-maker. Every consequential output is a suggestion that requires an engineer to evaluate, modify, and approve. The engineer's judgment is always the final authority.
+            </p>
+          </div>
+        </div>
+      </Card>
+
+      <div className="space-y-4">
+        {GUARDRAIL_SECTIONS.map(section => (
+          <GuardrailSectionCard key={section.title} section={section} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Settings() {
   return (
     <Layout>
       <div className="space-y-6">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-          <p className="text-muted-foreground mt-1 font-mono text-sm">App preferences and feature roadmap</p>
+          <p className="text-muted-foreground mt-1 font-mono text-sm">App preferences, architecture, and AI governance</p>
         </div>
 
         <Tabs defaultValue="app">
-          <TabsList className="mb-6">
+          <TabsList className="mb-6 flex flex-wrap gap-1 h-auto">
             <TabsTrigger value="app">App Settings</TabsTrigger>
             <TabsTrigger value="roadmap">Roadmap</TabsTrigger>
+            <TabsTrigger value="architecture">Architecture</TabsTrigger>
+            <TabsTrigger value="multiagent">Multi-Agent</TabsTrigger>
+            <TabsTrigger value="guardrails">AI Guardrails</TabsTrigger>
           </TabsList>
           <TabsContent value="app">
             <AppSettingsTab />
           </TabsContent>
           <TabsContent value="roadmap">
             <RoadmapTab />
+          </TabsContent>
+          <TabsContent value="architecture">
+            <ArchitectureTab />
+          </TabsContent>
+          <TabsContent value="multiagent">
+            <MultiAgentTab />
+          </TabsContent>
+          <TabsContent value="guardrails">
+            <GuardrailsTab />
           </TabsContent>
         </Tabs>
       </div>
