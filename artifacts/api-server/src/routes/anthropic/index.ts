@@ -1,10 +1,23 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { conversations, messages } from "@workspace/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { conversations, messages, agentConfigsTable, DEFAULT_AGENT_CONFIGS } from "@workspace/db/schema";
+import { eq, desc, count, sql } from "drizzle-orm";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
-import { buildOrchestratorSystemPrompt, buildSystemPrompt, type AgentType } from "./agent-prompts.js";
+import { buildOrchestratorSystemPrompt, buildSystemPrompt, type AgentType, type SpecialistConfig } from "./agent-prompts.js";
 import { buildProjectContext, getProjectSystems } from "./project-context.js";
+
+async function getSpecialistConfigs(): Promise<SpecialistConfig[]> {
+  try {
+    const configs = await db.select().from(agentConfigsTable).orderBy(agentConfigsTable.agentType);
+    if (configs.length === 0) {
+      await db.insert(agentConfigsTable).values(DEFAULT_AGENT_CONFIGS);
+      return DEFAULT_AGENT_CONFIGS as SpecialistConfig[];
+    }
+    return configs as SpecialistConfig[];
+  } catch {
+    return DEFAULT_AGENT_CONFIGS as SpecialistConfig[];
+  }
+}
 
 const router: IRouter = Router();
 
@@ -88,6 +101,47 @@ router.delete("/anthropic/conversations/:id", async (req, res) => {
   }
 });
 
+router.get("/anthropic/stats", async (_req, res) => {
+  try {
+    const [convCount] = await db.select({ total: count() }).from(conversations);
+    const [msgCount] = await db.select({ total: count() }).from(messages);
+
+    const byProject = await db
+      .select({
+        projectId: conversations.projectId,
+        conversations: count(conversations.id),
+      })
+      .from(conversations)
+      .groupBy(conversations.projectId)
+      .orderBy(sql`count(${conversations.id}) desc`)
+      .limit(20);
+
+    res.json({
+      totalConversations: convCount?.total ?? 0,
+      totalMessages: msgCount?.total ?? 0,
+      byProject,
+    });
+  } catch (err) {
+    console.error("Error fetching memory stats:", err);
+    res.status(500).json({ error: "Failed to fetch memory stats" });
+  }
+});
+
+router.delete("/anthropic/conversations", async (req, res) => {
+  try {
+    const projectId = req.query.projectId ? parseInt(req.query.projectId as string) : undefined;
+    if (projectId) {
+      await db.delete(conversations).where(eq(conversations.projectId, projectId));
+    } else {
+      await db.delete(conversations);
+    }
+    res.status(204).send();
+  } catch (err) {
+    console.error("Error clearing conversations:", err);
+    res.status(500).json({ error: "Failed to clear conversations" });
+  }
+});
+
 router.post("/anthropic/conversations/:id/messages", async (req, res) => {
   const id = parseInt(req.params.id);
   const { content } = req.body as { content: string };
@@ -115,13 +169,14 @@ router.post("/anthropic/conversations/:id/messages", async (req, res) => {
     const userMessageCount = chatHistory.filter(m => m.role === "user").length;
     const isFirstMessage = userMessageCount === 1;
 
-    const [projectContext, projectSystems] = await Promise.all([
+    const [projectContext, projectSystems, specialistConfigs] = await Promise.all([
       buildProjectContext(conv.projectId),
       getProjectSystems(conv.projectId),
+      getSpecialistConfigs(),
     ]);
 
     const systemPrompt = conv.agentType === "orchestrator"
-      ? buildOrchestratorSystemPrompt(projectContext, projectSystems)
+      ? buildOrchestratorSystemPrompt(projectContext, projectSystems, specialistConfigs)
       : buildSystemPrompt(conv.agentType as AgentType, projectContext);
 
     const chatMessages = chatHistory.map(m => ({

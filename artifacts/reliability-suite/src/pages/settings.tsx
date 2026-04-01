@@ -11,7 +11,7 @@ import {
   FlaskConical, FileText, RefreshCw, Code2, Copy, Check
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useTheme } from "@/hooks/useTheme";
 
 type Status = "done" | "planned" | "in-progress";
@@ -1244,28 +1244,347 @@ function PromptSection({ id, label, type, content, defaultOpen = false }: Prompt
   );
 }
 
+const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
+
+interface AgentConfigRow {
+  id: number;
+  agentType: string;
+  displayName: string;
+  missionText: string;
+  isActive: boolean;
+  updatedAt: string;
+}
+
+interface MemStats {
+  totalConversations: number;
+  totalMessages: number;
+  byProject: { projectId: number; conversations: number }[];
+}
+
 function PromptsTab() {
+  const [configs, setConfigs] = useState<AgentConfigRow[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState<Record<string, boolean>>({});
+  const [saved, setSaved] = useState<Record<string, boolean>>({});
+  const [loadingConfigs, setLoadingConfigs] = useState(true);
+  const [resetting, setResetting] = useState(false);
+
+  const [memStats, setMemStats] = useState<MemStats | null>(null);
+  const [loadingStats, setLoadingStats] = useState(true);
+  const [clearing, setClearing] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  const fetchConfigs = useCallback(async () => {
+    setLoadingConfigs(true);
+    try {
+      const res = await fetch(`${API_BASE}/agent-configs`);
+      const data: AgentConfigRow[] = await res.json();
+      setConfigs(data);
+      const d: Record<string, string> = {};
+      for (const c of data) d[c.agentType] = c.missionText;
+      setDrafts(d);
+    } finally {
+      setLoadingConfigs(false);
+    }
+  }, []);
+
+  const fetchStats = useCallback(async () => {
+    setLoadingStats(true);
+    try {
+      const res = await fetch(`${API_BASE}/anthropic/stats`);
+      setMemStats(await res.json());
+    } finally {
+      setLoadingStats(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchConfigs();
+    fetchStats();
+  }, [fetchConfigs, fetchStats]);
+
+  const handleSave = async (agentType: string) => {
+    setSaving(s => ({ ...s, [agentType]: true }));
+    try {
+      const res = await fetch(`${API_BASE}/agent-configs/${agentType}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ missionText: drafts[agentType] }),
+      });
+      const updated: AgentConfigRow = await res.json();
+      setConfigs(cs => cs.map(c => (c.agentType === agentType ? updated : c)));
+      setSaved(s => ({ ...s, [agentType]: true }));
+      setTimeout(() => setSaved(s => ({ ...s, [agentType]: false })), 2500);
+    } finally {
+      setSaving(s => ({ ...s, [agentType]: false }));
+    }
+  };
+
+  const handleReset = async () => {
+    setResetting(true);
+    try {
+      const res = await fetch(`${API_BASE}/agent-configs/reset`, { method: "POST" });
+      const data: AgentConfigRow[] = await res.json();
+      setConfigs(data);
+      const d: Record<string, string> = {};
+      for (const c of data) d[c.agentType] = c.missionText;
+      setDrafts(d);
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const handleClearHistory = async () => {
+    if (!confirmClear) { setConfirmClear(true); return; }
+    setClearing(true);
+    try {
+      await fetch(`${API_BASE}/anthropic/conversations`, { method: "DELETE" });
+      await fetchStats();
+    } finally {
+      setClearing(false);
+      setConfirmClear(false);
+    }
+  };
+
+  const specialistMeta: Record<string, { color: string; badge: string; icon: string }> = {
+    discovery:  { color: "border-blue-200 dark:border-blue-800",   badge: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",  icon: "🔍" },
+    analysis:   { color: "border-sky-200 dark:border-sky-800",     badge: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20",      icon: "📊" },
+    resolution: { color: "border-emerald-200 dark:border-emerald-800", badge: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20", icon: "✅" },
+  };
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold">ReliAgent Prompt Configuration</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Every prompt sent to Claude on each ReliAgent request — verbatim. Dynamic sections are assembled server-side per conversation turn.
-          </p>
-        </div>
-        <div className="flex flex-col gap-1 text-right shrink-0">
-          <div className="flex items-center gap-2 justify-end">
-            <Bot className="w-4 h-4 text-blue-500" />
-            <span className="font-mono text-sm text-blue-600 dark:text-blue-400">claude-sonnet-4-6</span>
+    <div className="space-y-8">
+
+      {/* ── Agent Skills ── */}
+      <div>
+        <div className="flex items-center justify-between mb-1">
+          <div>
+            <h2 className="text-xl font-bold">Agent Skills</h2>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              Edit what each specialist knows. Changes apply immediately to all new ReliAgent conversations.
+            </p>
           </div>
-          <span className="text-xs text-muted-foreground font-mono">pattern: orchestrator</span>
+          <button
+            onClick={handleReset}
+            disabled={resetting}
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground border border-border/50 hover:border-border px-3 py-1.5 rounded-md transition-colors disabled:opacity-50"
+          >
+            <RefreshCw className={cn("w-3 h-3", resetting && "animate-spin")} />
+            Reset all to defaults
+          </button>
         </div>
+
+        {loadingConfigs ? (
+          <div className="flex items-center gap-2 py-8 text-muted-foreground text-sm">
+            <RefreshCw className="w-4 h-4 animate-spin" /> Loading agent configs…
+          </div>
+        ) : (
+          <div className="space-y-3 mt-4">
+            {configs.map(cfg => {
+              const meta = specialistMeta[cfg.agentType] ?? specialistMeta.discovery;
+              const isDirty = drafts[cfg.agentType] !== cfg.missionText;
+              return (
+                <Card key={cfg.agentType} className={cn("overflow-hidden border-2", meta.color)}>
+                  <div className="px-4 pt-3 pb-2 flex items-center gap-3">
+                    <span className="text-base">{meta.icon}</span>
+                    <span className="font-semibold text-sm">{cfg.displayName}</span>
+                    <Badge variant="outline" className={cn("text-[10px] font-mono", meta.badge)}>
+                      {cfg.agentType}
+                    </Badge>
+                    {isDirty && (
+                      <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/10 text-amber-600 border-amber-500/20 ml-auto">
+                        unsaved
+                      </Badge>
+                    )}
+                    {!isDirty && cfg.updatedAt && (
+                      <span className="text-[10px] text-muted-foreground font-mono ml-auto">
+                        saved {new Date(cfg.updatedAt).toLocaleDateString()}
+                      </span>
+                    )}
+                  </div>
+                  <div className="px-4 pb-3 space-y-2">
+                    <textarea
+                      className="w-full text-xs font-mono rounded-md border border-border/40 bg-muted/30 p-3 leading-relaxed resize-y min-h-[90px] focus:outline-none focus:ring-1 focus:ring-blue-500/40 text-foreground"
+                      value={drafts[cfg.agentType] ?? ""}
+                      onChange={e => setDrafts(d => ({ ...d, [cfg.agentType]: e.target.value }))}
+                    />
+                    <div className="flex justify-end">
+                      <button
+                        onClick={() => handleSave(cfg.agentType)}
+                        disabled={!isDirty || saving[cfg.agentType]}
+                        className={cn(
+                          "flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md transition-colors font-medium",
+                          isDirty && !saving[cfg.agentType]
+                            ? "bg-blue-600 hover:bg-blue-700 text-white"
+                            : saved[cfg.agentType]
+                              ? "bg-emerald-600/20 text-emerald-600 border border-emerald-500/30"
+                              : "bg-muted text-muted-foreground cursor-not-allowed"
+                        )}
+                      >
+                        {saving[cfg.agentType] ? (
+                          <><RefreshCw className="w-3 h-3 animate-spin" /> Saving…</>
+                        ) : saved[cfg.agentType] ? (
+                          <><Check className="w-3 h-3" /> Saved</>
+                        ) : (
+                          "Save"
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
       </div>
 
+      <div className="border-t border-border/40" />
+
+      {/* ── Memory Management ── */}
+      <div>
+        <h2 className="text-xl font-bold mb-1">Memory Management</h2>
+        <p className="text-sm text-muted-foreground mb-4">
+          How ReliAgent remembers what was said — and what it does not carry between sessions.
+        </p>
+
+        {/* Memory model diagram */}
+        <Card className="p-4 mb-4">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">Memory Model</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {[
+              {
+                label: "Conversation History",
+                icon: "💬",
+                color: "border-blue-200 dark:border-blue-800 bg-blue-500/5",
+                badge: "persisted",
+                badgeColor: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
+                desc: "Every message in a conversation is stored in PostgreSQL and re-sent to Claude on each turn. Memory is scoped to one conversation.",
+              },
+              {
+                label: "Project Context",
+                icon: "📋",
+                color: "border-amber-200 dark:border-amber-800 bg-amber-500/5",
+                badge: "injected fresh",
+                badgeColor: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+                desc: "FMEA, FRACAS, Weibull, and RBD data is queried from the DB and injected into every request. Always reflects the latest project state.",
+              },
+              {
+                label: "Cross-Conversation Memory",
+                icon: "🚫",
+                color: "border-slate-200 dark:border-slate-700 bg-slate-500/5",
+                badge: "not implemented",
+                badgeColor: "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20",
+                desc: "There is no memory between separate conversations. Each chat starts fresh — only the injected project data provides continuity.",
+              },
+            ].map(m => (
+              <div key={m.label} className={cn("rounded-lg border-2 p-3 space-y-1.5", m.color)}>
+                <div className="flex items-center gap-2">
+                  <span className="text-base">{m.icon}</span>
+                  <span className="text-xs font-semibold">{m.label}</span>
+                </div>
+                <Badge variant="outline" className={cn("text-[10px] font-mono", m.badgeColor)}>{m.badge}</Badge>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">{m.desc}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        {/* Stats */}
+        <Card className="p-4 mb-4">
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Conversation History Stats</p>
+            <button onClick={fetchStats} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1">
+              <RefreshCw className={cn("w-3 h-3", loadingStats && "animate-spin")} /> Refresh
+            </button>
+          </div>
+          {loadingStats ? (
+            <div className="flex items-center gap-2 py-4 text-muted-foreground text-sm">
+              <RefreshCw className="w-4 h-4 animate-spin" /> Loading…
+            </div>
+          ) : memStats ? (
+            <div className="flex gap-6">
+              <div>
+                <p className="text-2xl font-bold tabular-nums">{memStats.totalConversations}</p>
+                <p className="text-xs text-muted-foreground">total conversations</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold tabular-nums">{memStats.totalMessages}</p>
+                <p className="text-xs text-muted-foreground">total messages</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold tabular-nums">
+                  {memStats.totalConversations > 0
+                    ? Math.round(memStats.totalMessages / memStats.totalConversations)
+                    : 0}
+                </p>
+                <p className="text-xs text-muted-foreground">avg messages / conversation</p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">No data</p>
+          )}
+        </Card>
+
+        {/* Clear history */}
+        <Card className="p-4 border-red-200 dark:border-red-900/40">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold">Clear Conversation History</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Permanently deletes all stored conversations and messages across all projects. This cannot be undone.
+              </p>
+            </div>
+            <button
+              onClick={handleClearHistory}
+              disabled={clearing || memStats?.totalConversations === 0}
+              className={cn(
+                "shrink-0 flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md transition-colors font-medium border",
+                confirmClear
+                  ? "bg-red-600 hover:bg-red-700 text-white border-transparent"
+                  : "text-red-600 border-red-300 dark:border-red-800 hover:bg-red-50 dark:hover:bg-red-950/30",
+                (clearing || memStats?.totalConversations === 0) && "opacity-50 cursor-not-allowed"
+              )}
+            >
+              {clearing ? (
+                <><RefreshCw className="w-3 h-3 animate-spin" /> Clearing…</>
+              ) : confirmClear ? (
+                "Confirm — delete all"
+              ) : (
+                "Clear all history"
+              )}
+            </button>
+          </div>
+          {confirmClear && !clearing && (
+            <p className="text-xs text-red-600 dark:text-red-400 mt-2 font-medium">
+              Click "Confirm" again to permanently delete {memStats?.totalConversations ?? 0} conversations and {memStats?.totalMessages ?? 0} messages.
+              <button onClick={() => setConfirmClear(false)} className="ml-2 underline text-muted-foreground">Cancel</button>
+            </p>
+          )}
+        </Card>
+      </div>
+
+      <div className="border-t border-border/40" />
+
+      {/* ── Prompt Reference (existing read-only sections) ── */}
+      <div>
+        <div className="flex items-start justify-between gap-4 mb-4">
+          <div>
+            <h2 className="text-xl font-bold">Prompt Reference</h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              Every prompt sent to Claude on each ReliAgent request — verbatim. Dynamic sections are assembled server-side per conversation turn.
+            </p>
+          </div>
+          <div className="flex flex-col gap-1 text-right shrink-0">
+            <div className="flex items-center gap-2 justify-end">
+              <Bot className="w-4 h-4 text-blue-500" />
+              <span className="font-mono text-sm text-blue-600 dark:text-blue-400">claude-sonnet-4-6</span>
+            </div>
+            <span className="text-xs text-muted-foreground font-mono">pattern: orchestrator</span>
+          </div>
+        </div>
+
       {/* Legend */}
-      <div className="flex flex-wrap gap-2 text-xs">
+      <div className="flex flex-wrap gap-2 text-xs mb-6">
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400 font-mono">
           <div className="w-2 h-2 rounded-full bg-blue-500" />
           static — same for every request
@@ -1419,6 +1738,7 @@ function PromptsTab() {
             </div>
           ))}
         </Card>
+      </div>
       </div>
     </div>
   );

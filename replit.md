@@ -156,10 +156,25 @@ ReliAgent is a single-entry-point AI reliability engineering assistant. The engi
 {type: "error", message: "..."}                      — error fallback
 ```
 
+**Agent Skills (DB-backed, editable):**
+- Specialist skill definitions (Discovery/Analysis/Resolution mission text) stored in `agent_configs` table
+- Seeded with defaults on first access; editable from Settings → AI Prompts tab
+- `buildOrchestratorSystemPrompt()` accepts `SpecialistConfig[]` — reads from DB each request
+- `GET /api/agent-configs`, `PUT /api/agent-configs/:type`, `POST /api/agent-configs/reset`
+
+**Memory Model:**
+- Conversation-scoped only — message history stored per conversation in `messages` table
+- No cross-conversation memory — each new conversation starts fresh
+- Project context (FMEA/FRACAS/Weibull/RBD) re-fetched from DB and injected on every request
+- `GET /api/anthropic/stats` — total conversations + messages + by-project breakdown
+- `DELETE /api/anthropic/conversations` — bulk-clear (optional `?projectId=` param)
+
 ### Key Files
-- `artifacts/api-server/src/routes/anthropic/index.ts` — Router: CRUD + PATCH title + SSE messages endpoint
-- `artifacts/api-server/src/routes/anthropic/agent-prompts.ts` — `buildOrchestratorSystemPrompt(context, systems)` with all specialist knowledge + domain expert section
+- `artifacts/api-server/src/routes/anthropic/index.ts` — Router: CRUD + PATCH title + SSE + stats + bulk-clear
+- `artifacts/api-server/src/routes/anthropic/agent-prompts.ts` — `buildOrchestratorSystemPrompt(context, systems, configs)` reads dynamic skill text from DB
 - `artifacts/api-server/src/routes/anthropic/project-context.ts` — `buildProjectContext()` (markdown tables), `getProjectSystems()` (unique systems for domain experts)
+- `artifacts/api-server/src/routes/agent-configs.ts` — CRUD for editable specialist skill definitions
+- `lib/db/src/schema/agent_configs.ts` — `agentConfigsTable` + `DEFAULT_AGENT_CONFIGS` seed
 - `artifacts/reliability-suite/src/components/relii-agent-panel.tsx` — Full panel: orchestrator chat, exchange collapsing, conversation list overlay, agent badge parsing
 
 ### API Endpoints
@@ -167,8 +182,13 @@ ReliAgent is a single-entry-point AI reliability engineering assistant. The engi
 - `POST /api/anthropic/conversations` — create `{title, projectId, agentType:"orchestrator"}`
 - `GET /api/anthropic/conversations/:id` — get with messages
 - `PATCH /api/anthropic/conversations/:id` — update title
-- `DELETE /api/anthropic/conversations/:id` — delete
+- `DELETE /api/anthropic/conversations/:id` — delete one
+- `DELETE /api/anthropic/conversations?projectId=` — bulk-clear (all or per project)
+- `GET /api/anthropic/stats` — `{totalConversations, totalMessages, byProject}`
 - `POST /api/anthropic/conversations/:id/messages` — SSE stream (saves user msg → streams Claude → saves assistant msg)
+- `GET /api/agent-configs` — list all specialist configs (auto-seeds defaults if empty)
+- `PUT /api/agent-configs/:type` — update missionText / isActive for discovery|analysis|resolution
+- `POST /api/agent-configs/reset` — reset all to factory defaults
 
 ### Integration
 - `import { anthropic } from "@workspace/integrations-anthropic-ai"` — Replit AI proxy, no user API key needed
