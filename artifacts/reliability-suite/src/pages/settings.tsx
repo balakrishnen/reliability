@@ -526,27 +526,142 @@ function ArchitectureTab() {
   );
 }
 
-function AgentBox({ icon, title, subtitle, tools, color }: {
+interface MissionAgent {
+  number: string;
+  mission: string;
+  tagline: string;
   icon: React.ReactNode;
-  title: string;
-  subtitle: string;
-  tools?: string[];
   color: string;
-}) {
+  headerColor: string;
+  cognitiveGoal: string;
+  approach: string[];
+  drawsFrom: string[];
+  escalates: string;
+}
+
+const MISSION_AGENTS: MissionAgent[] = [
+  {
+    number: "01",
+    mission: "Identifying Failure Modes",
+    tagline: "Discovery Agent",
+    icon: <Eye className="w-6 h-6" />,
+    color: "border-amber-300 bg-amber-50/60 dark:border-amber-500/30 dark:bg-amber-500/5",
+    headerColor: "bg-amber-500",
+    cognitiveGoal: "Proactively surface every credible failure mode before it manifests in the field — across design, production, and product history.",
+    approach: [
+      "Continuously monitors all data streams: FRACAS reports, field returns, design changes, HALT anomaly logs, and production screening results.",
+      "Cross-references known failure mode databases and standards libraries (MIL-STD-1629A, IEC 60812, AIAG-VDA) to identify gaps in the current FMEA coverage.",
+      "Clusters similar failure signatures across products and programs to surface systemic risks that no single engineer sees in isolation.",
+      "Asks probing questions in natural language: 'Has the bearing lubrication degradation mode been considered for the high-temperature variant?'",
+    ],
+    drawsFrom: [
+      "FMEA worksheets", "FRACAS field reports", "HALT / MEOST anomaly data",
+      "Production screening results", "Standards libraries", "Historical product data",
+    ],
+    escalates: "Escalates when a newly discovered failure mode has Severity ≥ 8 and no existing mitigation, or when a failure pattern matches a previous recall signature.",
+  },
+  {
+    number: "02",
+    mission: "Understanding Failure Modes",
+    tagline: "Analysis Agent",
+    icon: <Brain className="w-6 h-6" />,
+    color: "border-blue-300 bg-blue-50/60 dark:border-blue-500/30 dark:bg-blue-500/5",
+    headerColor: "bg-blue-600",
+    cognitiveGoal: "Quantify every identified failure mode — its probability, physics, timing, and system impact — so engineers can make confident, data-backed decisions.",
+    approach: [
+      "Selects and fits the most appropriate statistical distribution to failure data (Weibull, Lognormal, Exponential) using AIC/BIC, and explains the physical meaning of each parameter in plain language.",
+      "Runs physics-of-failure analysis: determines whether a failure is dominated by fatigue, corrosion, dielectric breakdown, or wear — and models the dominant mechanism.",
+      "Builds and evaluates the reliability block diagram to compute system-level R(t), MTTF, and Birnbaum importance, showing which blocks drive the most system risk.",
+      "Designs and evaluates accelerated life tests (ALT/HALT) — calculates acceleration factors, required sample sizes, and projects field life from test conditions.",
+      "Maintains a model confidence register: tracks how well each prediction matches actual field performance and adjusts its recommendations accordingly.",
+    ],
+    drawsFrom: [
+      "Life data (failure times)", "RBD system models", "ALT / HALT test data",
+      "S-N fatigue curves", "Stress-strength interference", "Reliability growth data",
+    ],
+    escalates: "Escalates when confidence bounds are too wide for a decision (insufficient data), when physics-of-failure cross-check contradicts the statistical model, or when B10 life is < 80% of target.",
+  },
+  {
+    number: "03",
+    mission: "Removing Failure Modes",
+    tagline: "Resolution Agent",
+    icon: <CheckCircle2 className="w-6 h-6" />,
+    color: "border-emerald-300 bg-emerald-50/60 dark:border-emerald-500/30 dark:bg-emerald-500/5",
+    headerColor: "bg-emerald-600",
+    cognitiveGoal: "Drive every identified and understood failure mode to permanent elimination — through corrective action, design change, test verification, and closure confirmation.",
+    approach: [
+      "Drafts corrective action plans anchored to the specific root cause: material change, geometry revision, process parameter tightening, or supplier qualification.",
+      "Updates FMEA occurrence and detection scores when corrective actions are implemented, recalculates RPN, and tracks before/after risk reduction across the program.",
+      "Designs verification test plans that specifically target the removed failure mode — specifying sample size, test duration, acceptance criteria, and the reliability demonstration method (binomial, time-terminated, SPRT).",
+      "Tracks closure effectiveness: monitors post-correction field data to confirm the failure mode is no longer recurring, and flags recurrence within 6 months as an open item.",
+      "Generates design-out reports for design review, audit submissions, and regulatory bodies — tracing the complete chain from detection through root cause to verified closure.",
+    ],
+    drawsFrom: [
+      "FRACAS corrective actions", "FMEA S/O/D scores", "Reliability demo calculations",
+      "Post-correction field data", "Reliability growth tracking", "Design review records",
+    ],
+    escalates: "Escalates when a corrective action has been open > 30 days with no owner, when a verified closed failure mode recurs in field data, or when closure requires a design change that affects safety-critical interfaces.",
+  },
+];
+
+function MissionAgentCard({ agent }: { agent: MissionAgent }) {
+  const [open, setOpen] = useState(true);
   return (
-    <div className={cn("rounded-xl border-2 p-4 shadow-sm h-full", color)}>
-      <div className="flex items-center gap-2 mb-2">
-        {icon}
-        <span className="font-bold text-sm">{title}</span>
-      </div>
-      <p className="text-xs text-muted-foreground mb-3 leading-relaxed">{subtitle}</p>
-      {tools && (
-        <div>
-          <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider mb-1.5">Tools</p>
-          <div className="flex flex-wrap gap-1">
-            {tools.map(t => (
-              <span key={t} className="text-[10px] font-mono bg-background/60 border border-border/60 rounded px-2 py-0.5">{t}</span>
-            ))}
+    <div className={cn("rounded-xl border-2 overflow-hidden shadow-sm", agent.color)}>
+      <button
+        className="w-full text-left hover:opacity-90 transition-opacity"
+        onClick={() => setOpen(o => !o)}
+      >
+        <div className={cn("px-5 py-4 text-white", agent.headerColor)}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <span className="font-black text-3xl font-mono opacity-40">{agent.number}</span>
+              <div>
+                <p className="font-bold text-lg leading-tight">{agent.mission}</p>
+                <p className="text-sm opacity-80 font-mono mt-0.5">{agent.tagline}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="opacity-60">{agent.icon}</div>
+              {open
+                ? <ChevronDown className="w-4 h-4 opacity-60" />
+                : <ChevronRight className="w-4 h-4 opacity-60" />}
+            </div>
+          </div>
+          <p className="text-sm opacity-90 mt-3 leading-relaxed font-medium">{agent.cognitiveGoal}</p>
+        </div>
+      </button>
+
+      {open && (
+        <div className="p-5 space-y-5">
+          <div>
+            <p className="text-[10px] font-mono font-semibold uppercase tracking-widest text-muted-foreground mb-3">Cognitive Approach</p>
+            <ul className="space-y-2">
+              {agent.approach.map((step, i) => (
+                <li key={i} className="flex items-start gap-2.5">
+                  <span className="text-[10px] font-mono font-bold text-muted-foreground mt-1 shrink-0 w-4">{i + 1}.</span>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{step}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <p className="text-[10px] font-mono font-semibold uppercase tracking-widest text-muted-foreground mb-2">Draws From</p>
+              <div className="flex flex-wrap gap-1.5">
+                {agent.drawsFrom.map(d => (
+                  <span key={d} className="text-[10px] font-mono bg-background/80 border border-border/70 rounded px-2 py-0.5">{d}</span>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="text-[10px] font-mono font-semibold uppercase tracking-widest text-muted-foreground mb-2">Human Escalation Trigger</p>
+              <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50/80 border border-amber-200/60 dark:bg-amber-500/10 dark:border-amber-500/20">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">{agent.escalates}</p>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -559,8 +674,16 @@ function MultiAgentTab() {
     <div className="space-y-8">
       <div>
         <h2 className="text-lg font-bold mb-1">ReliAgent — Multi-Agent Architecture</h2>
-        <p className="text-sm text-muted-foreground">LangGraph-orchestrated specialist agents, each with their own tools, memory, and human-in-the-loop approval gates.</p>
+        <p className="text-sm text-muted-foreground">
+          Three strategic agents, each owning a distinct <em>cognitive mission</em> across the product lifecycle — not tied to a single module, but drawing from every tool in ReliaSuite to accomplish their goal.
+        </p>
       </div>
+
+      <Card className="p-4 border-border/60 bg-secondary/30">
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          <strong className="text-foreground">Design principle:</strong> Each agent represents a high-level engineering intent — Identify, Understand, Remove. An agent is not a wrapper around a single module; it is a persistent reasoning process that spans the entire DfR lifecycle and coordinates across FMEA, FRACAS, Life Data, ALT, RBD, and field data to fulfil its mission. The tools and modules are what the agents <em>use</em>, not what they <em>are</em>.
+        </p>
+      </Card>
 
       <div className="flex items-center gap-3">
         <div className="h-px flex-1 bg-border" />
@@ -585,7 +708,7 @@ function MultiAgentTab() {
         />
       </div>
 
-      <FlowArrow label="Structured message + project context" vertical />
+      <FlowArrow label="Natural language + project context" vertical />
 
       <div className="flex items-center gap-3">
         <div className="h-px flex-1 bg-border" />
@@ -596,92 +719,71 @@ function MultiAgentTab() {
       <ArchBox
         icon={<Brain className="w-5 h-5 text-rose-500" />}
         title="LangGraph Master Orchestrator"
-        subtitle="State machine graph that receives all engineer messages, determines intent, routes to the correct specialist agent sub-graph, manages human-in-the-loop interrupt nodes (for approval gates), and maintains persistent state across the full product program lifecycle via PostgreSQL checkpointing."
-        pills={["LangGraph", "Conditional routing", "Interrupt nodes", "PostgreSQL checkpointer", "Streaming output", "Audit trail"]}
+        subtitle="Receives every engineer message, classifies intent, and activates the appropriate mission agent. Maintains persistent program memory via PostgreSQL checkpointing — so context from week 1 of a product program is available in week 52. Manages all human-in-the-loop interrupt nodes and maintains the immutable audit trail."
+        pills={["LangGraph", "Intent classification", "Interrupt nodes", "PostgreSQL checkpointer", "SSE streaming", "Audit log"]}
         color="border-rose-200 bg-rose-50/40 dark:border-rose-500/20 dark:bg-rose-500/5"
       />
 
-      <FlowArrow label="Route to specialist sub-graph" vertical />
+      <FlowArrow label="Activate mission agent" vertical />
 
       <div className="flex items-center gap-3">
         <div className="h-px flex-1 bg-border" />
-        <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-widest">Specialist Agents</span>
+        <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-widest">Strategic Mission Agents</span>
         <div className="h-px flex-1 bg-border" />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        <AgentBox
-          icon={<AlertTriangle className="w-4 h-4 text-amber-500" />}
-          title="FMEA Agent"
-          subtitle="Generates initial failure mode worksheets from system descriptions. Suggests S/O/D scores from historical patterns. Flags critical failure modes requiring immediate attention."
-          tools={["suggest_failure_modes()", "score_rpn()", "query_fracas_history()", "generate_worksheet()"]}
-          color="border-amber-200 bg-amber-50/40 dark:border-amber-500/20 dark:bg-amber-500/5"
-        />
-        <AgentBox
-          icon={<Activity className="w-4 h-4 text-blue-500" />}
-          title="Life Data Agent"
-          subtitle="Recommends optimal distribution fits (Weibull / Lognormal / Exponential) using AIC/BIC scoring. Interprets β and η parameters in engineering terms. Flags anomalous data points."
-          tools={["fit_distribution()", "goodness_of_fit()", "explain_parameters()", "detect_outliers()"]}
-          color="border-blue-200 bg-blue-50/40 dark:border-blue-500/20 dark:bg-blue-500/5"
-        />
-        <AgentBox
-          icon={<FlaskConical className="w-4 h-4 text-teal-500" />}
-          title="ALT / HALT Agent"
-          subtitle="Designs accelerated test plans using Arrhenius or IPL models. Calculates required test time, sample sizes, and acceleration factors. Validates test conditions against component ratings."
-          tools={["design_alt_plan()", "calc_acceleration()", "validate_conditions()", "project_field_life()"]}
-          color="border-teal-200 bg-teal-50/40 dark:border-teal-500/20 dark:bg-teal-500/5"
-        />
-        <AgentBox
-          icon={<RefreshCw className="w-4 h-4 text-emerald-500" />}
-          title="FRACAS / RCA Agent"
-          subtitle="Mines failure report patterns to surface recurring root causes. Drafts corrective action reports. Clusters failures by system, failure mode, and date to identify field trends."
-          tools={["cluster_failures()", "identify_root_cause()", "draft_rca_report()", "predict_recurrence()"]}
-          color="border-emerald-200 bg-emerald-50/40 dark:border-emerald-500/20 dark:bg-emerald-500/5"
-        />
-        <AgentBox
-          icon={<BookOpen className="w-4 h-4 text-orange-500" />}
-          title="Standards Agent"
-          subtitle="Answers questions about MIL-STD-1629A, IEC 60812, IEC 61709, and AIAG-VDA FMEA. Cross-checks analysis outputs against standard requirements. Flags non-conformances."
-          tools={["query_standard()", "check_conformance()", "generate_checklist()", "cite_clause()"]}
-          color="border-orange-200 bg-orange-50/40 dark:border-orange-500/20 dark:bg-orange-500/5"
-        />
-        <AgentBox
-          icon={<FileText className="w-4 h-4 text-rose-500" />}
-          title="Report Generation Agent"
-          subtitle="Composes executive reliability reports with AI-written summaries, chart commentary, and compliance formatting. Exports to PDF. Adapts tone for engineering teams vs. executive stakeholders."
-          tools={["generate_report()", "write_summary()", "format_compliance()", "export_pdf()"]}
-          color="border-rose-200 bg-rose-50/40 dark:border-rose-500/20 dark:bg-rose-500/5"
-        />
+      <div className="space-y-4">
+        {MISSION_AGENTS.map(agent => (
+          <MissionAgentCard key={agent.number} agent={agent} />
+        ))}
       </div>
 
-      <FlowArrow label="Tool calls" vertical />
+      <FlowArrow label="Coordinate across modules & compute" vertical />
 
       <div className="flex items-center gap-3">
         <div className="h-px flex-1 bg-border" />
-        <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-widest">Shared Tool Layer</span>
+        <span className="text-[10px] font-mono font-semibold text-muted-foreground uppercase tracking-widest">Capability Layer — What Agents Draw From</span>
         <div className="h-px flex-1 bg-border" />
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        {[
+          { label: "Life Data Analysis", sub: "Weibull / Lognormal / Exp", color: "text-blue-600 dark:text-blue-400", bg: "border-blue-200 dark:border-blue-500/20" },
+          { label: "FMEA", sub: "Failure mode worksheets, RPN", color: "text-amber-600 dark:text-amber-400", bg: "border-amber-200 dark:border-amber-500/20" },
+          { label: "FRACAS", sub: "Field reports, corrective actions", color: "text-rose-600 dark:text-rose-400", bg: "border-rose-200 dark:border-rose-500/20" },
+          { label: "RBD", sub: "System reliability, importance", color: "text-emerald-600 dark:text-emerald-400", bg: "border-emerald-200 dark:border-emerald-500/20" },
+          { label: "ALT / HALT", sub: "Accelerated life testing", color: "text-teal-600 dark:text-teal-400", bg: "border-teal-200 dark:border-teal-500/20" },
+          { label: "Reliability Demo", sub: "Binomial, SPRT, χ²", color: "text-sky-600 dark:text-sky-400", bg: "border-sky-200 dark:border-sky-500/20" },
+          { label: "Reliability Growth", sub: "Crow-AMSAA, MTBF trend", color: "text-orange-600 dark:text-orange-400", bg: "border-orange-200 dark:border-orange-500/20" },
+          { label: "Python Compute Engine", sub: "MLE, S-N, interference math", color: "text-muted-foreground", bg: "border-border" },
+        ].map(({ label, sub, color, bg }) => (
+          <div key={label} className={cn("rounded-lg border p-3 bg-card shadow-sm", bg)}>
+            <p className={cn("text-xs font-semibold leading-snug", color)}>{label}</p>
+            <p className="text-[10px] text-muted-foreground mt-1 font-mono leading-relaxed">{sub}</p>
+          </div>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <ArchBox
-          icon={<Cpu className="w-5 h-5 text-amber-500" />}
-          title="Python Compute Engine"
-          subtitle="All reliability math lives here. Agents call these tools and interpret the results in plain language for the engineer."
-          pills={["weibull_mle()", "sn_curve()", "failure_probability()", "rrx_fit()"]}
-          color="border-amber-200 bg-amber-50/40 dark:border-amber-500/20 dark:bg-amber-500/5"
+          icon={<Database className="w-5 h-5 text-emerald-500" />}
+          title="PostgreSQL"
+          subtitle="Project data, analysis results, agent memory checkpoints, and the immutable audit trail."
+          pills={["Multi-tenant", "Drizzle ORM", "Audit log"]}
+          color="border-emerald-200 bg-emerald-50/40 dark:border-emerald-500/20 dark:bg-emerald-500/5"
         />
         <ArchBox
-          icon={<Database className="w-5 h-5 text-emerald-500" />}
-          title="PostgreSQL Database"
-          subtitle="Agents read and write project data, store analysis results, and persist the agent memory checkpoint across sessions."
-          pills={["read_project()", "write_analysis()", "query_history()", "checkpoint_state()"]}
-          color="border-emerald-200 bg-emerald-50/40 dark:border-emerald-500/20 dark:bg-emerald-500/5"
+          icon={<Cpu className="w-5 h-5 text-amber-500" />}
+          title="Python Compute Engine"
+          subtitle="All heavy reliability mathematics. Agents reason over the results; the engine does the calculation."
+          pills={["Weibull MLE", "S-N curve", "Failure probability"]}
+          color="border-amber-200 bg-amber-50/40 dark:border-amber-500/20 dark:bg-amber-500/5"
         />
         <ArchBox
           icon={<Users className="w-5 h-5 text-sky-500" />}
           title="Human-in-the-Loop Gates"
-          subtitle="LangGraph interrupt nodes pause execution and surface decisions to the engineer. No consequential action taken without explicit approval."
-          pills={["approve_fmea()", "sign_off_test()", "confirm_rca()", "release_report()"]}
+          subtitle="Interrupt nodes pause agent execution at defined checkpoints. No consequential action without explicit engineer approval."
+          pills={["Two-key approval", "Draft-only outputs", "Reject & learn"]}
           color="border-sky-200 bg-sky-50/40 dark:border-sky-500/20 dark:bg-sky-500/5"
         />
       </div>
@@ -689,26 +791,28 @@ function MultiAgentTab() {
       <Card className="p-5 border-border/60">
         <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
           <Bot className="w-4 h-4 text-muted-foreground" />
-          Observe → Reason → Act → Escalate Loop
+          End-to-End Example — Washing Machine Bearing Failure
         </h3>
         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
           {[
-            "Field data arrives via webhook",
-            "FRACAS Agent detects anomaly cluster",
-            "RCA Agent identifies root cause",
-            "→ Human gate: confirm root cause",
-            "Engineer approves",
-            "FMEA Agent updates occurrence scores",
-            "Report Agent drafts corrective action",
-            "Audit log entry written",
-          ].map((step, i, arr) => (
+            { text: "Field data: bearing failures spike at 3yr", gate: false },
+            { text: "Discovery Agent flags: 'Occurrence pattern not in current FMEA'", gate: false },
+            { text: "→ Human gate: engineer confirms anomaly is real", gate: true },
+            { text: "Analysis Agent fits Weibull β=2.8 — clear wear-out", gate: false },
+            { text: "ALT designed: 70°C grease degradation test", gate: false },
+            { text: "→ Human gate: approve test plan", gate: true },
+            { text: "Resolution Agent updates FMEA O-score: 4→7", gate: false },
+            { text: "Corrective action: premium grease + redesigned seal", gate: false },
+            { text: "Verification test passes — closure report generated", gate: false },
+            { text: "Audit log entry: complete chain recorded", gate: false },
+          ].map(({ text, gate }, i, arr) => (
             <span key={i} className="flex items-center gap-2">
               <span className={cn(
                 "rounded px-2 py-1 border leading-snug",
-                step.startsWith("→ Human")
+                gate
                   ? "bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-500/10 dark:border-amber-500/30 dark:text-amber-300"
                   : "bg-secondary border-border/60"
-              )}>{step}</span>
+              )}>{text}</span>
               {i < arr.length - 1 && <ArrowRight className="w-3 h-3 text-muted-foreground/40 shrink-0" />}
             </span>
           ))}
