@@ -146,8 +146,8 @@ function altArrheniusStep(useTempNum: number, testTempNum: number, samples: numb
     method: "ALT-Arrhenius", title: "ALT — Arrhenius Thermal Acceleration",
     subtitle: `AF ≈ ${Math.round(AF)}× at ${testTempNum} °C  →  simulates ${simHrs.toLocaleString()} field hours`,
     rationale: `Running at ${testTempNum} °C instead of ${useTempNum} °C accelerates thermal failure mechanisms by ${Math.round(AF)}× (Ea = 0.7 eV). Your ${weeks}-week test simulates ${simHrs.toLocaleString()} field hours — revealing Weibull failure distributions that direct observation at use conditions would require years to collect.`,
-    color: "border-orange-300 bg-orange-50 dark:bg-orange-950/30",
-    headerColor: "bg-orange-500", badgeColor: "bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300",
+    color: "border-sky-300 bg-sky-50 dark:bg-sky-950/30",
+    headerColor: "bg-sky-600", badgeColor: "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300",
     icon: Thermometer,
     parameters: [
       { label: "Use temperature",      value: `${useTempNum} °C` },
@@ -180,8 +180,8 @@ function altIplStep(stresses: StressType[], samples: number): ProgramStep {
     method: "ALT-IPL", title: "ALT — Inverse Power Law Acceleration",
     subtitle: `Stress: ${isVib ? "Vibration" : "Voltage"} | n ≈ ${n} | AF ≈ ${Math.round(AF)}×`,
     rationale: `${isVib ? "Vibration" : "Voltage"} stress follows the Inverse Power Law: AF = (S_test / S_use)^n. With n ≈ ${n}, testing at ${testS} ${unit} vs. use conditions of ${useS} ${unit} gives AF ≈ ${Math.round(AF)}×. Two stress levels are required to calibrate n for your specific design.`,
-    color: "border-orange-300 bg-orange-50 dark:bg-orange-950/30",
-    headerColor: "bg-orange-500", badgeColor: "bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300",
+    color: "border-sky-300 bg-sky-50 dark:bg-sky-950/30",
+    headerColor: "bg-sky-600", badgeColor: "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300",
     icon: isVib ? Wind : Cpu,
     parameters: [
       { label: "Stress type",         value: isVib ? "Vibration (G rms)" : "Voltage (V)" },

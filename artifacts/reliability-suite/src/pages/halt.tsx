@@ -66,20 +66,20 @@ function ThermalBar({ limits }: { limits: Limits }) {
 
   const zones = [
     { from: pct(min), to: pct(limits.ldl), color: "bg-red-500/70" },
-    { from: pct(limits.ldl), to: pct(limits.lol), color: "bg-orange-400/60" },
+    { from: pct(limits.ldl), to: pct(limits.lol), color: "bg-amber-400/60" },
     { from: pct(limits.lol), to: pct(limits.specMin), color: "bg-amber-300/60" },
     { from: pct(limits.specMin), to: pct(limits.specMax), color: "bg-emerald-400/60" },
     { from: pct(limits.specMax), to: pct(limits.uol), color: "bg-amber-300/60" },
-    { from: pct(limits.uol), to: pct(limits.udl), color: "bg-orange-400/60" },
+    { from: pct(limits.uol), to: pct(limits.udl), color: "bg-amber-400/60" },
     { from: pct(limits.udl), to: 100, color: "bg-red-500/70" },
   ];
 
   const markers = [
     { pct: pct(limits.ldl), label: "LDL", sub: `${limits.ldl}°C`, color: "text-red-600" },
-    { pct: pct(limits.lol), label: "LOL", sub: `${limits.lol}°C`, color: "text-orange-600" },
+    { pct: pct(limits.lol), label: "LOL", sub: `${limits.lol}°C`, color: "text-amber-600" },
     { pct: pct(limits.specMin), label: "Spec−", sub: `${limits.specMin}°C`, color: "text-blue-600" },
     { pct: pct(limits.specMax), label: "Spec+", sub: `${limits.specMax}°C`, color: "text-blue-600" },
-    { pct: pct(limits.uol), label: "UOL", sub: `${limits.uol}°C`, color: "text-orange-600" },
+    { pct: pct(limits.uol), label: "UOL", sub: `${limits.uol}°C`, color: "text-amber-600" },
     { pct: pct(limits.udl), label: "UDL", sub: `${limits.udl}°C`, color: "text-red-600" },
   ];
 
@@ -101,7 +101,7 @@ function ThermalBar({ limits }: { limits: Limits }) {
       </div>
       <div className="flex items-center gap-3 flex-wrap text-[10px] text-muted-foreground">
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-red-500/70 inline-block" /> Destruct zone</span>
-        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-orange-400/60 inline-block" /> Operating margin</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-amber-400/60 inline-block" /> Operating margin</span>
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-amber-300/60 inline-block" /> Design margin</span>
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-emerald-400/60 inline-block" /> Spec range</span>
       </div>
@@ -195,11 +195,11 @@ export default function HaltPage() {
                   <Input type="number" value={limits.specMax} onChange={e => set("specMax", e.target.value)} className="h-7 text-xs font-mono" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[10px] text-orange-600 font-mono uppercase">LOL (cold)</Label>
+                  <Label className="text-[10px] text-amber-600 font-mono uppercase">LOL (cold)</Label>
                   <Input type="number" value={limits.lol} onChange={e => set("lol", e.target.value)} className="h-7 text-xs font-mono" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[10px] text-orange-600 font-mono uppercase">UOL (hot)</Label>
+                  <Label className="text-[10px] text-amber-600 font-mono uppercase">UOL (hot)</Label>
                   <Input type="number" value={limits.uol} onChange={e => set("uol", e.target.value)} className="h-7 text-xs font-mono" />
                 </div>
                 <div className="space-y-1">
@@ -221,7 +221,7 @@ export default function HaltPage() {
                   <Input type="number" value={limits.vibSpec} onChange={e => set("vibSpec", e.target.value)} className="h-7 text-xs font-mono" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[10px] text-orange-600 font-mono uppercase">Vibration Operating Limit</Label>
+                  <Label className="text-[10px] text-amber-600 font-mono uppercase">Vibration Operating Limit</Label>
                   <Input type="number" value={limits.vibOL} onChange={e => set("vibOL", e.target.value)} className="h-7 text-xs font-mono" />
                 </div>
                 <div className="space-y-1">

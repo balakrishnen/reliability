@@ -309,7 +309,7 @@ export default function ProjectDetail() {
           {[
             { label: "Life Data", value: analyses?.length || 0, icon: LineChart, color: "text-cyan-400", bg: "bg-cyan-500/10 border-cyan-500/20" },
             { label: "RBD Diagrams", value: rbds?.length || 0, icon: GitMerge, color: "text-blue-500", bg: "bg-blue-500/10 border-blue-500/20" },
-            { label: "FMEA Studies", value: fmeas?.length || 0, icon: ShieldAlert, color: "text-orange-400", bg: "bg-orange-500/10 border-orange-500/20" },
+            { label: "FMEA Studies", value: fmeas?.length || 0, icon: ShieldAlert, color: "text-amber-400", bg: "bg-amber-500/10 border-amber-500/20" },
             { label: "FRACAS Reports", value: fracas?.length || 0, icon: Activity, color: "text-red-400", bg: "bg-red-500/10 border-red-500/20" },
           ].map(({ label, value, icon: Icon, color, bg }) => (
             <Card key={label} className={cn("p-4 border", bg, "shadow-sm")}>
@@ -324,11 +324,11 @@ export default function ProjectDetail() {
 
         {/* ── Alerts ── */}
         {(openFracas > 0 || criticalFracas > 0) && (
-          <Card className="flex items-center gap-3 p-4 border-orange-500/30 bg-orange-500/5">
-            <AlertTriangle className="w-5 h-5 text-orange-400 flex-shrink-0" />
+          <Card className="flex items-center gap-3 p-4 border-amber-500/30 bg-amber-500/5">
+            <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0" />
             <div className="text-sm">
               {criticalFracas > 0 && <span className="text-red-400 font-medium mr-3">{criticalFracas} critical failure report{criticalFracas > 1 ? "s" : ""}</span>}
-              {openFracas > 0 && <span className="text-orange-400">{openFracas} open FRACAS report{openFracas > 1 ? "s" : ""} require action</span>}
+              {openFracas > 0 && <span className="text-amber-400">{openFracas} open FRACAS report{openFracas > 1 ? "s" : ""} require action</span>}
             </div>
           </Card>
         )}
@@ -375,7 +375,7 @@ export default function ProjectDetail() {
           <SectionCard
             title="FMEA Studies"
             icon={ShieldAlert}
-            color="text-orange-400"
+            color="text-amber-400"
             items={fmeas}
             onOpen={(id) => navigate(`/fmea/${id}`)}
             emptyText="No FMEA studies in this project."
@@ -403,7 +403,7 @@ export default function ProjectDetail() {
                   <span className="font-mono text-xs text-muted-foreground">{item.reportNumber}</span>
                   <span className={cn(
                     "text-[10px] font-mono uppercase font-bold",
-                    item.severity === "critical" ? "text-red-400" : item.severity === "major" ? "text-orange-400" : "text-blue-400"
+                    item.severity === "critical" ? "text-red-400" : item.severity === "major" ? "text-amber-400" : "text-blue-400"
                   )}>{item.severity}</span>
                 </div>
                 <div className="font-medium text-sm text-foreground truncate">{item.title}</div>

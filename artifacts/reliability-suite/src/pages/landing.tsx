@@ -75,13 +75,13 @@ const TOOLS = [
   { name: "FMEA Worksheet", tag: "Risk", color: "bg-amber-500/15 text-amber-400 border-amber-500/20" },
   { name: "Reliability Block Diagram", tag: "System", color: "bg-blue-500/15 text-blue-400 border-blue-500/20" },
   { name: "Fault Tree Analysis", tag: "Risk", color: "bg-amber-500/15 text-amber-400 border-amber-500/20" },
-  { name: "S-N Fatigue Analysis", tag: "Fatigue", color: "bg-orange-500/15 text-orange-400 border-orange-500/20" },
+  { name: "S-N Fatigue Analysis", tag: "Fatigue", color: "bg-amber-500/15 text-amber-400 border-amber-500/20" },
   { name: "HALT / MEOST Planning", tag: "Testing", color: "bg-teal-500/15 text-teal-400 border-teal-500/20" },
   { name: "Crow-AMSAA Growth", tag: "Growth", color: "bg-teal-500/15 text-teal-400 border-teal-500/20" },
   { name: "Parts Count Prediction", tag: "Prediction", color: "bg-blue-500/15 text-blue-400 border-blue-500/20" },
   { name: "Reliability Demo Test", tag: "Testing", color: "bg-teal-500/15 text-teal-400 border-teal-500/20" },
   { name: "Stress-Strength Analysis", tag: "Margins", color: "bg-amber-500/15 text-amber-400 border-amber-500/20" },
-  { name: "Accelerated Life Testing", tag: "ALT", color: "bg-orange-500/15 text-orange-400 border-orange-500/20" },
+  { name: "Accelerated Life Testing", tag: "ALT", color: "bg-amber-500/15 text-amber-400 border-amber-500/20" },
   { name: "FRACAS Tracking", tag: "Field", color: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20" },
   { name: "Maintainability Analysis", tag: "MTTR", color: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20" },
   { name: "Risk Matrix", tag: "Risk", color: "bg-amber-500/15 text-amber-400 border-amber-500/20" },
@@ -302,7 +302,7 @@ function HeroSection() {
                 {[
                   { label: "Total Modes", value: "6", color: "" },
                   { label: "Critical RPN ≥200", value: "1", color: "text-red-400" },
-                  { label: "High RPN ≥100", value: "2", color: "text-orange-400" },
+                  { label: "High RPN ≥100", value: "2", color: "text-amber-400" },
                   { label: "Avg RPN", value: "112", color: "" },
                 ].map(k => (
                   <div key={k.label} className="bg-white/3 rounded-lg p-2 border border-white/5">
@@ -318,9 +318,9 @@ function HeroSection() {
                   <span>Component</span><span>Failure Mode</span><span className="text-center">S</span><span className="text-center">RPN</span><span>Actions</span>
                 </div>
                 {[
-                  { comp: "Drum Motor", mode: "Winding short circuit", s: "9", rpn: "108", rpnColor: "text-orange-400", actions: "Improve shaft seal IP rating" },
+                  { comp: "Drum Motor", mode: "Winding short circuit", s: "9", rpn: "108", rpnColor: "text-amber-400", actions: "Improve shaft seal IP rating" },
                   { comp: "Water Pump", mode: "Impeller blockage", s: "8", rpn: "240", rpnColor: "text-red-400", actions: "Add microfilter upstream" },
-                  { comp: "Drum Bearings", mode: "Premature wear/spalling", s: "7", rpn: "105", rpnColor: "text-orange-400", actions: "Upgrade to C3 bearing grade" },
+                  { comp: "Drum Bearings", mode: "Premature wear/spalling", s: "7", rpn: "105", rpnColor: "text-amber-400", actions: "Upgrade to C3 bearing grade" },
                 ].map((row, i) => (
                   <div key={i} className="grid grid-cols-5 gap-0 text-[9px] font-mono px-3 py-1.5 border-b border-white/3 text-zinc-400 items-center">
                     <span className="text-zinc-300">{row.comp}</span>

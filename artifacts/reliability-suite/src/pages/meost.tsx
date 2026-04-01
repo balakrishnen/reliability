@@ -180,8 +180,8 @@ export default function MeostPage() {
                         <Input type="number" value={env.currentLevel} onChange={e => updateEnv(env.id, "currentLevel", e.target.value)} className="h-7 text-xs font-mono" />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-[10px] font-mono uppercase text-orange-600">Max Reached</Label>
-                        <Input type="number" value={env.maxReached} onChange={e => updateEnv(env.id, "maxReached", e.target.value)} className="h-7 text-xs font-mono border-orange-300/60" />
+                        <Label className="text-[10px] font-mono uppercase text-amber-600">Max Reached</Label>
+                        <Input type="number" value={env.maxReached} onChange={e => updateEnv(env.id, "maxReached", e.target.value)} className="h-7 text-xs font-mono border-amber-300/60" />
                       </div>
                     </div>
                   </div>

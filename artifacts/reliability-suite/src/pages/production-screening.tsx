@@ -143,9 +143,9 @@ function burnInRecipe(defect: DefectFocus, hoursPerUnit: number): ScreenRecipe {
     title: "Burn-in — Elevated Temperature Soak",
     subtitle: `${temp} °C for ${hours} hrs  ·  100% of units`,
     rationale: `Burn-in applies elevated temperature (${temp} °C) for a fixed duration to precipitate early component failures that would otherwise appear as infant mortality in the field. It is the simplest and lowest-cost screening method. Defect coverage is lower than ESS or HASS, but it meaningfully reduces the infant mortality rate — particularly for ${defect === "component" ? "latent component defects" : "electrical assembly defects"}.`,
-    color: "border-orange-300 bg-orange-50 dark:bg-orange-950/30",
-    headerColor: "bg-orange-500",
-    badgeColor: "bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300",
+    color: "border-sky-300 bg-sky-50 dark:bg-sky-950/30",
+    headerColor: "bg-sky-600",
+    badgeColor: "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300",
     icon: Thermometer,
     coverage: 38,
     timePerUnit: `${hours} hrs`,
@@ -276,7 +276,7 @@ function StepSection({ num, title, children }: { num: number; title: string; chi
 
 // Coverage bar
 function CoverageBar({ pct }: { pct: number }) {
-  const color = pct >= 80 ? "bg-emerald-500" : pct >= 60 ? "bg-teal-500" : "bg-orange-400";
+  const color = pct >= 80 ? "bg-emerald-500" : pct >= 60 ? "bg-sky-500" : "bg-amber-400";
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -503,7 +503,7 @@ export default function ProductionScreening() {
                     </div>
                     <div className="h-2 rounded-full bg-muted overflow-hidden">
                       <div
-                        className={cn("h-full rounded-full transition-all", r.coverage >= 80 ? "bg-emerald-500" : r.coverage >= 60 ? "bg-teal-500" : "bg-orange-400")}
+                        className={cn("h-full rounded-full transition-all", r.coverage >= 80 ? "bg-emerald-500" : pct >= 60 ? "bg-sky-500" : "bg-amber-400")}
                         style={{ width: `${r.coverage}%` }}
                       />
                     </div>

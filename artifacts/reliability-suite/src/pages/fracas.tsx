@@ -72,7 +72,7 @@ function SvgDonut({ data, total }: { data: { label: string; value: number; color
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
     open: "bg-red-500/10 text-red-600 border-red-500/20 dark:text-red-400",
-    investigating: "bg-orange-500/10 text-orange-600 border-orange-500/20 dark:text-orange-400",
+    investigating: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400",
     corrective_action: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:text-blue-400",
     verification: "bg-blue-500/10 text-blue-700 border-blue-500/20 dark:text-blue-500",
     closed: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400",
@@ -131,7 +131,7 @@ const COLUMNS: ColDef<Report>[] = [
       <span className={cn(
         "text-xs font-mono font-bold whitespace-nowrap",
         r.severity === "critical" ? "text-red-500 dark:text-red-400" :
-        r.severity === "major" ? "text-orange-500 dark:text-orange-400" : "text-blue-500 dark:text-blue-400"
+        r.severity === "major" ? "text-amber-500 dark:text-amber-400" : "text-blue-500 dark:text-blue-400"
       )}>
         {r.severity?.toUpperCase()}
       </span>
@@ -279,10 +279,10 @@ export default function FracasList() {
           <StatCard
             label="In Progress"
             value={inProgress}
-            icon={<Search className="w-5 h-5 text-orange-500 dark:text-orange-400" />}
-            valueColor="text-orange-500 dark:text-orange-400"
-            borderColor="border-orange-500/20"
-            bgColor="bg-orange-500/5"
+            icon={<Search className="w-5 h-5 text-amber-500 dark:text-amber-400" />}
+            valueColor="text-amber-500 dark:text-amber-400"
+            borderColor="border-amber-500/20"
+            bgColor="bg-amber-500/5"
             className="text-center items-center"
           />
           <StatCard

@@ -24,7 +24,7 @@ const TOOLTIP_STYLE = {
 
 function getRpnColor(rpn: number) {
   if (rpn >= 200) return "bg-red-500/20 text-red-400 border-red-500/30";
-  if (rpn >= 100) return "bg-orange-500/20 text-orange-400 border-orange-500/30";
+  if (rpn >= 100) return "bg-amber-500/20 text-amber-400 border-amber-500/30";
   if (rpn >= 50) return "bg-yellow-500/20 text-yellow-400 border-yellow-500/30";
   return "bg-emerald-500/20 text-emerald-400 border-emerald-500/30";
 }
@@ -219,7 +219,7 @@ function RiskMatrix({ modes }: { modes: any[] }) {
       <div className="grid grid-cols-4 gap-3 mt-4">
         {["CRITICAL", "HIGH", "MEDIUM", "LOW"].map(zone => {
           const count = modes.filter(m => getRiskLabel(m.severity, m.occurrence) === zone).length;
-          const colorMap: Record<string, string> = { CRITICAL: "text-red-400 border-red-500/30 bg-red-500/10", HIGH: "text-orange-400 border-orange-500/30 bg-orange-500/10", MEDIUM: "text-yellow-400 border-yellow-500/30 bg-yellow-500/10", LOW: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10" };
+          const colorMap: Record<string, string> = { CRITICAL: "text-red-400 border-red-500/30 bg-red-500/10", HIGH: "text-amber-400 border-amber-500/30 bg-amber-500/10", MEDIUM: "text-yellow-400 border-yellow-500/30 bg-yellow-500/10", LOW: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10" };
           return (
             <div key={zone} className={cn("rounded-lg p-3 border text-center", colorMap[zone])}>
               <div className="text-xl font-bold font-mono">{count}</div>
@@ -338,9 +338,9 @@ export default function FmeaDetail() {
             <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider mb-1">Critical RPN ≥200</div>
             <div className={cn("text-2xl font-bold font-mono", criticalCount > 0 ? "text-red-400" : "text-foreground")}>{criticalCount}</div>
           </div>
-          <div className={cn("border rounded-xl p-3 text-center", highCount > 0 ? "bg-orange-500/10 border-orange-500/30" : "bg-secondary/20 border-border/30")}>
+          <div className={cn("border rounded-xl p-3 text-center", highCount > 0 ? "bg-amber-500/10 border-amber-500/30" : "bg-secondary/20 border-border/30")}>
             <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider mb-1">High RPN ≥100</div>
-            <div className={cn("text-2xl font-bold font-mono", highCount > 0 ? "text-orange-400" : "text-foreground")}>{highCount}</div>
+            <div className={cn("text-2xl font-bold font-mono", highCount > 0 ? "text-amber-400" : "text-foreground")}>{highCount}</div>
           </div>
           <div className="bg-secondary/20 border border-border/30 rounded-xl p-3 text-center">
             <div className="text-xs text-muted-foreground font-mono uppercase tracking-wider mb-1">Avg RPN</div>

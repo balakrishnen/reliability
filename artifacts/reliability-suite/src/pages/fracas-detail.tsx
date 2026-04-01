@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 const LIFECYCLE: { key: string; label: string; icon: React.ElementType; color: string; bg: string }[] = [
   { key: "open", label: "Open", icon: AlertCircle, color: "text-red-400", bg: "bg-red-500/15 border-red-500/30" },
-  { key: "investigating", label: "Investigating", icon: Search, color: "text-orange-400", bg: "bg-orange-500/15 border-orange-500/30" },
+  { key: "investigating", label: "Investigating", icon: Search, color: "text-amber-400", bg: "bg-amber-500/15 border-amber-500/30" },
   { key: "corrective_action", label: "Corrective Action", icon: Wrench, color: "text-blue-400", bg: "bg-blue-500/15 border-blue-500/30" },
   { key: "closed", label: "Closed", icon: CheckCircle2, color: "text-emerald-400", bg: "bg-emerald-500/15 border-emerald-500/30" },
 ];
@@ -22,7 +22,7 @@ const LIFECYCLE: { key: string; label: string; icon: React.ElementType; color: s
 function SeverityBadge({ severity }: { severity: string }) {
   const styles: Record<string, string> = {
     critical: "bg-red-500/10 text-red-400 border-red-500/30",
-    major: "bg-orange-500/10 text-orange-400 border-orange-500/30",
+    major: "bg-amber-500/10 text-amber-400 border-amber-500/30",
     minor: "bg-blue-500/10 text-blue-400 border-blue-500/30",
   };
   return (

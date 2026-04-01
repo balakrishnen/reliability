@@ -582,25 +582,25 @@ function ArchitectureTab() {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <ArchBox
-            icon={<Brain className="w-5 h-5 text-rose-500" />}
+            icon={<Brain className="w-5 h-5 text-blue-500" />}
             title="LLM Providers"
             subtitle="Claude (Anthropic), GPT-4 (OpenAI), or Gemini Pro. Accessed through Replit AI Integration proxy — no key management required."
             pills={["Anthropic Claude", "OpenAI GPT-4", "Replit AI Proxy"]}
-            color="border-rose-200 bg-rose-50/40 dark:border-rose-500/20 dark:bg-rose-500/5"
+            color="border-blue-200 bg-blue-50/40 dark:border-blue-500/20 dark:bg-blue-500/5"
           />
           <ArchBox
-            icon={<Network className="w-5 h-5 text-teal-500" />}
+            icon={<Network className="w-5 h-5 text-slate-500" />}
             title="OpenClaw (Enterprise)"
             subtitle="Self-hosted agent runtime for enterprise customers who need Slack/Teams integration and on-premise data control. Connects via ReliaSuite skill package."
             pills={["OpenClaw Skill", "Webhook Bridge", "Slack", "Teams"]}
-            color="border-teal-200 bg-teal-50/40 dark:border-teal-500/20 dark:bg-teal-500/5"
+            color="border-slate-200 bg-slate-50/40 dark:border-slate-500/20 dark:bg-slate-500/5"
           />
           <ArchBox
-            icon={<GitBranch className="w-5 h-5 text-orange-500" />}
+            icon={<GitBranch className="w-5 h-5 text-amber-500" />}
             title="Event Sources"
             subtitle="Webhooks from field data systems, design change notifications, and manufacturing test results that trigger the ReliAgent background monitoring loop."
             pills={["Webhooks", "Field Data", "Design Changes", "Test Results"]}
-            color="border-orange-200 bg-orange-50/40 dark:border-orange-500/20 dark:bg-orange-500/5"
+            color="border-amber-200 bg-amber-50/40 dark:border-amber-500/20 dark:bg-amber-500/5"
           />
         </div>
       </div>
@@ -806,11 +806,11 @@ function MultiAgentTab() {
           color="border-sky-200 bg-sky-50/40 dark:border-sky-500/20 dark:bg-sky-500/5"
         />
         <ArchBox
-          icon={<Network className="w-5 h-5 text-teal-500" />}
+          icon={<Network className="w-5 h-5 text-slate-500" />}
           title="OpenClaw Enterprise Bridge"
           subtitle="For enterprise customers: a ReliaSuite skill installed on their self-hosted OpenClaw instance. Brings full agent capability to Slack, Teams, and Discord."
           pills={["Slack", "Teams", "Discord", "Webhook API", "Self-hosted"]}
-          color="border-teal-200 bg-teal-50/40 dark:border-teal-500/20 dark:bg-teal-500/5"
+          color="border-slate-200 bg-slate-50/40 dark:border-slate-500/20 dark:bg-slate-500/5"
         />
       </div>
 
@@ -823,11 +823,11 @@ function MultiAgentTab() {
       </div>
 
       <ArchBox
-        icon={<Brain className="w-5 h-5 text-rose-500" />}
+        icon={<Brain className="w-5 h-5 text-blue-500" />}
         title="ReliAgent Orchestrator (Live)"
         subtitle="Receives every engineer message and responds as a single Claude call with all specialist knowledge embedded in the system prompt — Discovery, Analysis, and Resolution expertise plus project-specific domain experts (e.g. Motor, Pump) extracted live from FMEA/FRACAS data. Response begins with an <agents> tag parsed into colored attribution badges. Conversations and messages persisted in PostgreSQL."
         pills={["Anthropic Claude", "Single-call orchestrator", "SSE streaming", "Project context injection", "Domain expert extraction", "PostgreSQL persistence"]}
-        color="border-rose-200 bg-rose-50/40 dark:border-rose-500/20 dark:bg-rose-500/5"
+        color="border-blue-200 bg-blue-50/40 dark:border-blue-500/20 dark:bg-blue-500/5"
       />
 
       <FlowArrow label="Activate mission agent" vertical />
@@ -856,11 +856,11 @@ function MultiAgentTab() {
         {[
           { label: "Life Data Analysis", sub: "Weibull / Lognormal / Exp", color: "text-blue-600 dark:text-blue-400", bg: "border-blue-200 dark:border-blue-500/20" },
           { label: "FMEA", sub: "Failure mode worksheets, RPN", color: "text-amber-600 dark:text-amber-400", bg: "border-amber-200 dark:border-amber-500/20" },
-          { label: "FRACAS", sub: "Field reports, corrective actions", color: "text-rose-600 dark:text-rose-400", bg: "border-rose-200 dark:border-rose-500/20" },
+          { label: "FRACAS", sub: "Field reports, corrective actions", color: "text-slate-600 dark:text-slate-400", bg: "border-slate-200 dark:border-slate-500/20" },
           { label: "RBD", sub: "System reliability, importance", color: "text-emerald-600 dark:text-emerald-400", bg: "border-emerald-200 dark:border-emerald-500/20" },
-          { label: "ALT / HALT", sub: "Accelerated life testing", color: "text-teal-600 dark:text-teal-400", bg: "border-teal-200 dark:border-teal-500/20" },
-          { label: "Reliability Demo", sub: "Binomial, SPRT, χ²", color: "text-sky-600 dark:text-sky-400", bg: "border-sky-200 dark:border-sky-500/20" },
-          { label: "Reliability Growth", sub: "Crow-AMSAA, MTBF trend", color: "text-orange-600 dark:text-orange-400", bg: "border-orange-200 dark:border-orange-500/20" },
+          { label: "ALT / HALT", sub: "Accelerated life testing", color: "text-sky-600 dark:text-sky-400", bg: "border-sky-200 dark:border-sky-500/20" },
+          { label: "Reliability Demo", sub: "Binomial, SPRT, χ²", color: "text-blue-600 dark:text-blue-400", bg: "border-blue-200 dark:border-blue-500/20" },
+          { label: "Reliability Growth", sub: "Crow-AMSAA, MTBF trend", color: "text-amber-600 dark:text-amber-400", bg: "border-amber-200 dark:border-amber-500/20" },
           { label: "Python Compute Engine", sub: "MLE, S-N, interference math", color: "text-muted-foreground", bg: "border-border" },
         ].map(({ label, sub, color, bg }) => (
           <div key={label} className={cn("rounded-lg border p-3 bg-card shadow-sm", bg)}>
@@ -974,8 +974,8 @@ const GUARDRAIL_SECTIONS: GuardrailSection[] = [
     ],
   },
   {
-    icon: <FileText className="w-5 h-5 text-teal-500" />,
-    color: "border-teal-200 bg-teal-50/40 dark:border-teal-500/20 dark:bg-teal-500/5",
+    icon: <FileText className="w-5 h-5 text-sky-500" />,
+    color: "border-sky-200 bg-sky-50/40 dark:border-sky-500/20 dark:bg-sky-500/5",
     title: "Reproducibility Ledger",
     description: "Every AI-assisted analysis must be reproducible and auditable for design review and regulatory submissions.",
     items: [
@@ -986,8 +986,8 @@ const GUARDRAIL_SECTIONS: GuardrailSection[] = [
     ],
   },
   {
-    icon: <Lock className="w-5 h-5 text-orange-500" />,
-    color: "border-orange-200 bg-orange-50/40 dark:border-orange-500/20 dark:bg-orange-500/5",
+    icon: <Lock className="w-5 h-5 text-amber-500" />,
+    color: "border-amber-200 bg-amber-50/40 dark:border-amber-500/20 dark:bg-amber-500/5",
     title: "Data Privacy & Security",
     description: "Proprietary design data, supplier information, and field failure data never leave the organization's control boundary.",
     items: [
@@ -998,8 +998,8 @@ const GUARDRAIL_SECTIONS: GuardrailSection[] = [
     ],
   },
   {
-    icon: <Shield className="w-5 h-5 text-rose-500" />,
-    color: "border-rose-200 bg-rose-50/40 dark:border-rose-500/20 dark:bg-rose-500/5",
+    icon: <Shield className="w-5 h-5 text-slate-500" />,
+    color: "border-slate-200 bg-slate-50/40 dark:border-slate-500/20 dark:bg-slate-500/5",
     title: "AI Ethics & Governance",
     description: "ReliAgent is designed to augment engineering judgment, not replace it. These policies enforce that boundary.",
     items: [

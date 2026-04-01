@@ -102,8 +102,8 @@ export default function Dashboard() {
                 value={summary.openFracasReports.toString()}
                 subtitle={`${summary.criticalFracasReports} critical issues`}
                 icon={Activity}
-                color={summary.openFracasReports > 0 ? "text-orange-400" : "text-emerald-400"}
-                bg={summary.openFracasReports > 0 ? "bg-orange-400/10" : "bg-emerald-400/10"}
+                color={summary.openFracasReports > 0 ? "text-amber-400" : "text-emerald-400"}
+                bg={summary.openFracasReports > 0 ? "bg-amber-400/10" : "bg-emerald-400/10"}
               />
               <MetricCard
                 title="High RPN Modes"

@@ -60,7 +60,7 @@ function getBetaInterpretation(beta?: number | null) {
   if (beta < 0.95) return { label: "Infant Mortality", color: "text-blue-400", desc: "Decreasing failure rate — burn-in phase" };
   if (beta <= 1.05) return { label: "Random / Exponential", color: "text-cyan-400", desc: "Constant failure rate — memoryless" };
   if (beta < 3) return { label: "Early Wear-Out", color: "text-yellow-400", desc: "Increasing failure rate — wear-out beginning" };
-  return { label: "Wear-Out", color: "text-orange-400", desc: "Strongly increasing failure rate — aging" };
+  return { label: "Wear-Out", color: "text-amber-400", desc: "Strongly increasing failure rate — aging" };
 }
 
 export default function LifeDataDetail() {

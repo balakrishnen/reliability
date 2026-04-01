@@ -27,7 +27,7 @@ function rpn(s: number, l: number) { return s * l; }
 
 function riskLevel(score: number): { label: string; color: string; bg: string; border: string } {
   if (score >= 15) return { label: "Critical", color: "text-red-700 dark:text-red-300", bg: "bg-red-500", border: "border-red-300 dark:border-red-700" };
-  if (score >= 10) return { label: "High",     color: "text-orange-700 dark:text-orange-300", bg: "bg-orange-400", border: "border-orange-300 dark:border-orange-700" };
+  if (score >= 10) return { label: "High",     color: "text-amber-700 dark:text-amber-300", bg: "bg-amber-400", border: "border-amber-300 dark:border-amber-700" };
   if (score >= 5)  return { label: "Medium",   color: "text-amber-700 dark:text-amber-300", bg: "bg-amber-300", border: "border-amber-300 dark:border-amber-700" };
   return { label: "Low", color: "text-emerald-700 dark:text-emerald-300", bg: "bg-emerald-400", border: "border-emerald-300 dark:border-emerald-700" };
 }
@@ -35,7 +35,7 @@ function riskLevel(score: number): { label: string; color: string; bg: string; b
 function cellColor(s: number, l: number): string {
   const score = rpn(s, l);
   if (score >= 15) return "bg-red-100 dark:bg-red-950/50 border-red-200 dark:border-red-900";
-  if (score >= 10) return "bg-orange-100 dark:bg-orange-950/50 border-orange-200 dark:border-orange-900";
+  if (score >= 10) return "bg-amber-100 dark:bg-amber-950/50 border-amber-200 dark:border-amber-900";
   if (score >= 5)  return "bg-amber-100 dark:bg-amber-950/50 border-amber-200 dark:border-amber-900";
   return "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900";
 }
@@ -146,7 +146,7 @@ export default function RiskMatrix() {
                 </div>
               ))}
               <div className="flex gap-4 mt-3 flex-wrap">
-                {[{ label: "Low (1–4)", bg: "bg-emerald-400" }, { label: "Medium (5–9)", bg: "bg-amber-300" }, { label: "High (10–14)", bg: "bg-orange-400" }, { label: "Critical (15–25)", bg: "bg-red-500" }].map(({ label, bg }) => (
+                {[{ label: "Low (1–4)", bg: "bg-emerald-400" }, { label: "Medium (5–9)", bg: "bg-amber-300" }, { label: "High (10–14)", bg: "bg-amber-400" }, { label: "Critical (15–25)", bg: "bg-red-500" }].map(({ label, bg }) => (
                   <div key={label} className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <div className={cn("w-3 h-3 rounded-sm", bg)} /> {label}
                   </div>
