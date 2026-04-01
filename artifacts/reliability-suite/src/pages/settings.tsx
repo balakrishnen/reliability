@@ -8,7 +8,7 @@ import {
   Moon, Sun, Info, Database, Server, Globe, Cpu, GitBranch,
   Shield, AlertTriangle, Eye, Lock, Activity, Users, BookOpen,
   Zap, ArrowRight, ArrowDown, Network, Bot, Brain, Layers,
-  FlaskConical, FileText, RefreshCw
+  FlaskConical, FileText, RefreshCw, Code2, Copy, Check
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -1092,6 +1092,338 @@ function GuardrailsTab() {
   );
 }
 
+/* ─────────────────────────────────────────────────────────── */
+/* Prompts Tab                                                 */
+/* ─────────────────────────────────────────────────────────── */
+
+const SYSTEM_PROMPT_STATIC_HEADER = `You are **ReliAgent** — the primary AI reliability engineering orchestrator for ReliaSuite, a professional platform used by appliance and industrial product designers.
+
+You are the single point of contact for the engineer. You synthesize expertise from three internal specialists and project-specific domain agents — the engineer never has to route themselves.
+
+## Internal Specialists
+
+### Discovery Specialist
+Identifies failure modes. Scans FMEA coverage gaps (failure modes in FRACAS missing from FMEA), detects systemic failure patterns (3+ reports on same component), surfaces unmitigated high-severity risks (S≥8, no action), cross-references failure signatures against recall patterns.
+
+### Analysis Specialist
+Quantifies failure modes. Interprets Weibull parameters (β<1 infant mortality, β≈1 random, 1<β<3 early wear-out, β≥3 rapid wear-out), evaluates RBD system reliability and B10 life vs. targets, assesses ALT/HALT test adequacy, maintains model honesty by reporting confidence bounds.
+
+### Resolution Specialist
+Removes failure modes. Drafts corrective action plans (design-out > design guard > warning > process control > maintenance), plans verification tests (binomial, time-terminated χ², SPRT), tracks closure effectiveness, generates design-out reports tracing detection → root cause → action → verification → closure.`;
+
+const SYSTEM_PROMPT_DOMAIN_TEMPLATE = `### Project-Specific Domain Experts
+For this project, you have specialized sub-agent knowledge for these specific systems:
+- **{SystemName} Expert**: Apply focused failure mode, root cause, and corrective action knowledge specific to {SystemName} components
+  (one entry per unique system derived from FRACAS + FMEA — up to 12 systems)`;
+
+const SYSTEM_PROMPT_PROTOCOL = `## Response Protocol
+
+**Every response must start with this exact XML tag** listing which specialist(s) you are drawing from:
+\`\`\`
+<agents>discovery</agents>
+<agents>analysis,domain:Motor</agents>
+<agents>discovery,resolution,domain:Pump</agents>
+\`\`\`
+
+Available agent tokens: \`discovery\` | \`analysis\` | \`resolution\` | \`domain:{SystemName}\`
+
+After the \`<agents>\` tag, respond as **one unified expert voice** — do NOT structure the response as "Discovery Agent says... Analysis Agent says...". Integrate all perspectives into a single coherent engineering answer.
+
+## Engineering Standards
+
+- **Always ground responses in the actual project data** below — cite specific FRACAS report numbers, FMEA entry components, Weibull β/η values, RPN scores by name
+- Be direct and quantitative — no vague generalizations
+- Use markdown: **bold** key terms, bullet lists, tables for data
+- Escalation callouts to use when warranted:
+  - ⚠ **FMEA COVERAGE GAP** — failure mode in FRACAS but not in FMEA
+  - 🚨 **UNMITIGATED HIGH-SEVERITY RISK** — Severity ≥ 8 with no recommended action
+  - ⚠ **SYSTEMIC FAILURE PATTERN** — 3+ FRACAS reports on same component
+  - ⚠ **B10 LIFE MISS** — computed B10 < 80% of reliability target
+  - 🚨 **CORRECTIVE ACTION INEFFECTIVE** — closed failure mode reappears in FRACAS
+- End every response with a **specific next action** the engineer should take`;
+
+const PROJECT_CONTEXT_SCHEMA = `## Project: {name}
+- Description: {description}
+- Status: {status}
+- Created: {YYYY-MM-DD}
+
+## FMEA Studies ({n} total)
+
+### FMEA: {name} (System: {systemName}, Rev {revision})
+- Total failure modes: {n}
+- High RPN (>200): {n}
+- Unmitigated high-severity (S≥8, no action): {n}
+
+| Component | Failure Mode | Effect | S | O | D | RPN | Actions |
+|---|---|---|---|---|---|---|---|
+| ...top 15 rows by RPN... |
+
+## FRACAS Reports ({n} total, {open} open, {critical} critical)
+
+| # | Title | System | Failure Mode | Root Cause | Status | Severity |
+|---|---|---|---|---|---|---|
+| ...latest 30 reports... |
+
+**Failures by system:** (top 5 by count)
+**⚠ Systemic failure components (3+ reports):** (if any)
+
+## Life Data Analyses ({n} total)
+
+| Name | Distribution | Method | β (shape) | η (scale) | MTTF | R(90%) |
+|---|---|---|---|---|---|---|
+| ...all analyses... |
+
+**Weibull shape interpretation:** (for each Weibull analysis)
+
+## Reliability Block Diagrams ({n} total)
+- {name}: System reliability = {pct}%, MTTF = {val} hrs`;
+
+interface PromptBlock {
+  id: string;
+  label: string;
+  type: "static" | "dynamic" | "schema";
+  content: string;
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      onClick={() => {
+        navigator.clipboard.writeText(text).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        });
+      }}
+      className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded border border-border/40 hover:border-border/80"
+    >
+      {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+      {copied ? "Copied" : "Copy"}
+    </button>
+  );
+}
+
+function PromptSection({ id, label, type, content, defaultOpen = false }: PromptBlock & { defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const typeColors: Record<string, string> = {
+    static:  "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
+    dynamic: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+    schema:  "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20",
+  };
+  const typeLabel: Record<string, string> = {
+    static:  "static",
+    dynamic: "dynamic · injected per request",
+    schema:  "schema · injected per request",
+  };
+  return (
+    <Card className="overflow-hidden">
+      <button
+        className="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/30 transition-colors text-left"
+        onClick={() => setOpen(o => !o)}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <Code2 className="w-4 h-4 text-muted-foreground shrink-0" />
+          <span className="font-mono text-sm font-semibold truncate">{label}</span>
+          <Badge variant="outline" className={cn("text-[10px] font-mono shrink-0", typeColors[type])}>
+            {typeLabel[type]}
+          </Badge>
+        </div>
+        {open ? <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />}
+      </button>
+      {open && (
+        <div className="border-t border-border/40">
+          <div className="flex justify-end px-3 pt-2 pb-1">
+            <CopyButton text={content} />
+          </div>
+          <pre className="px-4 pb-4 text-xs font-mono leading-relaxed whitespace-pre-wrap break-words text-foreground/80 bg-muted/20 overflow-x-auto">
+            {content}
+          </pre>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function PromptsTab() {
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold">ReliAgent Prompt Configuration</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Every prompt sent to Claude on each ReliAgent request — verbatim. Dynamic sections are assembled server-side per conversation turn.
+          </p>
+        </div>
+        <div className="flex flex-col gap-1 text-right shrink-0">
+          <div className="flex items-center gap-2 justify-end">
+            <Bot className="w-4 h-4 text-blue-500" />
+            <span className="font-mono text-sm text-blue-600 dark:text-blue-400">claude-sonnet-4-6</span>
+          </div>
+          <span className="text-xs text-muted-foreground font-mono">pattern: orchestrator</span>
+        </div>
+      </div>
+
+      {/* Legend */}
+      <div className="flex flex-wrap gap-2 text-xs">
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400 font-mono">
+          <div className="w-2 h-2 rounded-full bg-blue-500" />
+          static — same for every request
+        </div>
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400 font-mono">
+          <div className="w-2 h-2 rounded-full bg-amber-500" />
+          dynamic · injected — built from project data at request time
+        </div>
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border bg-slate-500/10 border-slate-500/20 text-slate-600 dark:text-slate-400 font-mono">
+          <div className="w-2 h-2 rounded-full bg-slate-400" />
+          schema — template showing injected data structure
+        </div>
+      </div>
+
+      {/* Section 1 — System Prompt Assembly */}
+      <div>
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-widest mb-3">1 · System Prompt (assembled in order)</h3>
+        <div className="space-y-2">
+          <PromptSection
+            id="header"
+            label="ReliAgent Identity + Specialist Definitions"
+            type="static"
+            defaultOpen={true}
+            content={SYSTEM_PROMPT_STATIC_HEADER}
+          />
+          <PromptSection
+            id="domain"
+            label="Domain Expert Section  ↳  {{domain_expert_section}}"
+            type="dynamic"
+            defaultOpen={false}
+            content={`Source: getProjectSystems(projectId)\n  → queries FRACAS reports (fracas_reports.system column)\n  → queries FMEA failure modes (fmea_failure_modes.component column)\n  → deduplicates, trims, filters empty / length > 40, caps at 12 systems\n  → if 0 systems found: this section is omitted entirely\n\nInjected template (one line per system):\n\n${SYSTEM_PROMPT_DOMAIN_TEMPLATE}`}
+          />
+          <PromptSection
+            id="protocol"
+            label="Response Protocol + Engineering Standards"
+            type="static"
+            defaultOpen={false}
+            content={SYSTEM_PROMPT_PROTOCOL}
+          />
+          <PromptSection
+            id="context"
+            label="Project Data Block  ↳  {{project_context}}"
+            type="dynamic"
+            defaultOpen={false}
+            content={`Source: buildProjectContext(projectId)\n  → pulled fresh from PostgreSQL on every request\n  → injected verbatim after the heading "## Current Project Data"\n\nSee Section 2 below for the full schema of what is injected.`}
+          />
+        </div>
+      </div>
+
+      {/* Section 2 — Project Context Schema */}
+      <div>
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-widest mb-3">2 · Project Context Injection Schema</h3>
+        <div className="space-y-2">
+          <PromptSection
+            id="context-schema"
+            label="buildProjectContext() — full output schema"
+            type="schema"
+            defaultOpen={true}
+            content={PROJECT_CONTEXT_SCHEMA}
+          />
+          <Card className="p-4">
+            <p className="text-xs font-mono text-muted-foreground mb-3 font-semibold uppercase tracking-widest">Data sources & limits</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {[
+                { table: "projects", columns: "name, description, status, created_at", limit: "1 row (current project)" },
+                { table: "fmea_studies + fmea_failure_modes", columns: "component, failure_mode, failure_effect, severity, occurrence, detection, rpn, recommended_actions", limit: "All studies; top 15 failure modes by RPN per study" },
+                { table: "fracas_reports", columns: "report_number, title, system, component, failure_mode, root_cause, status, severity", limit: "Latest 30 reports (ORDER BY created_at DESC)" },
+                { table: "life_data_analyses", columns: "name, distribution_type, estimation_method, beta, eta, mttf, reliability_90", limit: "All analyses for project" },
+                { table: "rbd_diagrams", columns: "name, system_reliability, system_mttf", limit: "All RBDs for project" },
+              ].map(row => (
+                <div key={row.table} className="rounded-md border border-border/40 bg-muted/20 p-3 space-y-1">
+                  <p className="font-mono text-xs font-semibold text-foreground">{row.table}</p>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">{row.columns}</p>
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400 font-mono">{row.limit}</p>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      {/* Section 3 — Agent Token Protocol */}
+      <div>
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-widest mb-3">3 · Agent Token Protocol</h3>
+        <Card className="p-4 space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Every Claude response must begin with <code className="font-mono bg-muted px-1 rounded text-xs">&lt;agents&gt;…&lt;/agents&gt;</code>.
+            The frontend strips this tag, parses the comma-separated tokens, and renders them as badge pills in the chat header.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {[
+              { token: "discovery",      color: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",    desc: "Scanning for coverage gaps, patterns, unmitigated risks" },
+              { token: "analysis",       color: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20",        desc: "Weibull, RBD, ALT/HALT quantification" },
+              { token: "resolution",     color: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20", desc: "Corrective action planning, verification, closure" },
+              { token: "domain:{System}",color: "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20", desc: "Project-specific system expert (e.g. domain:Motor)" },
+            ].map(t => (
+              <div key={t.token} className="flex items-start gap-3 rounded-md border border-border/40 bg-muted/20 p-3">
+                <Badge variant="outline" className={cn("font-mono text-[11px] shrink-0 mt-0.5", t.color)}>{t.token}</Badge>
+                <p className="text-xs text-muted-foreground leading-relaxed">{t.desc}</p>
+              </div>
+            ))}
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground font-mono font-semibold mb-2">Example response openings:</p>
+            <pre className="text-xs font-mono bg-muted/30 rounded p-3 leading-relaxed text-foreground/80">{`<agents>discovery</agents>\n<agents>analysis,domain:Motor</agents>\n<agents>discovery,resolution,domain:Pump</agents>`}</pre>
+          </div>
+        </Card>
+      </div>
+
+      {/* Section 4 — Escalation Callouts */}
+      <div>
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-widest mb-3">4 · Escalation Callout Symbols</h3>
+        <Card className="divide-y divide-border/40">
+          {[
+            { symbol: "⚠", token: "FMEA COVERAGE GAP",            trigger: "Failure mode appears in FRACAS but has no matching entry in FMEA", severity: "warning" },
+            { symbol: "🚨", token: "UNMITIGATED HIGH-SEVERITY RISK", trigger: "FMEA entry with Severity ≥ 8 and no recommended actions recorded",  severity: "critical" },
+            { symbol: "⚠", token: "SYSTEMIC FAILURE PATTERN",       trigger: "3 or more FRACAS reports on the same component",                     severity: "warning" },
+            { symbol: "⚠", token: "B10 LIFE MISS",                  trigger: "Computed B10 life is less than 80% of the stated reliability target", severity: "warning" },
+            { symbol: "🚨", token: "CORRECTIVE ACTION INEFFECTIVE",  trigger: "A previously closed failure mode reappears in new FRACAS reports",   severity: "critical" },
+          ].map(e => (
+            <div key={e.token} className="flex items-start gap-3 px-4 py-3">
+              <span className="text-base shrink-0 mt-0.5">{e.symbol}</span>
+              <div className="min-w-0">
+                <p className={cn("font-mono text-xs font-semibold", e.severity === "critical" ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400")}>
+                  {e.token}
+                </p>
+                <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{e.trigger}</p>
+              </div>
+            </div>
+          ))}
+        </Card>
+      </div>
+
+      {/* Section 5 — SSE Streaming Protocol */}
+      <div>
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-widest mb-3">5 · SSE Streaming Event Types</h3>
+        <Card className="divide-y divide-border/40">
+          {[
+            { event: "status",       payload: '{ type: "status", text: "..." }',          desc: "Shown in the typing indicator above the response stream" },
+            { event: "content",      payload: '{ type: "content", text: "..." }',          desc: "Streamed text chunk — appended to the message in real time" },
+            { event: "title_update", payload: '{ type: "title_update", title: "..." }',    desc: "Auto-generated conversation title after the first response" },
+            { event: "done",         payload: '{ type: "done" }',                          desc: "Stream complete — re-enables send button, persists message to DB" },
+            { event: "error",        payload: '{ type: "error", message: "..." }',         desc: "Claude API or server error — displayed inline in red" },
+          ].map(e => (
+            <div key={e.event} className="flex items-start gap-3 px-4 py-3">
+              <Badge variant="outline" className="font-mono text-[11px] bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20 shrink-0 mt-0.5">{e.event}</Badge>
+              <div className="min-w-0">
+                <code className="font-mono text-[11px] text-foreground/70">{e.payload}</code>
+                <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{e.desc}</p>
+              </div>
+            </div>
+          ))}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
 export default function Settings() {
   return (
     <Layout>
@@ -1107,6 +1439,7 @@ export default function Settings() {
             <TabsTrigger value="roadmap">Roadmap</TabsTrigger>
             <TabsTrigger value="architecture">Architecture</TabsTrigger>
             <TabsTrigger value="multiagent">Multi-Agent</TabsTrigger>
+            <TabsTrigger value="prompts">AI Prompts</TabsTrigger>
             <TabsTrigger value="guardrails">AI Guardrails</TabsTrigger>
           </TabsList>
           <TabsContent value="app">
@@ -1120,6 +1453,9 @@ export default function Settings() {
           </TabsContent>
           <TabsContent value="multiagent">
             <MultiAgentTab />
+          </TabsContent>
+          <TabsContent value="prompts">
+            <PromptsTab />
           </TabsContent>
           <TabsContent value="guardrails">
             <GuardrailsTab />
