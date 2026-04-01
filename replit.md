@@ -116,38 +116,62 @@ Calc tools (Reliability Growth, Prediction, Demo) use server-side endpoints in `
 - `POST /calc/reliability-prediction` — Parts count MTBF prediction (MIL-HDBK-217 style)
 - `POST /calc/reliability-demo` — Test planning: time-terminated (χ²), binomial sample size, sequential SPRT boundaries
 
-## ReliAgent — AI Multi-Agent System
+## ReliAgent — AI Orchestrator Architecture
 
-ReliAgent is an embedded AI reliability engineering assistant using Claude (Anthropic) via Replit AI Integrations. It appears as a floating "ReliAgent" button on the project detail page and opens a slide-out panel.
+ReliAgent is a single-entry-point AI reliability engineering assistant. The engineer talks to ONE primary orchestrator — which internally consults specialist sub-agents and project-specific domain experts. Modeled after Replit's agent UX: user never routes themselves.
 
 ### Architecture
-- **Three Mission Agents** (not tool-centric):
-  - `discovery` (amber) — 01 Identifying Failure Modes: surfaces FMEA coverage gaps, systemic FRACAS patterns
-  - `analysis` (blue) — 02 Understanding Failure Modes: Weibull interpretation, RBD reliability, ALT adequacy
-  - `resolution` (emerald) — 03 Removing Failure Modes: corrective action plans, verification tests, closure tracking
-- **SSE Streaming**: `anthropic.messages.stream()` → `data: {content}` → `data: {done:true}` via `fetch` + `ReadableStream` (NOT EventSource)
-- **Project Context**: `project-context.ts` builds a rich markdown context from DB (FMEA, FRACAS, life data, RBD) injected into system prompt
-- **Conversation DB**: `conversations` + `messages` tables with `agentType` and `projectId` columns
+
+**Orchestrator Pattern (single Claude call):**
+- Engineer sends message → Orchestrator prompt includes ALL specialist knowledge + project context
+- Response starts with `<agents>discovery,analysis,domain:Motor</agents>` tag parsed by frontend
+- Frontend strips the tag, shows agent attribution as colored badge pills, renders markdown body
+- `agentType: "orchestrator"` for all new conversations
+
+**Internal Specialists (handled by orchestrator prompt):**
+- `discovery` — Identifies failure modes: FMEA coverage gaps, systemic FRACAS patterns, unmitigated S≥8 risks
+- `analysis` — Quantifies: Weibull β/η, RBD system reliability, physics-of-failure, B10 life vs. target
+- `resolution` — Removes: corrective actions, verification tests, closure tracking
+
+**Project-Specific Domain Experts:**
+- `getProjectSystems()` in `project-context.ts` extracts unique systems from FRACAS + FMEA components
+- Orchestrator prompt includes these as domain experts (e.g., `domain:Motor`, `domain:Pump`)
+- Auto-adapts per project — Cessna project gets Engine/Avionics experts, Washing Machine gets Motor/Pump experts
+
+**Replit-Style Chat UX:**
+- Panel opens directly to most recent conversation (no agent picker)
+- Only the LAST exchange is fully expanded; earlier exchanges collapse to preview + expand button
+- `≡` button slides in conversation list overlay; conversation title is click-to-edit
+- Conversation auto-titled from first 60 chars of first user message
+- `title_update` SSE event updates title in real-time after first message
+- Quick-start chips in empty state: "What are my top risks?", "Interpret the Weibull β", etc.
+
+**SSE Event Protocol:**
+```
+{type: "status", text: "Analyzing your question…"}  — shown while waiting
+{type: "content", text: "..."}                       — streaming tokens (includes <agents> tag)
+{type: "title_update", title: "..."}                 — fires after first message
+{type: "done"}                                       — stream complete
+{type: "error", message: "..."}                      — error fallback
+```
 
 ### Key Files
-- `artifacts/api-server/src/routes/anthropic/index.ts` — Express router (conversations CRUD + SSE message endpoint)
-- `artifacts/api-server/src/routes/anthropic/agent-prompts.ts` — System prompts for 3 agents with escalation triggers
-- `artifacts/api-server/src/routes/anthropic/project-context.ts` — DB context builder (markdown tables for FMEA/FRACAS/life data/RBD)
-- `artifacts/reliability-suite/src/components/relii-agent-panel.tsx` — Full panel UI: agent selector, conversation list, SSE chat view
-- `lib/db/src/schema/conversations.ts` — conversations table (id, title, agentType, projectId, timestamps)
-- `lib/db/src/schema/messages.ts` — messages table (id, conversationId, role, content, createdAt)
+- `artifacts/api-server/src/routes/anthropic/index.ts` — Router: CRUD + PATCH title + SSE messages endpoint
+- `artifacts/api-server/src/routes/anthropic/agent-prompts.ts` — `buildOrchestratorSystemPrompt(context, systems)` with all specialist knowledge + domain expert section
+- `artifacts/api-server/src/routes/anthropic/project-context.ts` — `buildProjectContext()` (markdown tables), `getProjectSystems()` (unique systems for domain experts)
+- `artifacts/reliability-suite/src/components/relii-agent-panel.tsx` — Full panel: orchestrator chat, exchange collapsing, conversation list overlay, agent badge parsing
 
 ### API Endpoints
-- `GET /api/anthropic/conversations?projectId=` — list conversations
-- `POST /api/anthropic/conversations` — create (title, agentType, projectId)
+- `GET /api/anthropic/conversations?projectId=` — list (newest first)
+- `POST /api/anthropic/conversations` — create `{title, projectId, agentType:"orchestrator"}`
 - `GET /api/anthropic/conversations/:id` — get with messages
+- `PATCH /api/anthropic/conversations/:id` — update title
 - `DELETE /api/anthropic/conversations/:id` — delete
-- `POST /api/anthropic/conversations/:id/messages` — SSE streaming (user content → Claude → streamed tokens)
+- `POST /api/anthropic/conversations/:id/messages` — SSE stream (saves user msg → streams Claude → saves assistant msg)
 
-### Integrations
-- Uses `@workspace/integrations-anthropic-ai` — `import { anthropic } from "@workspace/integrations-anthropic-ai"`
-- No API key needed — billed to Replit credits via AI_INTEGRATIONS_ANTHROPIC_BASE_URL + AI_INTEGRATIONS_ANTHROPIC_API_KEY
-- Model: `claude-sonnet-4-6`
+### Integration
+- `import { anthropic } from "@workspace/integrations-anthropic-ai"` — Replit AI proxy, no user API key needed
+- Model: `claude-sonnet-4-6`, max_tokens: 8192
 
 **Key UI improvements (latest)**:
 - **ALT page**: Arrhenius + IPL model selector; Recharts LineChart showing AF-vs-stress curve with test/use reference lines; 90% CI on MTBF; IPL presets (vibration n≈4, voltage n≈9)

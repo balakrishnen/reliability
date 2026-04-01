@@ -1,80 +1,62 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
 import {
-  Eye, Brain, CheckCircle2, X, Plus, Send, Trash2, Bot,
-  ChevronLeft, Loader2, AlertTriangle, MessageSquare, Sparkles
+  Bot, X, Plus, Send, Trash2, Loader2, MessageSquare,
+  ChevronDown, ChevronUp, AlignLeft, Check, Pencil, ArrowLeft
 } from "lucide-react";
 
-type AgentType = "discovery" | "analysis" | "resolution";
+// ─── Types ──────────────────────────────────────────────────────────────────
 
-interface Conversation {
+interface ConvMeta {
   id: number;
   title: string;
-  agentType: AgentType;
+  agentType: string;
   projectId: number;
   createdAt: string;
   updatedAt: string;
 }
 
-interface Message {
+interface Msg {
   id: number;
-  conversationId: number;
   role: "user" | "assistant";
   content: string;
   createdAt: string;
 }
 
-interface ConversationWithMessages extends Conversation {
-  messages: Message[];
-}
-
-const AGENT_CONFIG: Record<AgentType, {
-  label: string;
-  tagline: string;
-  icon: React.ReactNode;
-  color: string;
-  headerBg: string;
-  borderColor: string;
-  badgeClass: string;
-}> = {
-  discovery: {
-    label: "Identifying Failure Modes",
-    tagline: "Discovery Agent",
-    icon: <Eye className="w-5 h-5" />,
-    color: "text-amber-700 dark:text-amber-300",
-    headerBg: "bg-amber-500",
-    borderColor: "border-amber-300 dark:border-amber-500/40",
-    badgeClass: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30",
-  },
-  analysis: {
-    label: "Understanding Failure Modes",
-    tagline: "Analysis Agent",
-    icon: <Brain className="w-5 h-5" />,
-    color: "text-blue-700 dark:text-blue-300",
-    headerBg: "bg-blue-600",
-    borderColor: "border-blue-300 dark:border-blue-500/40",
-    badgeClass: "bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/30",
-  },
-  resolution: {
-    label: "Removing Failure Modes",
-    tagline: "Resolution Agent",
-    icon: <CheckCircle2 className="w-5 h-5" />,
-    color: "text-emerald-700 dark:text-emerald-300",
-    headerBg: "bg-emerald-600",
-    borderColor: "border-emerald-300 dark:border-emerald-500/40",
-    badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30",
-  },
-};
+// ─── Constants ───────────────────────────────────────────────────────────────
 
 const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
 
+const AGENT_BADGE: Record<string, { label: string; cls: string }> = {
+  discovery:  { label: "Discovery",  cls: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30" },
+  analysis:   { label: "Analysis",   cls: "bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30" },
+  resolution: { label: "Resolution", cls: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30" },
+};
+
+function getAgentBadge(token: string) {
+  if (AGENT_BADGE[token]) return AGENT_BADGE[token];
+  if (token.startsWith("domain:")) {
+    const name = token.replace("domain:", "");
+    return { label: `${name} Expert`, cls: "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-500/15 dark:text-slate-300 dark:border-slate-500/30" };
+  }
+  return { label: token, cls: "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-500/15 dark:text-slate-300 dark:border-slate-500/30" };
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function parseAgentContent(raw: string): { agents: string[]; body: string; complete: boolean } {
+  if (!raw.startsWith("<agents>")) return { agents: [], body: raw, complete: true };
+  const closing = raw.indexOf("</agents>");
+  if (closing === -1) return { agents: [], body: "", complete: false };
+  const agents = raw.slice("<agents>".length, closing).split(",").map(a => a.trim()).filter(Boolean);
+  const body = raw.slice(closing + "</agents>".length).trimStart();
+  return { agents, body, complete: true };
+}
+
 async function apiGet<T>(path: string): Promise<T> {
   const res = await fetch(API_BASE + path);
-  if (!res.ok) throw new Error(`GET ${path} failed: ${res.status}`);
+  if (!res.ok) throw new Error(`GET ${path} → ${res.status}`);
   return res.json();
 }
 
@@ -84,7 +66,17 @@ async function apiPost<T>(path: string, body: unknown): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`POST ${path} failed: ${res.status}`);
+  if (!res.ok) throw new Error(`POST ${path} → ${res.status}`);
+  return res.json();
+}
+
+async function apiPatch<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(API_BASE + path, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`PATCH ${path} → ${res.status}`);
   return res.json();
 }
 
@@ -92,129 +84,249 @@ async function apiDelete(path: string): Promise<void> {
   await fetch(API_BASE + path, { method: "DELETE" });
 }
 
-function AgentSelector({ onSelect }: { onSelect: (type: AgentType) => void }) {
-  return (
-    <div className="p-4 space-y-3">
-      <div className="text-center pb-2">
-        <div className="inline-flex items-center gap-2 mb-1">
-          <Sparkles className="w-4 h-4 text-blue-500" />
-          <span className="font-bold text-sm">Choose Your Mission Agent</span>
-        </div>
-        <p className="text-xs text-muted-foreground">Each agent has a distinct cognitive goal across the product lifecycle.</p>
-      </div>
+function relativeDate(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const diffMs = now.getTime() - d.getTime();
+  const diffDays = Math.floor(diffMs / 86400000);
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
 
-      {(["discovery", "analysis", "resolution"] as AgentType[]).map((type, i) => {
-        const cfg = AGENT_CONFIG[type];
-        const numbers = ["01", "02", "03"];
+// ─── Agent Badges ─────────────────────────────────────────────────────────────
+
+function AgentBadges({ agents }: { agents: string[] }) {
+  if (agents.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1 mb-2">
+      <span className="text-[10px] text-muted-foreground font-mono self-center">Consulted:</span>
+      {agents.map(a => {
+        const cfg = getAgentBadge(a);
         return (
-          <button
-            key={type}
-            onClick={() => onSelect(type)}
-            className={cn(
-              "w-full rounded-xl border-2 overflow-hidden text-left hover:shadow-md transition-all group",
-              cfg.borderColor
-            )}
-          >
-            <div className={cn("px-4 py-3 text-white flex items-center justify-between", cfg.headerBg)}>
-              <div className="flex items-center gap-3">
-                <span className="text-2xl font-black opacity-30 font-mono">{numbers[i]}</span>
-                <div>
-                  <p className="font-bold text-sm leading-tight">{cfg.label}</p>
-                  <p className="text-xs opacity-70 font-mono">{cfg.tagline}</p>
-                </div>
-              </div>
-              <div className="opacity-60 group-hover:opacity-100 transition-opacity">{cfg.icon}</div>
-            </div>
-          </button>
+          <span key={a} className={cn("text-[10px] font-medium px-1.5 py-0.5 rounded-full border", cfg.cls)}>
+            {cfg.label}
+          </span>
         );
       })}
     </div>
   );
 }
 
-function ConversationList({
+// ─── Assistant Message Bubble ─────────────────────────────────────────────────
+
+function AssistantBubble({ rawContent, streaming }: { rawContent: string; streaming?: boolean }) {
+  const { agents, body, complete } = useMemo(() => parseAgentContent(rawContent), [rawContent]);
+
+  if (!complete) {
+    return (
+      <div className="flex items-center gap-2 text-muted-foreground text-xs py-1">
+        <Loader2 className="w-3 h-3 animate-spin" />
+        <span>Consulting specialists…</span>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <AgentBadges agents={agents} />
+      <div className="prose prose-sm dark:prose-invert max-w-none prose-p:my-1.5 prose-headings:my-2 prose-li:my-0.5 prose-table:text-xs leading-relaxed text-sm">
+        <ReactMarkdown>{body}</ReactMarkdown>
+      </div>
+      {streaming && body && (
+        <span className="inline-block w-1.5 h-3.5 bg-foreground opacity-60 animate-pulse ml-0.5 align-middle" />
+      )}
+    </div>
+  );
+}
+
+// ─── Single Exchange (collapsed or expanded) ──────────────────────────────────
+
+function Exchange({
+  userMsg,
+  assistantMsg,
+  expanded,
+  onToggle,
+  isLast,
+}: {
+  userMsg: Msg;
+  assistantMsg: Msg | null;
+  expanded: boolean;
+  onToggle: () => void;
+  isLast: boolean;
+}) {
+  const { body: assistantBody } = useMemo(
+    () => (assistantMsg ? parseAgentContent(assistantMsg.content) : { agents: [], body: "", complete: true }),
+    [assistantMsg]
+  );
+
+  const preview = assistantBody.replace(/[#*`>\[\]|]/g, "").trim().slice(0, 110);
+
+  if (!expanded) {
+    return (
+      <div className="rounded-xl border border-border/50 bg-secondary/20 overflow-hidden">
+        <button
+          onClick={onToggle}
+          className="w-full text-left px-3 py-2.5 hover:bg-secondary/40 transition-colors group flex items-start justify-between gap-2"
+        >
+          <div className="flex-1 min-w-0">
+            <p className="text-xs text-muted-foreground font-mono mb-0.5">{relativeDate(userMsg.createdAt)}</p>
+            <p className="text-sm font-medium text-foreground leading-snug line-clamp-1">{userMsg.content}</p>
+            {preview && (
+              <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{preview}…</p>
+            )}
+          </div>
+          <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-1 group-hover:text-foreground transition-colors" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className={cn("space-y-3", !isLast && "rounded-xl border border-border/50 bg-secondary/20 p-3")}>
+      {!isLast && (
+        <button
+          onClick={onToggle}
+          className="w-full flex items-center justify-between text-xs text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <span className="font-mono">{relativeDate(userMsg.createdAt)}</span>
+          <ChevronUp className="w-3.5 h-3.5" />
+        </button>
+      )}
+      <div className="flex justify-end">
+        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary text-primary-foreground px-3.5 py-2.5 text-sm leading-relaxed">
+          {userMsg.content}
+        </div>
+      </div>
+      {assistantMsg && (
+        <div className="flex gap-2 items-start">
+          <div className="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+            <Bot className="w-3.5 h-3.5 text-white" />
+          </div>
+          <div className="flex-1 min-w-0 text-sm">
+            <AssistantBubble rawContent={assistantMsg.content} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Streaming Exchange ───────────────────────────────────────────────────────
+
+function StreamingExchange({ userMsg, streamContent, statusText }: {
+  userMsg: string;
+  streamContent: string;
+  statusText: string;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary text-primary-foreground px-3.5 py-2.5 text-sm leading-relaxed">
+          {userMsg}
+        </div>
+      </div>
+      <div className="flex gap-2 items-start">
+        <div className="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+          <Bot className="w-3.5 h-3.5 text-white" />
+        </div>
+        <div className="flex-1 min-w-0 text-sm">
+          {streamContent ? (
+            <AssistantBubble rawContent={streamContent} streaming />
+          ) : (
+            <div className="flex items-center gap-2 text-muted-foreground text-xs py-1">
+              <Loader2 className="w-3 h-3 animate-spin" />
+              <span>{statusText || "Analyzing…"}</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Conversation List Overlay ────────────────────────────────────────────────
+
+function ConversationListOverlay({
   projectId,
-  agentType,
+  currentId,
   onSelect,
   onNew,
-  onBack,
+  onClose,
 }: {
   projectId: number;
-  agentType: AgentType;
-  onSelect: (conv: Conversation) => void;
+  currentId: number | null;
+  onSelect: (conv: ConvMeta) => void;
   onNew: () => void;
-  onBack: () => void;
+  onClose: () => void;
 }) {
-  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [convos, setConvos] = useState<ConvMeta[]>([]);
   const [loading, setLoading] = useState(true);
-  const cfg = AGENT_CONFIG[agentType];
 
   useEffect(() => {
-    apiGet<Conversation[]>(`/anthropic/conversations?projectId=${projectId}`)
-      .then(all => setConversations(all.filter(c => c.agentType === agentType)))
+    apiGet<ConvMeta[]>(`/anthropic/conversations?projectId=${projectId}`)
+      .then(setConvos)
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, [projectId, agentType]);
+  }, [projectId]);
 
   const deleteConv = async (id: number, e: React.MouseEvent) => {
     e.stopPropagation();
     await apiDelete(`/anthropic/conversations/${id}`);
-    setConversations(prev => prev.filter(c => c.id !== id));
+    setConvos(prev => prev.filter(c => c.id !== id));
   };
 
   return (
-    <div className="flex flex-col h-full">
-      <div className={cn("px-4 py-3 text-white flex items-center gap-3", cfg.headerBg)}>
-        <button onClick={onBack} aria-label="Back to agent selection" className="hover:opacity-70 transition-opacity">
-          <ChevronLeft className="w-4 h-4" />
+    <div className="absolute inset-0 z-10 bg-background flex flex-col">
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
+        <button onClick={onClose} aria-label="Back to chat" className="text-muted-foreground hover:text-foreground transition-colors">
+          <ArrowLeft className="w-4 h-4" />
         </button>
-        <div className="flex items-center gap-2 flex-1">
-          {cfg.icon}
-          <div>
-            <p className="font-bold text-xs">{cfg.tagline}</p>
-            <p className="text-[10px] opacity-70">{cfg.label}</p>
-          </div>
-        </div>
+        <span className="font-semibold text-sm flex-1">Conversations</span>
         <button
-          onClick={onNew}
-          className="flex items-center gap-1 bg-white/20 hover:bg-white/30 rounded-lg px-2 py-1 text-xs font-medium transition-colors"
+          onClick={() => { onNew(); onClose(); }}
+          className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 font-medium transition-colors"
         >
-          <Plus className="w-3 h-3" /> New
+          <Plus className="w-3.5 h-3.5" /> New
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-2">
+      <div className="flex-1 overflow-y-auto p-3 space-y-1">
         {loading ? (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
           </div>
-        ) : conversations.length === 0 ? (
+        ) : convos.length === 0 ? (
           <div className="text-center py-8 space-y-2">
             <MessageSquare className="w-8 h-8 text-muted-foreground/40 mx-auto" />
             <p className="text-xs text-muted-foreground">No conversations yet.</p>
-            <Button size="sm" onClick={onNew} className="text-xs">
-              <Plus className="w-3 h-3 mr-1" /> Start first conversation
-            </Button>
           </div>
         ) : (
-          conversations.map(conv => (
+          convos.map(c => (
             <button
-              key={conv.id}
-              onClick={() => onSelect(conv)}
-              className="w-full text-left rounded-lg border border-border/60 bg-card hover:bg-secondary/50 transition-colors p-3 group"
+              key={c.id}
+              onClick={() => { onSelect(c); onClose(); }}
+              className={cn(
+                "w-full text-left rounded-xl px-3 py-2.5 transition-colors group flex items-start justify-between gap-2",
+                c.id === currentId
+                  ? "bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30"
+                  : "hover:bg-secondary/50 border border-transparent"
+              )}
             >
-              <div className="flex items-start justify-between gap-2">
-                <p className="text-xs font-medium leading-snug line-clamp-2 flex-1">{conv.title}</p>
-                <button
-                  onClick={e => deleteConv(conv.id, e)}
-                  className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0 text-muted-foreground hover:text-destructive"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5 mb-0.5">
+                  {c.id === currentId && <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />}
+                  <p className="text-sm font-medium line-clamp-1 leading-snug">{c.title}</p>
+                </div>
+                <p className="text-[10px] text-muted-foreground font-mono">{relativeDate(c.updatedAt)}</p>
               </div>
-              <p className="text-[10px] text-muted-foreground mt-1 font-mono">
-                {new Date(conv.updatedAt).toLocaleDateString()}
-              </p>
+              <button
+                onClick={e => deleteConv(c.id, e)}
+                className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive shrink-0 mt-0.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
             </button>
           ))
         )}
@@ -223,98 +335,175 @@ function ConversationList({
   );
 }
 
+// ─── Chat View ────────────────────────────────────────────────────────────────
+
 function ChatView({
-  conversationId,
-  agentType,
-  onBack,
+  projectId,
+  convId,
+  convTitle,
+  onTitleUpdate,
+  onConvListOpen,
+  onNewConversation,
+  onConvCreated,
 }: {
-  conversationId: number;
-  agentType: AgentType;
-  onBack: () => void;
+  projectId: number;
+  convId: number | null;
+  convTitle: string;
+  onTitleUpdate: (title: string) => void;
+  onConvListOpen: () => void;
+  onNewConversation: () => void;
+  onConvCreated: (conv: ConvMeta) => void;
 }) {
-  const [conversation, setConversation] = useState<ConversationWithMessages | null>(null);
-  const [input, setInput] = useState("");
+  const [history, setHistory] = useState<Msg[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
   const [streaming, setStreaming] = useState(false);
-  const [streamingText, setStreamingText] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [streamContent, setStreamContent] = useState("");
+  const [statusText, setStatusText] = useState("");
+  const [pendingUserMsg, setPendingUserMsg] = useState("");
+  const [expandedSet, setExpandedSet] = useState<Set<number>>(new Set());
+  const [input, setInput] = useState("");
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
+
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const cfg = AGENT_CONFIG[agentType];
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
-  const loadConversation = useCallback(async () => {
+  const loadHistory = useCallback(async (id: number) => {
+    setLoadingHistory(true);
     try {
-      const conv = await apiGet<ConversationWithMessages>(`/anthropic/conversations/${conversationId}`);
-      setConversation(conv);
+      const data = await apiGet<{ messages: Msg[] }>(`/anthropic/conversations/${id}`);
+      setHistory(data.messages);
     } catch (err) {
-      console.error("Failed to load conversation:", err);
+      console.error("Failed to load history:", err);
     } finally {
-      setLoading(false);
+      setLoadingHistory(false);
     }
-  }, [conversationId]);
+  }, []);
 
   useEffect(() => {
-    loadConversation();
-  }, [loadConversation]);
+    if (convId) {
+      loadHistory(convId);
+    } else {
+      setHistory([]);
+    }
+    setExpandedSet(new Set());
+  }, [convId, loadHistory]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [conversation?.messages, streamingText]);
+  }, [history, streamContent, streaming]);
+
+  useEffect(() => {
+    if (editingTitle && titleInputRef.current) {
+      titleInputRef.current.focus();
+      titleInputRef.current.select();
+    }
+  }, [editingTitle]);
+
+  const exchanges = useMemo(() => {
+    const pairs: { user: Msg; assistant: Msg | null }[] = [];
+    const users = history.filter(m => m.role === "user");
+    const assistants = history.filter(m => m.role === "assistant");
+    users.forEach((u, i) => pairs.push({ user: u, assistant: assistants[i] ?? null }));
+    return pairs;
+  }, [history]);
+
+  const toggleExpand = (userId: number) => {
+    setExpandedSet(prev => {
+      const next = new Set(prev);
+      next.has(userId) ? next.delete(userId) : next.add(userId);
+      return next;
+    });
+  };
+
+  const saveTitleEdit = async () => {
+    if (!titleDraft.trim() || !convId) { setEditingTitle(false); return; }
+    onTitleUpdate(titleDraft.trim());
+    setEditingTitle(false);
+    try { await apiPatch(`/anthropic/conversations/${convId}`, { title: titleDraft.trim() }); }
+    catch (err) { console.error("Failed to save title:", err); }
+  };
 
   const sendMessage = async () => {
-    const content = input.trim();
-    if (!content || streaming) return;
-
+    const msgContent = input.trim();
+    if (!msgContent || streaming) return;
     setInput("");
     setStreaming(true);
-    setStreamingText("");
+    setStreamContent("");
+    setStatusText("Analyzing your question…");
+    setPendingUserMsg(msgContent);
 
-    setConversation(prev => prev ? {
-      ...prev,
-      messages: [...prev.messages, { id: Date.now(), conversationId, role: "user", content, createdAt: new Date().toISOString() }],
-    } : prev);
+    let activeConvId = convId;
 
     try {
-      const response = await fetch(`${API_BASE}/anthropic/conversations/${conversationId}/messages`, {
+      if (!activeConvId) {
+        const title = msgContent.slice(0, 60) + (msgContent.length > 60 ? "…" : "");
+        const conv = await apiPost<ConvMeta>("/anthropic/conversations", {
+          title,
+          projectId,
+          agentType: "orchestrator",
+        });
+        activeConvId = conv.id;
+        onConvCreated(conv);
+      }
+
+      const response = await fetch(`${API_BASE}/anthropic/conversations/${activeConvId}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content }),
+        body: JSON.stringify({ content: msgContent }),
       });
 
       if (!response.body) throw new Error("No response body");
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
-      let fullText = "";
+      let accumulated = "";
+      let finalResponse = "";
 
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-
         const chunk = decoder.decode(value, { stream: true });
-        const lines = chunk.split("\n");
-        for (const line of lines) {
+        for (const line of chunk.split("\n")) {
           if (!line.startsWith("data: ")) continue;
           try {
-            const data = JSON.parse(line.slice(6));
-            if (data.content) {
-              fullText += data.content;
-              setStreamingText(fullText);
+            const ev = JSON.parse(line.slice(6));
+            if (ev.type === "status") {
+              setStatusText(ev.text);
+            } else if (ev.type === "content") {
+              accumulated += ev.text;
+              finalResponse += ev.text;
+              setStreamContent(accumulated);
+            } else if (ev.type === "title_update") {
+              onTitleUpdate(ev.title);
+            } else if (ev.type === "done") {
+              const userMsg: Msg = {
+                id: Date.now(),
+                role: "user",
+                content: msgContent,
+                createdAt: new Date().toISOString(),
+              };
+              const assistantMsg: Msg = {
+                id: Date.now() + 1,
+                role: "assistant",
+                content: finalResponse,
+                createdAt: new Date().toISOString(),
+              };
+              setHistory(prev => [...prev, userMsg, assistantMsg]);
+              setStreamContent("");
+              setPendingUserMsg("");
             }
-            if (data.done) {
-              setConversation(prev => prev ? {
-                ...prev,
-                messages: [...prev.messages, { id: Date.now() + 1, conversationId, role: "assistant", content: fullText, createdAt: new Date().toISOString() }],
-              } : prev);
-              setStreamingText("");
-            }
-          } catch { /* skip malformed chunks */ }
+          } catch { /* skip malformed */ }
         }
       }
     } catch (err) {
       console.error("Stream error:", err);
-      setStreamingText("");
+      setStreamContent("");
+      setPendingUserMsg("");
     } finally {
       setStreaming(false);
+      setStatusText("");
     }
   };
 
@@ -325,53 +514,124 @@ function ChatView({
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  const earlierExchanges = exchanges.slice(0, -1);
+  const lastExchange = exchanges[exchanges.length - 1] ?? null;
+  const hasEarlier = earlierExchanges.length > 0;
 
   return (
     <div className="flex flex-col h-full">
-      <div className={cn("px-4 py-3 text-white flex items-center gap-3 shrink-0", cfg.headerBg)}>
-        <button onClick={onBack} aria-label="Back to conversation list" className="hover:opacity-70 transition-opacity">
-          <ChevronLeft className="w-4 h-4" />
+      <div className="flex items-center gap-2 px-3 py-2.5 border-b border-border shrink-0">
+        <button onClick={onConvListOpen} aria-label="Open conversations" className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded-lg hover:bg-secondary/50">
+          <AlignLeft className="w-4 h-4" />
         </button>
-        <div className="flex items-center gap-2 flex-1 min-w-0">
-          {cfg.icon}
-          <div className="min-w-0">
-            <p className="font-bold text-xs truncate">{conversation?.title}</p>
-            <p className="text-[10px] opacity-70">{cfg.tagline}</p>
-          </div>
+        <div className="flex-1 min-w-0 flex items-center gap-1.5">
+          {editingTitle ? (
+            <input
+              ref={titleInputRef}
+              value={titleDraft}
+              onChange={e => setTitleDraft(e.target.value)}
+              onBlur={saveTitleEdit}
+              onKeyDown={e => { if (e.key === "Enter") saveTitleEdit(); if (e.key === "Escape") setEditingTitle(false); }}
+              className="flex-1 text-sm font-semibold bg-transparent border-b border-blue-400 outline-none min-w-0 py-0.5"
+            />
+          ) : (
+            <button
+              onClick={() => { setTitleDraft(convTitle); setEditingTitle(true); }}
+              className="flex-1 text-left text-sm font-semibold truncate hover:text-muted-foreground transition-colors"
+              title={convTitle}
+            >
+              {convTitle}
+            </button>
+          )}
+          {editingTitle && (
+            <button onClick={saveTitleEdit} className="text-emerald-500 shrink-0">
+              <Check className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
-        {streaming && (
-          <div className="flex items-center gap-1 text-[10px] opacity-80">
-            <Loader2 className="w-3 h-3 animate-spin" /> Thinking…
-          </div>
-        )}
+        <button
+          onClick={onNewConversation}
+          aria-label="New conversation"
+          className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded-lg hover:bg-secondary/50"
+        >
+          <Plus className="w-4 h-4" />
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 space-y-3 min-h-0">
-        {conversation?.messages.length === 0 && !streamingText && (
-          <div className="text-center py-6 space-y-2">
-            <div className={cn("w-10 h-10 rounded-full flex items-center justify-center mx-auto text-white", cfg.headerBg)}>
-              {cfg.icon}
-            </div>
-            <p className="text-xs font-medium">{cfg.tagline} ready</p>
-            <p className="text-[11px] text-muted-foreground px-4 leading-relaxed">
-              Ask me about the project data — I have full access to your FMEA, FRACAS reports, life data, and RBD models.
-            </p>
+        {loadingHistory && (
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
           </div>
         )}
 
-        {conversation?.messages.map(msg => (
-          <MessageBubble key={msg.id} role={msg.role} content={msg.content} agentType={agentType} />
-        ))}
+        {!loadingHistory && exchanges.length === 0 && !streaming && (
+          <div className="flex flex-col items-center justify-center h-full min-h-[200px] space-y-3 text-center px-4">
+            <div className="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center">
+              <Bot className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <p className="font-semibold text-sm">Ask ReliAgent anything</p>
+              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                I'll consult the right specialists — Discovery, Analysis, Resolution, and project domain experts — based on your question.
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-1.5 mt-1">
+              {["What are my top risks?", "Interpret the Weibull β", "Draft corrective action for motor bearing"].map(q => (
+                <button
+                  key={q}
+                  onClick={() => { setInput(q); textareaRef.current?.focus(); }}
+                  className="text-[11px] px-2.5 py-1 rounded-full border border-border/60 bg-secondary/30 hover:bg-secondary/60 text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
-        {streamingText && (
-          <MessageBubble role="assistant" content={streamingText} agentType={agentType} streaming />
+        {!loadingHistory && hasEarlier && (
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <div className="h-px flex-1 bg-border/50" />
+              <span className="text-[10px] text-muted-foreground font-mono px-2">
+                {earlierExchanges.length} earlier {earlierExchanges.length === 1 ? "exchange" : "exchanges"}
+              </span>
+              <div className="h-px flex-1 bg-border/50" />
+            </div>
+            <div className="space-y-1.5">
+              {earlierExchanges.map(ex => (
+                <Exchange
+                  key={ex.user.id}
+                  userMsg={ex.user}
+                  assistantMsg={ex.assistant}
+                  expanded={expandedSet.has(ex.user.id)}
+                  onToggle={() => toggleExpand(ex.user.id)}
+                  isLast={false}
+                />
+              ))}
+            </div>
+            {lastExchange && <div className="h-px bg-border/50 my-3" />}
+          </div>
+        )}
+
+        {!loadingHistory && lastExchange && !streaming && (
+          <Exchange
+            key={lastExchange.user.id}
+            userMsg={lastExchange.user}
+            assistantMsg={lastExchange.assistant}
+            expanded={true}
+            onToggle={() => {}}
+            isLast={true}
+          />
+        )}
+
+        {streaming && (
+          <StreamingExchange
+            userMsg={pendingUserMsg}
+            streamContent={streamContent}
+            statusText={statusText}
+          />
         )}
 
         <div ref={bottomRef} />
@@ -385,67 +645,31 @@ function ChatView({
             onChange={e => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             disabled={streaming}
-            placeholder="Ask the agent…  (Enter to send, Shift+Enter for newline)"
+            placeholder={streaming ? "ReliAgent is thinking…" : "Ask about this project…  (Enter to send)"}
             rows={2}
-            className="flex-1 resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 leading-relaxed"
+            className="flex-1 resize-none rounded-xl border border-border/70 bg-background px-3 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-40 leading-relaxed"
           />
-          <Button
-            size="icon"
+          <button
             onClick={sendMessage}
             disabled={!input.trim() || streaming}
-            className={cn("shrink-0 text-white", cfg.headerBg, "hover:opacity-90")}
+            aria-label="Send message"
+            className="shrink-0 w-9 h-9 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors"
           >
-            {streaming ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-          </Button>
+            {streaming
+              ? <Loader2 className="w-4 h-4 animate-spin" />
+              : <Send className="w-4 h-4" />
+            }
+          </button>
         </div>
-        <p className="text-[10px] text-muted-foreground mt-1.5 text-center">
-          ReliAgent reasons over your live project data — FMEA, FRACAS, Life Data, RBD
+        <p className="text-[10px] text-muted-foreground mt-2 text-center">
+          ReliAgent reasons over your live FMEA · FRACAS · Life Data · RBD
         </p>
       </div>
     </div>
   );
 }
 
-function MessageBubble({ role, content, agentType, streaming }: {
-  role: "user" | "assistant";
-  content: string;
-  agentType: AgentType;
-  streaming?: boolean;
-}) {
-  const cfg = AGENT_CONFIG[agentType];
-
-  if (role === "user") {
-    return (
-      <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-xl rounded-br-sm bg-primary text-primary-foreground px-3 py-2.5 text-sm leading-relaxed">
-          {content}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex gap-2 items-start">
-      <div className={cn("w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0 mt-0.5", cfg.headerBg)}>
-        <div className="w-3.5 h-3.5">{cfg.icon}</div>
-      </div>
-      <div className={cn(
-        "flex-1 min-w-0 rounded-xl rounded-tl-sm border-2 px-3 py-2.5 text-sm",
-        cfg.borderColor,
-        "bg-card"
-      )}>
-        <div className="prose prose-sm dark:prose-invert max-w-none prose-p:my-1 prose-headings:my-2 prose-li:my-0.5 prose-table:text-xs">
-          <ReactMarkdown>{content}</ReactMarkdown>
-        </div>
-        {streaming && (
-          <span className="inline-block w-1.5 h-3.5 bg-current opacity-70 animate-pulse ml-0.5 align-middle" />
-        )}
-      </div>
-    </div>
-  );
-}
-
-type PanelView = "agent-select" | "conv-list" | "chat";
+// ─── Main Panel ───────────────────────────────────────────────────────────────
 
 interface ReliAgentPanelProps {
   projectId: number;
@@ -454,49 +678,52 @@ interface ReliAgentPanelProps {
 }
 
 export function ReliAgentPanel({ projectId, isOpen, onClose }: ReliAgentPanelProps) {
-  const [view, setView] = useState<PanelView>("agent-select");
-  const [selectedAgent, setSelectedAgent] = useState<AgentType>("discovery");
-  const [selectedConvId, setSelectedConvId] = useState<number | null>(null);
+  const [currentConvId, setCurrentConvId] = useState<number | null>(null);
+  const [currentConvTitle, setCurrentConvTitle] = useState("ReliAgent");
+  const [showConvList, setShowConvList] = useState(false);
+  const [initialized, setInitialized] = useState(false);
 
-  const selectAgent = (type: AgentType) => {
-    setSelectedAgent(type);
-    setView("conv-list");
-  };
+  const handleConvCreated = useCallback((conv: ConvMeta) => {
+    setCurrentConvId(conv.id);
+    setCurrentConvTitle(conv.title);
+  }, []);
 
-  const selectConv = (conv: Conversation) => {
-    setSelectedConvId(conv.id);
-    setView("chat");
-  };
+  const handleSelectConv = useCallback((conv: ConvMeta) => {
+    setCurrentConvId(conv.id);
+    setCurrentConvTitle(conv.title);
+  }, []);
 
-  const startNewConversation = async () => {
-    try {
-      const conv = await apiPost<Conversation>("/anthropic/conversations", {
-        title: `${AGENT_CONFIG[selectedAgent].tagline} — ${new Date().toLocaleDateString()}`,
-        agentType: selectedAgent,
-        projectId,
-      });
-      setSelectedConvId(conv.id);
-      setView("chat");
-    } catch (err) {
-      console.error("Failed to create conversation:", err);
+  const handleNewConversation = useCallback(() => {
+    setCurrentConvId(null);
+    setCurrentConvTitle("New conversation");
+    setShowConvList(false);
+  }, []);
+
+  const handleTitleUpdate = useCallback((title: string) => {
+    setCurrentConvTitle(title);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen && !initialized) {
+      setInitialized(true);
+      apiGet<ConvMeta[]>(`/anthropic/conversations?projectId=${projectId}`)
+        .then(convs => {
+          if (convs.length > 0) {
+            setCurrentConvId(convs[0].id);
+            setCurrentConvTitle(convs[0].title);
+          } else {
+            setCurrentConvTitle("New conversation");
+          }
+        })
+        .catch(console.error);
     }
-  };
-
-  const backToList = () => {
-    setSelectedConvId(null);
-    setView("conv-list");
-  };
-
-  const backToAgentSelect = () => {
-    setSelectedConvId(null);
-    setView("agent-select");
-  };
+  }, [isOpen, initialized, projectId]);
 
   return (
     <>
       <div
         className={cn(
-          "fixed inset-0 z-40 bg-black/40 transition-opacity duration-300",
+          "fixed inset-0 z-40 bg-black/30 backdrop-blur-[1px] transition-opacity duration-300",
           isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
         )}
         onClick={onClose}
@@ -504,67 +731,68 @@ export function ReliAgentPanel({ projectId, isOpen, onClose }: ReliAgentPanelPro
 
       <div
         className={cn(
-          "fixed right-0 top-0 h-full w-full sm:w-[420px] z-50 bg-background border-l border-border shadow-2xl flex flex-col transition-transform duration-300 ease-in-out",
+          "fixed right-0 top-0 h-full w-full sm:w-[420px] z-50 bg-background border-l border-border shadow-2xl flex flex-col transition-transform duration-300 ease-out",
           isOpen ? "translate-x-0" : "translate-x-full"
         )}
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center">
-              <Bot className="w-4 h-4 text-white" />
-            </div>
-            <div>
-              <p className="font-bold text-sm">ReliAgent</p>
-              <p className="text-[10px] text-muted-foreground font-mono">AI Reliability Engineering Agent</p>
-            </div>
+        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-border shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
+            <Bot className="w-4 h-4 text-white" />
           </div>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
-            <X className="w-5 h-5" />
+          <span className="font-bold text-sm">ReliAgent</span>
+          <div className="flex-1" />
+          <button
+            onClick={onClose}
+            aria-label="Close ReliAgent"
+            className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded-lg hover:bg-secondary/50"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-hidden">
-          {view === "agent-select" && (
-            <div className="h-full overflow-y-auto">
-              <AgentSelector onSelect={selectAgent} />
-            </div>
-          )}
-          {view === "conv-list" && (
-            <ConversationList
-              projectId={projectId}
-              agentType={selectedAgent}
-              onSelect={selectConv}
-              onNew={startNewConversation}
-              onBack={backToAgentSelect}
-            />
-          )}
-          {view === "chat" && selectedConvId && (
-            <ChatView
-              conversationId={selectedConvId}
-              agentType={selectedAgent}
-              onBack={backToList}
-            />
-          )}
+        <div className="relative flex-1 min-h-0">
+          <ChatView
+            projectId={projectId}
+            convId={currentConvId}
+            convTitle={currentConvTitle}
+            onTitleUpdate={handleTitleUpdate}
+            onConvListOpen={() => setShowConvList(true)}
+            onNewConversation={handleNewConversation}
+            onConvCreated={handleConvCreated}
+          />
+
+          <div
+            className={cn(
+              "absolute inset-0 transition-transform duration-300 ease-out",
+              showConvList ? "translate-x-0" : "translate-x-full"
+            )}
+          >
+            {showConvList && (
+              <ConversationListOverlay
+                projectId={projectId}
+                currentId={currentConvId}
+                onSelect={handleSelectConv}
+                onNew={handleNewConversation}
+                onClose={() => setShowConvList(false)}
+              />
+            )}
+          </div>
         </div>
       </div>
     </>
   );
 }
 
-export function ReliAgentButton({ onClick, hasConversations }: {
-  onClick: () => void;
-  hasConversations?: boolean;
-}) {
+// ─── Floating Trigger Button ──────────────────────────────────────────────────
+
+export function ReliAgentButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="fixed bottom-6 right-6 z-30 flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white rounded-full px-4 py-3 shadow-xl transition-all hover:shadow-2xl hover:scale-105 active:scale-95"
+      className="fixed bottom-6 right-6 z-30 flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white rounded-full px-4 py-3 shadow-xl transition-all duration-200 hover:shadow-2xl hover:scale-105 active:scale-95"
     >
       <Bot className="w-5 h-5" />
       <span className="font-semibold text-sm">ReliAgent</span>
-      {hasConversations && (
-        <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-      )}
     </button>
   );
 }
