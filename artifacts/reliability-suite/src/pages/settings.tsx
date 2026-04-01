@@ -84,35 +84,147 @@ const MODULES: Module[] = [
     ],
   },
   {
-    name: "AI Failure Mode Suggestions",
-    phase: 2,
+    name: "FTA — Fault Tree Analysis",
+    phase: 1,
     requirements: [
-      { title: "LLM-powered FMEA pre-fill", description: "Suggest failure modes based on component type and system description", status: "planned" },
-      { title: "Historical pattern matching", description: "Surface similar failures from existing FRACAS history", status: "planned" },
+      { title: "Top event probability calculation", description: "Boolean cut-set reduction with AND/OR gate support", status: "done" },
+      { title: "Birnbaum importance per basic event", description: "Ranked importance table showing each event's contribution to top-event probability", status: "done" },
+      { title: "Interactive parameter inputs", description: "Named basic events with individual failure probability inputs", status: "done" },
     ],
   },
   {
-    name: "Auto Distribution Selection",
+    name: "S-N Curve (Fatigue)",
+    phase: 1,
+    requirements: [
+      { title: "Wöhler S-N log-log chart", description: "Stress amplitude vs. cycles to failure plot with fitted curve overlay", status: "done" },
+      { title: "MaxLikeFull fitting via pylife", description: "Bosch Research pylife MLE fitting with fracture / run-out data support", status: "done" },
+      { title: "Endurance limit & slope parameters", description: "Extracted Sd, ND, k with confidence region shading", status: "done" },
+    ],
+  },
+  {
+    name: "Stress-Strength Analysis",
+    phase: 1,
+    requirements: [
+      { title: "Failure probability calculation", description: "Numerical integration of P(Stress > Strength) for Normal and Lognormal distributions", status: "done" },
+      { title: "Interference area chart", description: "Recharts AreaChart with gradient fills (amber = stress, emerald = strength) and dashed interference lines", status: "done" },
+      { title: "Safety margin and reliability output", description: "z-score, safety margin, and resulting reliability at a glance", status: "done" },
+    ],
+  },
+  {
+    name: "ALT — Accelerated Life Testing",
+    phase: 1,
+    requirements: [
+      { title: "Arrhenius & Inverse Power Law models", description: "Model selector with Eₐ (Arrhenius) or power-law n (IPL) parameter input", status: "done" },
+      { title: "Acceleration factor & projected MTBF", description: "AF, test-to-use ratio, projected field MTBF with 90% chi-squared confidence bounds", status: "done" },
+      { title: "AF vs. stress curve", description: "Recharts LineChart showing acceleration factor across the stress range with test/use reference lines", status: "done" },
+      { title: "IPL presets", description: "One-click presets for vibration (n≈4) and voltage (n≈9)", status: "done" },
+    ],
+  },
+  {
+    name: "HALT — Highly Accelerated Life Testing",
+    phase: 1,
+    requirements: [
+      { title: "Step-stress test builder", description: "Structured step-stress test log: temperature steps, vibration steps, combined stress", status: "done" },
+      { title: "Failure capture form", description: "Per-step failure logging with component, symptom, and corrective action fields", status: "done" },
+      { title: "Client-side only (no DB)", description: "Session-based tool — no data persistence required for this exploratory test type", status: "done" },
+    ],
+  },
+  {
+    name: "MEOST — Multi-Environment Over Stress Testing",
+    phase: 1,
+    requirements: [
+      { title: "Multi-axis stress matrix", description: "Temperature, vibration, humidity, voltage combined stress entry table", status: "done" },
+      { title: "Failure mode capture per stress combination", description: "Per-cell failure logging with severity and corrective action tracking", status: "done" },
+      { title: "Client-side only (no DB)", description: "Session-based tool for design-phase stress exploration", status: "done" },
+    ],
+  },
+  {
+    name: "Reliability Prediction",
+    phase: 1,
+    requirements: [
+      { title: "Parts-count MTBF prediction", description: "MIL-HDBK-217 style parts-count method with category, quality, and environment factors", status: "done" },
+      { title: "Part category & factor tables", description: "Server-side factor tables via GET /calc/reliability-prediction/categories", status: "done" },
+      { title: "System MTBF and failure rate output", description: "Aggregated system λ and MTBF from all entered parts", status: "done" },
+    ],
+  },
+  {
+    name: "Reliability Growth (Crow-AMSAA)",
+    phase: 1,
+    requirements: [
+      { title: "MLE β & λ estimation", description: "Crow-AMSAA power law MLE from cumulative failure data", status: "done" },
+      { title: "MTBF instantaneous & projection", description: "Current instantaneous MTBF and projected MTBF at a future test time or failure count", status: "done" },
+      { title: "Cumulative failures vs. time chart", description: "Recharts LineChart with actual data points and fitted growth curve", status: "done" },
+    ],
+  },
+  {
+    name: "Reliability Demo",
+    phase: 1,
+    requirements: [
+      { title: "Time-terminated test planning (χ²)", description: "Required test time for zero-failure demonstration at confidence level C", status: "done" },
+      { title: "Binomial sample size calculation", description: "Sample size for success-run testing at given confidence and reliability target", status: "done" },
+      { title: "Sequential SPRT boundaries", description: "Accept/reject/continue decision boundaries for sequential probability ratio test", status: "done" },
+    ],
+  },
+  {
+    name: "Risk Matrix",
+    phase: 1,
+    requirements: [
+      { title: "5×5 severity × likelihood grid", description: "Color-coded risk matrix (green / amber / red) with interactive cell highlighting", status: "done" },
+      { title: "Risk item management", description: "Add and track risk items plotted as dots on the matrix with label and description", status: "done" },
+    ],
+  },
+  {
+    name: "Maintainability",
+    phase: 1,
+    requirements: [
+      { title: "System MTBF, MTTR & availability", description: "Aggregated system metrics from per-component failure rates and repair times", status: "done" },
+      { title: "Component contribution bar chart", description: "Recharts BarChart with 3-tab view: failure contribution %, MTBF, and availability %", status: "done" },
+      { title: "Inherent availability", description: "Ai = MTBF / (MTBF + MTTR) with per-component breakdown table", status: "done" },
+    ],
+  },
+  {
+    name: "ReliAgent — AI Orchestrator",
     phase: 2,
     requirements: [
-      { title: "AI best-fit recommendation", description: "Automatically recommend the best distribution based on uploaded data", status: "planned" },
-      { title: "Goodness-of-fit scoring", description: "Rank distributions by AIC / BIC and present with confidence indicators", status: "planned" },
+      { title: "Single-entry-point AI assistant", description: "One chat interface per project — engineer talks to ReliAgent, which internally coordinates Discovery, Analysis, and Resolution specialists", status: "done" },
+      { title: "Orchestrator with embedded specialists", description: "Single Claude API call with all specialist knowledge in the system prompt — no multi-call latency. Response includes <agents> attribution tag parsed into colored badges", status: "done" },
+      { title: "Project-specific domain experts", description: "Auto-extracts unique systems from FMEA/FRACAS data and adds them as domain experts (e.g., domain:Motor, domain:Pump) — adapts per project", status: "done" },
+      { title: "Live project context injection", description: "Pulls FMEA failure modes, FRACAS reports, life data results, and RBD system reliability into every conversation as structured markdown context", status: "done" },
+      { title: "Replit-style chat UX", description: "Most recent conversation shown on open, earlier exchanges collapse to preview, conversation list overlay, inline title editing, auto-title from first message", status: "done" },
+      { title: "Smart scroll during streaming", description: "Auto-scrolls only when user is within 120px of bottom; 'New content below' pill appears if user scrolls up to read mid-stream", status: "done" },
+      { title: "SSE streaming with status events", description: "Server-Sent Events: status → content tokens → title_update → done. Client uses fetch + ReadableStream (not EventSource)", status: "done" },
     ],
   },
   {
     name: "Natural Language Query",
     phase: 2,
     requirements: [
-      { title: "Plain-English reliability queries", description: "Ask questions about life data, FMEA, and FRACAS in natural language", status: "planned" },
-      { title: "Query-to-chart conversion", description: "Auto-generate charts and tables from NL prompts", status: "planned" },
+      { title: "Plain-English reliability queries", description: "Ask questions about life data, FMEA, and FRACAS in natural language — handled by ReliAgent", status: "done" },
+      { title: "Query-to-insight conversion", description: "ReliAgent interprets project data and surfaces quantitative insights (Weibull β, RPN rankings, corrective action status)", status: "done" },
     ],
   },
   {
     name: "Root Cause Analysis AI",
     phase: 2,
     requirements: [
-      { title: "Automated RCA from FRACAS patterns", description: "Identify recurring root causes across failure reports", status: "planned" },
-      { title: "RCA report generation", description: "Draft corrective action reports with AI-written summaries", status: "planned" },
+      { title: "Automated RCA from FRACAS patterns", description: "ReliAgent Resolution specialist identifies recurring root causes across failure reports", status: "done" },
+      { title: "Corrective action drafting", description: "ReliAgent drafts corrective actions anchored to root cause — material change, geometry, process parameter, supplier qualification", status: "done" },
+    ],
+  },
+  {
+    name: "AI Failure Mode Suggestions",
+    phase: 2,
+    requirements: [
+      { title: "LLM-powered FMEA guidance", description: "ReliAgent Discovery specialist surfaces FMEA coverage gaps and suggests unmitigated failure modes", status: "done" },
+      { title: "Historical pattern matching", description: "ReliAgent cross-references FRACAS history to flag failure modes with field precedent", status: "done" },
+    ],
+  },
+  {
+    name: "Auto Distribution Selection",
+    phase: 2,
+    requirements: [
+      { title: "AI best-fit recommendation", description: "ReliAgent Analysis specialist recommends the best distribution and explains the physical meaning of β, η, σ parameters", status: "done" },
+      { title: "Goodness-of-fit interpretation", description: "Agent explains AIC/BIC scores and data quality warnings (n < 6, β < 0.5, β > 4) in plain language", status: "done" },
     ],
   },
   {
@@ -145,14 +257,6 @@ const MODULES: Module[] = [
     requirements: [
       { title: "AI-weighted criticality scoring", description: "Context-aware RPN adjustments beyond the standard formula", status: "planned" },
       { title: "Prioritization recommendations", description: "Ranked action list with AI reasoning for each suggestion", status: "planned" },
-    ],
-  },
-  {
-    name: "Reliability Copilot",
-    phase: 2,
-    requirements: [
-      { title: "In-app AI assistant", description: "Chat-based guidance for any module in the application", status: "planned" },
-      { title: "Contextual help & interpretation", description: "Explain results, suggest next steps, and answer domain questions", status: "planned" },
     ],
   },
   {
@@ -352,9 +456,11 @@ function AppSettingsTab() {
         <div className="space-y-3 font-mono text-sm">
           {[
             { label: "Version", value: "1.0.0-beta" },
-            { label: "Build", value: "Phase 1 Complete" },
-            { label: "Modules", value: "Life Data · RBD · FMEA · FRACAS" },
-            { label: "Standard", value: "MIL-STD-1629A · IEC 60812" },
+            { label: "Build", value: "Phase 1 + ReliAgent Live" },
+            { label: "Core Tools", value: "Life Data · RBD · FMEA · FRACAS · FTA · ALT · HALT · MEOST" },
+            { label: "Calc Tools", value: "Reliability Prediction · Growth · Demo · Stress-Strength · S-N Curve · Maintainability" },
+            { label: "AI", value: "ReliAgent Orchestrator (Claude)" },
+            { label: "Standard", value: "MIL-STD-1629A · IEC 60812 · MIL-HDBK-217" },
           ].map(({ label, value }) => (
             <div key={label} className="flex items-center justify-between py-2 border-b border-border/40 last:border-0">
               <span className="text-muted-foreground text-xs uppercase tracking-wider">{label}</span>
@@ -435,8 +541,8 @@ function ArchitectureTab() {
         <ArchBox
           icon={<Server className="w-5 h-5 text-blue-500" />}
           title="Express API Server"
-          subtitle="Node.js REST API server. Mounts all routes under /api. Validates requests with Zod, enforces CORS, and coordinates between the database and the Python compute engine. Will host LangGraph orchestration for ReliAgent."
-          pills={["Express 5", "TypeScript", "Zod", "Drizzle ORM", "LangGraph (Phase 2)", "Port 8080"]}
+          subtitle="Node.js REST API server. Mounts all routes under /api. Validates requests with Zod, enforces CORS, and coordinates between the database and the Python compute engine. Hosts ReliAgent AI orchestration via Anthropic Claude with SSE streaming."
+          pills={["Express 5", "TypeScript", "Zod", "Drizzle ORM", "ReliAgent", "Anthropic Claude", "Port 8080"]}
           color="border-blue-200 bg-blue-50/40 dark:border-blue-500/20 dark:bg-blue-500/5"
         />
 
@@ -718,9 +824,9 @@ function MultiAgentTab() {
 
       <ArchBox
         icon={<Brain className="w-5 h-5 text-rose-500" />}
-        title="LangGraph Master Orchestrator"
-        subtitle="Receives every engineer message, classifies intent, and activates the appropriate mission agent. Maintains persistent program memory via PostgreSQL checkpointing — so context from week 1 of a product program is available in week 52. Manages all human-in-the-loop interrupt nodes and maintains the immutable audit trail."
-        pills={["LangGraph", "Intent classification", "Interrupt nodes", "PostgreSQL checkpointer", "SSE streaming", "Audit log"]}
+        title="ReliAgent Orchestrator (Live)"
+        subtitle="Receives every engineer message and responds as a single Claude call with all specialist knowledge embedded in the system prompt — Discovery, Analysis, and Resolution expertise plus project-specific domain experts (e.g. Motor, Pump) extracted live from FMEA/FRACAS data. Response begins with an <agents> tag parsed into colored attribution badges. Conversations and messages persisted in PostgreSQL."
+        pills={["Anthropic Claude", "Single-call orchestrator", "SSE streaming", "Project context injection", "Domain expert extraction", "PostgreSQL persistence"]}
         color="border-rose-200 bg-rose-50/40 dark:border-rose-500/20 dark:bg-rose-500/5"
       />
 
@@ -863,7 +969,7 @@ const GUARDRAIL_SECTIONS: GuardrailSection[] = [
     items: [
       { name: "Two-key approval for critical decisions", detail: "Any AI suggestion that modifies FMEA S/O/D scores above 7, changes a B10 life estimate by > 20%, or closes a FRACAS corrective action requires approval from two named engineers." },
       { name: "Draft-only AI outputs", detail: "AI-generated FMEA rows, RCA summaries, and reliability reports are always created in 'draft' state. They appear with a blue AI-generated banner until an engineer explicitly approves them." },
-      { name: "Escalation interrupt nodes", detail: "LangGraph interrupt nodes pause agent execution at defined checkpoints. The agent cannot proceed to the next step until the engineer responds to the escalation prompt." },
+      { name: "Escalation interrupt nodes", detail: "ReliAgent pauses at defined checkpoints (severity ≥ 8 failure modes, B10 life < 80% of target, corrective actions open > 30 days) and presents an explicit prompt before taking further action. The engineer must respond before the agent continues." },
       { name: "Reject and explain", detail: "Engineers can reject any AI suggestion. The rejection is logged with the engineer's reason. After 3 rejections of the same suggestion type, the agent adjusts its approach and notifies the engineer." },
     ],
   },

@@ -145,6 +145,7 @@ ReliAgent is a single-entry-point AI reliability engineering assistant. The engi
 - Conversation auto-titled from first 60 chars of first user message
 - `title_update` SSE event updates title in real-time after first message
 - Quick-start chips in empty state: "What are my top risks?", "Interpret the Weibull β", etc.
+- **Smart scroll**: auto-scrolls only when user is within 120px of the bottom (`isNearBottomRef`); if user scrolls up to read during streaming, scrolling stops and a "New content below" pill button appears — clicking it jumps back to the bottom and resumes following
 
 **SSE Event Protocol:**
 ```
