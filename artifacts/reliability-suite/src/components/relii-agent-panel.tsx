@@ -366,8 +366,11 @@ function ChatView({
   const [titleDraft, setTitleDraft] = useState("");
 
   const bottomRef = useRef<HTMLDivElement>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const isNearBottomRef = useRef(true);
+  const [showScrollBtn, setShowScrollBtn] = useState(false);
 
   const loadHistory = useCallback(async (id: number) => {
     setLoadingHistory(true);
@@ -390,9 +393,44 @@ function ChatView({
     setExpandedSet(new Set());
   }, [convId, loadHistory]);
 
+  const scrollToBottom = useCallback((instant = false) => {
+    bottomRef.current?.scrollIntoView({ behavior: instant ? "instant" : "smooth" });
+    isNearBottomRef.current = true;
+    setShowScrollBtn(false);
+  }, []);
+
+  const handleScroll = useCallback(() => {
+    const el = scrollAreaRef.current;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+    isNearBottomRef.current = nearBottom;
+    setShowScrollBtn(!nearBottom && streaming);
+  }, [streaming]);
+
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [history, streamContent, streaming]);
+    const el = scrollAreaRef.current;
+    if (!el) return;
+    el.addEventListener("scroll", handleScroll, { passive: true });
+    return () => el.removeEventListener("scroll", handleScroll);
+  }, [handleScroll]);
+
+  useEffect(() => {
+    if (!streaming) {
+      setShowScrollBtn(false);
+      return;
+    }
+    setShowScrollBtn(!isNearBottomRef.current);
+  }, [streaming]);
+
+  useEffect(() => {
+    if (isNearBottomRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [streamContent]);
+
+  useEffect(() => {
+    scrollToBottom(true);
+  }, [history.length, scrollToBottom]);
 
   useEffect(() => {
     if (editingTitle && titleInputRef.current) {
@@ -433,6 +471,8 @@ function ChatView({
     setStreamContent("");
     setStatusText("Analyzing your question…");
     setPendingUserMsg(msgContent);
+    isNearBottomRef.current = true;
+    setTimeout(() => scrollToBottom(true), 0);
 
     let activeConvId = convId;
 
@@ -558,7 +598,17 @@ function ChatView({
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-3 min-h-0">
+      <div className="flex-1 relative min-h-0">
+      {showScrollBtn && (
+        <button
+          onClick={() => scrollToBottom()}
+          className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-600 text-white text-xs font-medium shadow-lg hover:bg-blue-700 transition-colors"
+        >
+          <ChevronDown className="w-3.5 h-3.5" />
+          New content below
+        </button>
+      )}
+      <div ref={scrollAreaRef} className="h-full overflow-y-auto p-3 space-y-3">
         {loadingHistory && (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
@@ -635,6 +685,7 @@ function ChatView({
         )}
 
         <div ref={bottomRef} />
+      </div>
       </div>
 
       <div className="p-3 border-t border-border shrink-0">
