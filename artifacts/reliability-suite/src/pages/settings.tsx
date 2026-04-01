@@ -8,10 +8,11 @@ import {
   Moon, Sun, Info, Database, Server, Globe, Cpu, GitBranch,
   Shield, AlertTriangle, Eye, Lock, Activity, Users, BookOpen,
   Zap, ArrowRight, ArrowDown, Network, Bot, Brain, Layers,
-  FlaskConical, FileText, RefreshCw, Code2, Copy, Check
+  FlaskConical, FileText, RefreshCw, Code2, Copy, Check,
+  Upload, Trash2, ToggleLeft, ToggleRight, X
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useTheme } from "@/hooks/useTheme";
 
 type Status = "done" | "planned" | "in-progress";
@@ -1261,6 +1262,23 @@ interface MemStats {
   byProject: { projectId: number; conversations: number }[];
 }
 
+interface KnowledgeDocSummary {
+  id: number;
+  title: string;
+  filename: string;
+  fileType: string;
+  projectId: number | null;
+  isActive: boolean;
+  fileSizeBytes: number;
+  createdAt: string;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 function PromptsTab() {
   const [configs, setConfigs] = useState<AgentConfigRow[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -1273,6 +1291,12 @@ function PromptsTab() {
   const [loadingStats, setLoadingStats] = useState(true);
   const [clearing, setClearing] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+
+  const [globalDocs, setGlobalDocs] = useState<KnowledgeDocSummary[]>([]);
+  const [loadingDocs, setLoadingDocs] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const globalFileRef = useRef<HTMLInputElement>(null);
 
   const fetchConfigs = useCallback(async () => {
     setLoadingConfigs(true);
@@ -1298,10 +1322,57 @@ function PromptsTab() {
     }
   }, []);
 
+  const fetchGlobalDocs = useCallback(async () => {
+    setLoadingDocs(true);
+    try {
+      const res = await fetch(`${API_BASE}/knowledge-docs?scope=global`);
+      setGlobalDocs(await res.json());
+    } finally {
+      setLoadingDocs(false);
+    }
+  }, []);
+
+  const handleGlobalUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`${API_BASE}/knowledge-docs/upload`, { method: "POST", body: fd });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "Upload failed");
+      }
+      await fetchGlobalDocs();
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDeleteGlobalDoc = async (id: number) => {
+    await fetch(`${API_BASE}/knowledge-docs/${id}`, { method: "DELETE" });
+    setGlobalDocs(d => d.filter(doc => doc.id !== id));
+  };
+
+  const handleToggleGlobalDoc = async (id: number, isActive: boolean) => {
+    await fetch(`${API_BASE}/knowledge-docs/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive }),
+    });
+    setGlobalDocs(d => d.map(doc => doc.id === id ? { ...doc, isActive } : doc));
+  };
+
   useEffect(() => {
     fetchConfigs();
     fetchStats();
-  }, [fetchConfigs, fetchStats]);
+    fetchGlobalDocs();
+  }, [fetchConfigs, fetchStats, fetchGlobalDocs]);
 
   const handleSave = async (agentType: string) => {
     setSaving(s => ({ ...s, [agentType]: true }));
@@ -1561,6 +1632,103 @@ function PromptsTab() {
             </p>
           )}
         </Card>
+      </div>
+
+      <div className="border-t border-border/40" />
+
+      {/* ── Agent Knowledge Base ── */}
+      <div>
+        <div className="flex items-start justify-between gap-4 mb-1">
+          <div>
+            <h2 className="text-xl font-bold">Agent Knowledge Base</h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              Documents uploaded here are injected into ReliAgent's context on every conversation, across all projects. Use this for standards (MIL-HDBK-217, IEC 60812), company design guidelines, or reference material that should always be available.
+            </p>
+          </div>
+          <div className="shrink-0">
+            <input
+              ref={globalFileRef}
+              type="file"
+              accept=".pdf,.docx,.txt"
+              className="hidden"
+              onChange={handleGlobalUpload}
+            />
+            <button
+              onClick={() => globalFileRef.current?.click()}
+              disabled={uploading}
+              className={cn(
+                "flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors",
+                uploading
+                  ? "opacity-50 cursor-not-allowed bg-muted border-border text-muted-foreground"
+                  : "bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20"
+              )}
+            >
+              {uploading ? (
+                <><RefreshCw className="w-3 h-3 animate-spin" /> Uploading…</>
+              ) : (
+                <><Upload className="w-3 h-3" /> Upload document</>
+              )}
+            </button>
+          </div>
+        </div>
+
+        <p className="text-xs text-muted-foreground font-mono mb-4">PDF · DOCX · TXT · max 25 MB</p>
+
+        {uploadError && (
+          <div className="flex items-center gap-2 mb-3 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            <span className="flex-1">{uploadError}</span>
+            <button onClick={() => setUploadError(null)}><X className="w-3.5 h-3.5" /></button>
+          </div>
+        )}
+
+        <Card className="divide-y divide-border/40">
+          {loadingDocs ? (
+            <div className="flex items-center gap-2 px-4 py-5 text-sm text-muted-foreground">
+              <RefreshCw className="w-4 h-4 animate-spin" /> Loading documents…
+            </div>
+          ) : globalDocs.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 px-4 py-8 text-center">
+              <FileText className="w-8 h-8 text-muted-foreground/30" />
+              <p className="text-sm text-muted-foreground">No global knowledge documents yet.</p>
+              <p className="text-xs text-muted-foreground/60">Upload a PDF or DOCX to give all agents shared reference material.</p>
+            </div>
+          ) : (
+            globalDocs.map(doc => (
+              <div key={doc.id} className="flex items-center gap-3 px-4 py-3">
+                <FileText className="w-4 h-4 text-blue-400 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{doc.title}</p>
+                  <p className="text-xs text-muted-foreground font-mono">
+                    {doc.filename} · {formatBytes(doc.fileSizeBytes)} · {doc.fileType.toUpperCase()}
+                  </p>
+                </div>
+                <button
+                  onClick={() => handleToggleGlobalDoc(doc.id, !doc.isActive)}
+                  title={doc.isActive ? "Disable (exclude from prompts)" : "Enable (include in prompts)"}
+                  className="text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  {doc.isActive
+                    ? <ToggleRight className="w-5 h-5 text-blue-500" />
+                    : <ToggleLeft className="w-5 h-5" />}
+                </button>
+                <button
+                  onClick={() => handleDeleteGlobalDoc(doc.id)}
+                  className="text-muted-foreground hover:text-red-500 transition-colors"
+                  title="Delete document"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))
+          )}
+        </Card>
+
+        {globalDocs.length > 0 && (
+          <p className="text-xs text-muted-foreground mt-2 font-mono">
+            {globalDocs.filter(d => d.isActive).length} of {globalDocs.length} active — toggle to include/exclude from prompts without deleting
+          </p>
+        )}
       </div>
 
       <div className="border-t border-border/40" />

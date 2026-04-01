@@ -7,3 +7,4 @@ export * from "./sn_analysis";
 export * from "./conversations";
 export * from "./messages";
 export * from "./agent_configs";
+export * from "./knowledge_docs";

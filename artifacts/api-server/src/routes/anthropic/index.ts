@@ -1,10 +1,27 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { conversations, messages, agentConfigsTable, DEFAULT_AGENT_CONFIGS } from "@workspace/db/schema";
-import { eq, desc, count, sql } from "drizzle-orm";
+import { conversations, messages, agentConfigsTable, DEFAULT_AGENT_CONFIGS, knowledgeDocsTable } from "@workspace/db/schema";
+import { eq, desc, count, sql, isNull, or, and } from "drizzle-orm";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { buildOrchestratorSystemPrompt, buildSystemPrompt, type AgentType, type SpecialistConfig } from "./agent-prompts.js";
 import { buildProjectContext, getProjectSystems } from "./project-context.js";
+
+function buildDocsSection(
+  globalDocs: { title: string; extractedText: string }[],
+  projectDocs: { title: string; extractedText: string }[]
+): string {
+  const allDocs = [
+    ...globalDocs.map(d => ({ ...d, scope: "Agent Knowledge Base" })),
+    ...projectDocs.map(d => ({ ...d, scope: "Project Documents" })),
+  ];
+  if (allDocs.length === 0) return "";
+
+  const sections = allDocs
+    .map(d => `### [${d.scope}] ${d.title}\n\n${d.extractedText.trim()}`)
+    .join("\n\n---\n\n");
+
+  return `\n\n## Reference Documents\n\nThe following documents have been uploaded as additional knowledge. Use them to inform your analysis, answer questions, and provide more precise guidance.\n\n${sections}`;
+}
 
 async function getSpecialistConfigs(): Promise<SpecialistConfig[]> {
   try {
@@ -169,15 +186,23 @@ router.post("/anthropic/conversations/:id/messages", async (req, res) => {
     const userMessageCount = chatHistory.filter(m => m.role === "user").length;
     const isFirstMessage = userMessageCount === 1;
 
-    const [projectContext, projectSystems, specialistConfigs] = await Promise.all([
+    const [projectContext, projectSystems, specialistConfigs, globalDocs, projectDocs] = await Promise.all([
       buildProjectContext(conv.projectId),
       getProjectSystems(conv.projectId),
       getSpecialistConfigs(),
+      db.select().from(knowledgeDocsTable).where(
+        and(isNull(knowledgeDocsTable.projectId), eq(knowledgeDocsTable.isActive, true))
+      ),
+      db.select().from(knowledgeDocsTable).where(
+        and(eq(knowledgeDocsTable.projectId, conv.projectId), eq(knowledgeDocsTable.isActive, true))
+      ),
     ]);
 
+    const docsSection = buildDocsSection(globalDocs, projectDocs);
+
     const systemPrompt = conv.agentType === "orchestrator"
-      ? buildOrchestratorSystemPrompt(projectContext, projectSystems, specialistConfigs)
-      : buildSystemPrompt(conv.agentType as AgentType, projectContext);
+      ? buildOrchestratorSystemPrompt(projectContext, projectSystems, specialistConfigs) + docsSection
+      : buildSystemPrompt(conv.agentType as AgentType, projectContext) + docsSection;
 
     const chatMessages = chatHistory.map(m => ({
       role: m.role as "user" | "assistant",

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { useRoute, Link, useLocation } from "wouter";
 import { useGetProject, useListLifeDataAnalyses, useListRbdDiagrams, useListFmeaStudies, useListFracasReports } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
@@ -9,10 +9,14 @@ import {
   BarChart3, AlertTriangle, ArrowRight, CheckCircle2, Target, Search,
   Lightbulb, Wrench, FlaskConical, Thermometer, LayoutGrid, Layers,
   GitFork, Sigma, TrendingDown, Zap, TrendingUp,
+  Upload, FileText, Trash2, ToggleLeft, ToggleRight, RefreshCw,
 } from "lucide-react";
+
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ReliAgentPanel, ReliAgentButton } from "@/components/relii-agent-panel";
+
+const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
 
 // ─── DfR Roadmap Data ─────────────────────────────────────────────────────────
 
@@ -200,11 +204,83 @@ function SectionCard({
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
+interface ProjectDocSummary {
+  id: number;
+  title: string;
+  filename: string;
+  fileType: string;
+  isActive: boolean;
+  fileSizeBytes: number;
+  createdAt: string;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export default function ProjectDetail() {
   const [, params] = useRoute("/projects/:id");
   const id = Number(params?.id);
   const [, navigate] = useLocation();
   const [agentPanelOpen, setAgentPanelOpen] = useState(false);
+
+  const [docs, setDocs] = useState<ProjectDocSummary[]>([]);
+  const [loadingDocs, setLoadingDocs] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const fetchDocs = useCallback(async () => {
+    if (!id) return;
+    setLoadingDocs(true);
+    try {
+      const res = await fetch(`${API_BASE}/knowledge-docs?projectId=${id}`);
+      setDocs(await res.json());
+    } finally {
+      setLoadingDocs(false);
+    }
+  }, [id]);
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("projectId", String(id));
+      const res = await fetch(`${API_BASE}/knowledge-docs/upload`, { method: "POST", body: fd });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "Upload failed");
+      }
+      await fetchDocs();
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDelete = async (docId: number) => {
+    await fetch(`${API_BASE}/knowledge-docs/${docId}`, { method: "DELETE" });
+    setDocs(d => d.filter(doc => doc.id !== docId));
+  };
+
+  const handleToggle = async (docId: number, isActive: boolean) => {
+    await fetch(`${API_BASE}/knowledge-docs/${docId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive }),
+    });
+    setDocs(d => d.map(doc => doc.id === docId ? { ...doc, isActive } : doc));
+  };
+
+  useEffect(() => { fetchDocs(); }, [fetchDocs]);
 
   const { data: project, isLoading } = useGetProject(id, { query: { enabled: !!id } });
   const { data: analyses } = useListLifeDataAnalyses({ projectId: id } as any);
@@ -332,6 +408,86 @@ export default function ProjectDetail() {
             </div>
           </Card>
         )}
+
+        {/* ── Project Documents ── */}
+        <Card className="p-4">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <p className="text-sm font-semibold">Project Documents</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Uploaded docs are injected into ReliAgent's context for this project.</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.docx,.txt"
+                className="hidden"
+                onChange={handleUpload}
+              />
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+                className={cn(
+                  "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors",
+                  uploading
+                    ? "opacity-50 cursor-not-allowed bg-muted border-border text-muted-foreground"
+                    : "bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20"
+                )}
+              >
+                {uploading ? (
+                  <><RefreshCw className="w-3 h-3 animate-spin" /> Uploading…</>
+                ) : (
+                  <><Upload className="w-3 h-3" /> Upload</>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {uploadError && (
+            <div className="flex items-center gap-2 mb-3 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400">
+              <AlertTriangle className="w-3 h-3 shrink-0" />
+              <span className="flex-1">{uploadError}</span>
+            </div>
+          )}
+
+          {loadingDocs ? (
+            <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Loading…
+            </div>
+          ) : docs.length === 0 ? (
+            <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground/60 border border-dashed border-border/40 rounded-lg px-3">
+              <FileText className="w-4 h-4 shrink-0" />
+              No documents yet. Upload a spec sheet, test report, or standard to give ReliAgent project-specific context.
+            </div>
+          ) : (
+            <div className="divide-y divide-border/30">
+              {docs.map(doc => (
+                <div key={doc.id} className="flex items-center gap-3 py-2.5">
+                  <FileText className={cn("w-4 h-4 shrink-0", doc.isActive ? "text-blue-400" : "text-muted-foreground/40")} />
+                  <div className="flex-1 min-w-0">
+                    <p className={cn("text-xs font-medium truncate", !doc.isActive && "text-muted-foreground/50")}>{doc.title}</p>
+                    <p className="text-[11px] text-muted-foreground font-mono">{formatBytes(doc.fileSizeBytes)} · {doc.fileType.toUpperCase()}</p>
+                  </div>
+                  <button
+                    onClick={() => handleToggle(doc.id, !doc.isActive)}
+                    title={doc.isActive ? "Disable" : "Enable"}
+                    className="text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    {doc.isActive
+                      ? <ToggleRight className="w-4 h-4 text-blue-500" />
+                      : <ToggleLeft className="w-4 h-4" />}
+                  </button>
+                  <button
+                    onClick={() => handleDelete(doc.id)}
+                    className="text-muted-foreground hover:text-red-500 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
 
         {/* ── Detail Sections ── */}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">

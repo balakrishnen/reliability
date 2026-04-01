@@ -162,6 +162,17 @@ ReliAgent is a single-entry-point AI reliability engineering assistant. The engi
 - `buildOrchestratorSystemPrompt()` accepts `SpecialistConfig[]` — reads from DB each request
 - `GET /api/agent-configs`, `PUT /api/agent-configs/:type`, `POST /api/agent-configs/reset`
 
+**Document Knowledge Base:**
+- `knowledge_docs` table: global docs (projectId=null) apply to all agents/projects; project docs (projectId=N) are injected for that project only
+- Upload endpoint: `POST /api/knowledge-docs/upload` — multer multipart, extracts text via `pdf-parse` (PDF), `mammoth` (DOCX), or raw buffer (TXT); max 25 MB
+- Active docs (global + project) are fetched in parallel with project context on every ReliAgent request and appended as `## Reference Documents` to the system prompt
+- Toggle `isActive` to include/exclude from prompts without deleting
+- Global docs managed from Settings → AI Prompts tab → Agent Knowledge Base section
+- Project docs managed from project detail page → Project Documents card
+- `GET /api/knowledge-docs?scope=global|project&projectId=` — list without extractedText
+- `PATCH /api/knowledge-docs/:id` — update title/isActive
+- `DELETE /api/knowledge-docs/:id` — remove
+
 **Memory Model:**
 - Conversation-scoped only — message history stored per conversation in `messages` table
 - No cross-conversation memory — each new conversation starts fresh

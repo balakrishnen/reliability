@@ -12,6 +12,7 @@ import trainingRouter from "./training";
 import calcRouter from "./calc";
 import anthropicRouter from "./anthropic/index.js";
 import agentConfigsRouter from "./agent-configs.js";
+import knowledgeDocsRouter from "./knowledge-docs.js";
 
 const router: IRouter = Router();
 
@@ -28,5 +29,6 @@ router.use(trainingRouter);
 router.use(calcRouter);
 router.use(anthropicRouter);
 router.use(agentConfigsRouter);
+router.use(knowledgeDocsRouter);
 
 export default router;
