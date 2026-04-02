@@ -368,6 +368,8 @@ function RbdFlowEditor({
     onEdgesChange(changes.filter(c => c.type !== "remove"));
     for (const ch of removes) {
       if (ch.type === "remove") {
+        // Skip temp IDs (those start with "temp-"); only delete real DB IDs
+        if (ch.id.startsWith("temp-")) continue;
         const connId = parseInt(ch.id);
         if (!isNaN(connId)) {
           fetch(`${API_BASE}/rbd/${diagramId}/connections/${connId}`, { method: "DELETE" });
@@ -382,6 +384,18 @@ function RbdFlowEditor({
     const fromBlockId = parseInt(connection.source);
     const toBlockId = parseInt(connection.target);
     if (isNaN(fromBlockId) || isNaN(toBlockId)) return;
+
+    // Optimistically add the edge immediately so existing edges are never lost
+    const tempId = `temp-${fromBlockId}-${toBlockId}-${Date.now()}`;
+    const edgeBase = {
+      source: connection.source,
+      target: connection.target,
+      animated: true,
+      style: { stroke: "#3b82f6", strokeWidth: 2 },
+      markerEnd: { type: MarkerType.ArrowClosed, color: "#3b82f6" },
+    };
+    setEdges(prev => addEdge({ ...edgeBase, id: tempId }, prev));
+
     try {
       const res = await fetch(`${API_BASE}/rbd/${diagramId}/connections`, {
         method: "POST",
@@ -389,16 +403,12 @@ function RbdFlowEditor({
         body: JSON.stringify({ fromBlockId, toBlockId }),
       });
       const conn = await res.json();
-      setEdges(prev => addEdge({
-        id: String(conn.id),
-        source: connection.source,
-        target: connection.target,
-        animated: true,
-        style: { stroke: "#3b82f6", strokeWidth: 2 },
-        markerEnd: { type: MarkerType.ArrowClosed, color: "#3b82f6" },
-      }, prev));
+      // Swap temp ID for the real DB ID
+      setEdges(prev => prev.map(e => e.id === tempId ? { ...e, id: String(conn.id) } : e));
     } catch (e) {
       console.error("Failed to create connection:", e);
+      // Roll back on failure
+      setEdges(prev => prev.filter(e => e.id !== tempId));
     }
   }, [diagramId, setEdges]);
 
