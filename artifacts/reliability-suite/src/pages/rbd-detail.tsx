@@ -1,19 +1,68 @@
-import { useState, useEffect } from "react";
-import { useRoute } from "wouter";
+import { useState, useCallback, useEffect, useRef } from "react";
+import { useRoute, Link } from "wouter";
 import { useGetRbdDiagram } from "@workspace/api-client-react";
-import { useRbdMutations } from "@/hooks/use-rbd";
 import { Layout } from "@/components/layout";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  ReactFlow, ReactFlowProvider, Background, BackgroundVariant,
+  Controls, MiniMap, addEdge, useNodesState, useEdgesState, useReactFlow,
+  Handle, Position, Panel,
+  type Node, type Edge, type Connection, type OnConnect,
+  type NodeProps, type NodeTypes, type NodeChange, type EdgeChange,
+  MarkerType,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import dagre from "@dagrejs/dagre";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
-  ResponsiveContainer, LineChart, Line, ReferenceLine,
+  ResponsiveContainer, LineChart, Line,
 } from "recharts";
-import { Calculator, Save, Plus, Trash2, ArrowLeft } from "lucide-react";
-import { Link } from "wouter";
+import { Calculator, Plus, ArrowLeft, LayoutGrid, Trash2, RefreshCw, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface RbdBlock {
+  id: number;
+  diagramId: number;
+  name: string;
+  blockType: string;
+  reliability: number;
+  failureRate?: number | null;
+  mttf?: number | null;
+  redundancyType?: string | null;
+  kValue?: number | null;
+  positionX: number;
+  positionY: number;
+}
+
+interface RbdConnection {
+  id: number;
+  diagramId: number;
+  fromBlockId: number;
+  toBlockId: number;
+}
+
+interface ComputeResult {
+  systemReliability: number;
+  systemMttf: number;
+  systemFailureRate: number;
+  reliabilityCurve: { time: number; reliability: number }[];
+  importanceRanking: { blockName: string; birnbaumImportance: number }[];
+  weakestBlock: string | null;
+}
+
+type NodeData = {
+  label: string;
+  reliability: number;
+  mttf?: number | null;
+  blockType: string;
+  dbId: number;
+};
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const TOOLTIP_STYLE = {
   backgroundColor: "hsl(var(--card))",
@@ -24,36 +73,6 @@ const TOOLTIP_STYLE = {
 };
 const AXIS_STYLE = { fontSize: 11, fontFamily: "JetBrains Mono", fill: "hsl(var(--muted-foreground))" };
 
-// ─── SVG Block Diagram ───────────────────────────────────────────────────────
-
-interface Block {
-  id?: number;
-  name: string;
-  blockType: string;
-  reliability: number;
-  redundancyType?: string | null;
-}
-
-interface Stage {
-  blocks: Block[];
-}
-
-function groupIntoStages(blocks: Block[]): Stage[] {
-  const stages: Stage[] = [];
-  const comps = blocks.filter(b => b.blockType !== "source" && b.blockType !== "sink");
-  let currentStage: Stage | null = null;
-
-  for (const b of comps) {
-    if (b.redundancyType === "parallel" && currentStage) {
-      currentStage.blocks.push(b);
-    } else {
-      currentStage = { blocks: [b] };
-      stages.push(currentStage);
-    }
-  }
-  return stages;
-}
-
 function getReliabilityColor(r: number): string {
   if (r >= 0.99) return "#22c55e";
   if (r >= 0.95) return "#06b6d4";
@@ -61,409 +80,645 @@ function getReliabilityColor(r: number): string {
   return "#ef4444";
 }
 
-function RbdSvgDiagram({ blocks, results }: { blocks: Block[]; results: any }) {
-  const BW = 140, BH = 52, VG = 14, HG = 90, PAD = 40;
-  const stages = groupIntoStages(blocks);
-
-  if (stages.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-full text-muted-foreground font-mono text-sm border border-dashed border-border/50 rounded-xl">
-        Add blocks to see the diagram
-      </div>
-    );
-  }
-
-  const stageHeights = stages.map(s => s.blocks.length * BH + (s.blocks.length - 1) * VG);
-  const maxH = Math.max(...stageHeights);
-  const svgH = maxH + PAD * 2;
-  const svgW = stages.length * (BW + HG) + HG + PAD * 2;
-
-  const stageXCenters: number[] = stages.map((_, i) => PAD + HG / 2 + i * (BW + HG));
-  const stageYCenters: number[] = stageHeights.map(h => PAD + (maxH - h) / 2);
-
-  return (
-    <svg
-      width="100%"
-      viewBox={`0 0 ${svgW} ${svgH}`}
-      className="w-full"
-      style={{ minHeight: Math.min(svgH, 320) }}
-    >
-      {/* Source dot */}
-      <circle cx={PAD} cy={PAD + maxH / 2} r={10} fill="#3b82f6" />
-      <text x={PAD} y={PAD + maxH / 2 + 25} textAnchor="middle" fill="hsl(var(--muted-foreground))" fontSize={9} fontFamily="JetBrains Mono">IN</text>
-
-      {/* Sink dot */}
-      <circle cx={svgW - PAD} cy={PAD + maxH / 2} r={10} fill="#3b82f6" />
-      <text x={svgW - PAD} y={PAD + maxH / 2 + 25} textAnchor="middle" fill="hsl(var(--muted-foreground))" fontSize={9} fontFamily="JetBrains Mono">OUT</text>
-
-      {stages.map((stage, si) => {
-        const sy = stageYCenters[si];
-        const stageH = stageHeights[si];
-        const stageMidY = PAD + maxH / 2;
-        const blockX = PAD + HG / 2 + si * (BW + HG);
-
-        const prevX = si === 0 ? PAD : stageXCenters[si - 1] + BW / 2;
-        const nextX = si === stages.length - 1 ? svgW - PAD : stageXCenters[si + 1] - BW / 2;
-
-        return (
-          <g key={si}>
-            {stage.blocks.length > 1 && (
-              <line x1={blockX - HG / 3} y1={sy + BH / 2} x2={blockX - HG / 3} y2={sy + stageH - BH / 2} stroke="#3b82f6" strokeWidth={2} />
-            )}
-            {stage.blocks.length > 1 && (
-              <line x1={blockX + BW + HG / 3} y1={sy + BH / 2} x2={blockX + BW + HG / 3} y2={sy + stageH - BH / 2} stroke="#3b82f6" strokeWidth={2} />
-            )}
-
-            {stage.blocks.map((b, bi) => {
-              const by = sy + bi * (BH + VG);
-              const blockMidY = by + BH / 2;
-              const r = b.reliability ?? 0.95;
-              const col = getReliabilityColor(r);
-
-              return (
-                <g key={bi}>
-                  {stage.blocks.length === 1 ? (
-                    <line x1={prevX} y1={stageMidY} x2={blockX} y2={blockMidY} stroke="#3b82f6" strokeWidth={2} />
-                  ) : (
-                    <>
-                      {si === 0 ? (
-                        <line x1={prevX} y1={stageMidY} x2={blockX - HG / 3} y2={stageMidY} stroke="#3b82f6" strokeWidth={2} />
-                      ) : null}
-                      <line x1={blockX - HG / 3} y1={blockMidY} x2={blockX} y2={blockMidY} stroke="#3b82f6" strokeWidth={2} />
-                    </>
-                  )}
-
-                  {stage.blocks.length === 1 ? (
-                    <line x1={blockX + BW} y1={blockMidY} x2={nextX} y2={stageMidY} stroke="#3b82f6" strokeWidth={2} />
-                  ) : (
-                    <>
-                      <line x1={blockX + BW} y1={blockMidY} x2={blockX + BW + HG / 3} y2={blockMidY} stroke="#3b82f6" strokeWidth={2} />
-                      {si === stages.length - 1 ? (
-                        <line x1={blockX + BW + HG / 3} y1={stageMidY} x2={nextX} y2={stageMidY} stroke="#3b82f6" strokeWidth={2} />
-                      ) : null}
-                    </>
-                  )}
-
-                  <rect x={blockX} y={by} width={BW} height={BH} rx={6} fill="hsl(var(--card))" stroke={col} strokeWidth={2} />
-                  <rect x={blockX + 2} y={by + BH - 8} width={(BW - 4) * r} height={5} rx={2} fill={col} opacity={0.6} />
-                  <text x={blockX + BW / 2} y={by + 20} textAnchor="middle" fill="hsl(var(--foreground))" fontSize={11} fontWeight={600} fontFamily="JetBrains Mono">
-                    {b.name.length > 14 ? b.name.slice(0, 13) + "…" : b.name}
-                  </text>
-                  <text x={blockX + BW / 2} y={by + 36} textAnchor="middle" fill={col} fontSize={10} fontFamily="JetBrains Mono">
-                    R = {r.toFixed(4)}
-                  </text>
-                  {b.redundancyType === "parallel" && bi > 0 && (
-                    <text x={blockX - 6} y={by + BH / 2 + 4} textAnchor="end" fill="#f59e0b" fontSize={8} fontFamily="JetBrains Mono">PAR</text>
-                  )}
-                </g>
-              );
-            })}
-
-            {si < stages.length - 1 && stage.blocks.length === 1 && stages[si + 1].blocks.length === 1 && (
-              <line
-                x1={blockX + BW}
-                y1={stageMidY}
-                x2={stageXCenters[si + 1] - BW / 2}
-                y2={stageMidY}
-                stroke="#3b82f6"
-                strokeWidth={2}
-              />
-            )}
-          </g>
-        );
-      })}
-
-      {results?.systemReliability && (
-        <>
-          <rect x={svgW / 2 - 70} y={svgH - 32} width={140} height={24} rx={12} fill="#3b82f6" opacity={0.15} />
-          <text x={svgW / 2} y={svgH - 16} textAnchor="middle" fill="#06b6d4" fontSize={12} fontWeight={700} fontFamily="JetBrains Mono">
-            System R = {(results.systemReliability * 100).toFixed(3)}%
-          </text>
-        </>
-      )}
-    </svg>
-  );
+function blocksToNodes(blocks: RbdBlock[]): Node<NodeData>[] {
+  return blocks.map(b => ({
+    id: String(b.id),
+    type: b.blockType === "source" ? "sourceNode" : b.blockType === "sink" ? "sinkNode" : "componentNode",
+    position: { x: b.positionX ?? 100, y: b.positionY ?? 150 },
+    data: { label: b.name, reliability: b.reliability, mttf: b.mttf, blockType: b.blockType, dbId: b.id },
+    deletable: b.blockType === "component",
+    selectable: b.blockType === "component",
+  }));
 }
 
-function SectionHeader({ title, description }: { title: string; description?: string }) {
+function connectionsToEdges(connections: RbdConnection[]): Edge[] {
+  return connections.map(c => ({
+    id: String(c.id),
+    source: String(c.fromBlockId),
+    target: String(c.toBlockId),
+    animated: true,
+    style: { stroke: "#3b82f6", strokeWidth: 2 },
+    markerEnd: { type: MarkerType.ArrowClosed, color: "#3b82f6" },
+  }));
+}
+
+function getLayoutedNodes(nodes: Node[], edges: Edge[]): Node[] {
+  const g = new dagre.graphlib.Graph();
+  g.setDefaultEdgeLabel(() => ({}));
+  g.setGraph({ rankdir: "LR", ranksep: 120, nodesep: 70 });
+  nodes.forEach(n => {
+    const w = n.type === "sourceNode" || n.type === "sinkNode" ? 64 : 168;
+    const h = n.type === "sourceNode" || n.type === "sinkNode" ? 64 : 72;
+    g.setNode(n.id, { width: w, height: h });
+  });
+  edges.forEach(e => g.setEdge(e.source, e.target));
+  dagre.layout(g);
+  return nodes.map(n => {
+    const pos = g.node(n.id);
+    const w = n.type === "sourceNode" || n.type === "sinkNode" ? 64 : 168;
+    const h = n.type === "sourceNode" || n.type === "sinkNode" ? 64 : 72;
+    return { ...n, position: { x: pos.x - w / 2, y: pos.y - h / 2 } };
+  });
+}
+
+// ─── Custom Nodes ─────────────────────────────────────────────────────────────
+
+function ComponentNode({ data, selected }: NodeProps) {
+  const d = data as NodeData;
+  const r = d.reliability ?? 0.95;
+  const color = getReliabilityColor(r);
   return (
-    <div className="pt-6 pb-2 border-t border-border/40">
-      <h2 className="text-base font-semibold tracking-tight">{title}</h2>
-      {description && <p className="text-xs text-muted-foreground font-mono mt-0.5">{description}</p>}
+    <div className={cn(
+      "w-42 min-w-[168px] rounded-lg border-2 bg-card shadow-md select-none transition-shadow",
+      selected ? "border-blue-500 shadow-blue-500/25 shadow-lg" : "border-border hover:border-border/80"
+    )}>
+      <Handle type="target" position={Position.Left} style={{ width: 10, height: 10, backgroundColor: "#3b82f6", border: "2px solid #1d4ed8" }} />
+      <div className="px-3 pt-2.5 pb-1">
+        <p className="text-xs font-semibold truncate text-center leading-tight">{d.label}</p>
+        <p className="text-[11px] font-mono text-center mt-1" style={{ color }}>R = {r.toFixed(4)}</p>
+        {d.mttf ? <p className="text-[10px] font-mono text-center text-muted-foreground">{Number(d.mttf).toLocaleString()} h MTTF</p> : null}
+      </div>
+      <div className="mx-2.5 mb-2.5 h-1.5 rounded-full bg-muted/60 overflow-hidden">
+        <div className="h-full rounded-full" style={{ width: `${r * 100}%`, backgroundColor: color }} />
+      </div>
+      <Handle type="source" position={Position.Right} style={{ width: 10, height: 10, backgroundColor: "#3b82f6", border: "2px solid #1d4ed8" }} />
     </div>
   );
 }
 
-// ─── Main Page ───────────────────────────────────────────────────────────────
+function SourceNode(_: NodeProps) {
+  return (
+    <div className="w-16 h-16 rounded-full bg-blue-600 border-2 border-blue-400 flex items-center justify-center shadow-md shadow-blue-500/30 select-none">
+      <span className="text-white text-xs font-bold font-mono">IN</span>
+      <Handle type="source" position={Position.Right} style={{ width: 10, height: 10, backgroundColor: "#60a5fa", border: "2px solid #3b82f6" }} />
+    </div>
+  );
+}
+
+function SinkNode(_: NodeProps) {
+  return (
+    <div className="w-16 h-16 rounded-full bg-slate-700 border-2 border-slate-500 flex items-center justify-center shadow-md select-none">
+      <Handle type="target" position={Position.Left} style={{ width: 10, height: 10, backgroundColor: "#94a3b8", border: "2px solid #64748b" }} />
+      <span className="text-white text-xs font-bold font-mono">OUT</span>
+    </div>
+  );
+}
+
+const nodeTypes: NodeTypes = {
+  componentNode: ComponentNode,
+  sourceNode: SourceNode,
+  sinkNode: SinkNode,
+};
+
+// ─── Properties Panel ─────────────────────────────────────────────────────────
+
+function PropertiesPanel({
+  node,
+  onUpdate,
+  onDelete,
+}: {
+  node: Node<NodeData> | null;
+  onUpdate: (id: string, changes: Partial<NodeData & { reliability: number; mttf?: number | null }>) => void;
+  onDelete: (id: string) => void;
+}) {
+  const [localName, setLocalName] = useState("");
+  const [localR, setLocalR] = useState("0.99");
+  const [localMttf, setLocalMttf] = useState("");
+
+  useEffect(() => {
+    if (node?.data) {
+      setLocalName(String(node.data.label ?? ""));
+      setLocalR(String(node.data.reliability ?? 0.99));
+      setLocalMttf(node.data.mttf ? String(node.data.mttf) : "");
+    }
+  }, [node?.id]);
+
+  if (!node || (node.data as NodeData).blockType !== "component") return null;
+
+  const r = parseFloat(localR) || 0;
+  const color = getReliabilityColor(r);
+
+  const commitName = () => onUpdate(node.id, { label: localName });
+  const commitR = () => {
+    const v = Math.max(0, Math.min(1, parseFloat(localR) || 0));
+    setLocalR(String(v));
+    onUpdate(node.id, { reliability: v });
+  };
+  const commitMttf = () => {
+    const v = localMttf.trim() ? parseFloat(localMttf) || null : null;
+    onUpdate(node.id, { mttf: v });
+  };
+
+  return (
+    <div className="absolute top-4 right-4 z-10 w-64 rounded-xl border border-border bg-card/95 backdrop-blur shadow-xl p-4 space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Block Properties</p>
+        <button onClick={() => onDelete(node.id)} className="p-1 rounded text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-colors" title="Delete block">
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="text-[11px] text-muted-foreground font-mono">Name</label>
+        <input
+          className="w-full text-sm px-2 py-1.5 rounded-md border border-border bg-muted/30 font-mono focus:outline-none focus:ring-1 focus:ring-blue-500"
+          value={localName}
+          onChange={e => setLocalName(e.target.value)}
+          onBlur={commitName}
+          onKeyDown={e => e.key === "Enter" && commitName()}
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between">
+          <label className="text-[11px] text-muted-foreground font-mono">Reliability (0 → 1)</label>
+          <span className="text-[11px] font-mono font-semibold" style={{ color }}>{(r * 100).toFixed(2)}%</span>
+        </div>
+        <input
+          type="range" min={0} max={1} step={0.001}
+          className="w-full accent-blue-500"
+          value={localR}
+          onChange={e => { setLocalR(e.target.value); onUpdate(node.id, { reliability: parseFloat(e.target.value) }); }}
+          onMouseUp={commitR}
+        />
+        <input
+          className="w-full text-xs px-2 py-1 rounded border border-border bg-muted/30 font-mono focus:outline-none focus:ring-1 focus:ring-blue-500"
+          value={localR}
+          onChange={e => setLocalR(e.target.value)}
+          onBlur={commitR}
+          onKeyDown={e => e.key === "Enter" && commitR()}
+        />
+        <div className="flex items-center gap-1.5">
+          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
+          <span className="text-[10px] font-mono text-muted-foreground">
+            {r >= 0.99 ? "Excellent" : r >= 0.95 ? "Good" : r >= 0.90 ? "Marginal" : "Poor"}
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="text-[11px] text-muted-foreground font-mono">MTTF (hours, optional)</label>
+        <input
+          type="number" min={0}
+          className="w-full text-sm px-2 py-1.5 rounded-md border border-border bg-muted/30 font-mono focus:outline-none focus:ring-1 focus:ring-blue-500"
+          value={localMttf}
+          onChange={e => setLocalMttf(e.target.value)}
+          onBlur={commitMttf}
+          onKeyDown={e => e.key === "Enter" && commitMttf()}
+          placeholder="e.g. 50000"
+        />
+      </div>
+
+      <p className="text-[10px] text-muted-foreground/60 font-mono leading-relaxed">
+        Tip: Draw connections by dragging from the right handle of one block to the left handle of another.
+      </p>
+    </div>
+  );
+}
+
+// ─── Flow Editor (inner — must be inside ReactFlowProvider) ───────────────────
+
+function RbdFlowEditor({
+  diagramId,
+  blocks,
+  connections,
+  diagramName,
+}: {
+  diagramId: number;
+  blocks: RbdBlock[];
+  connections: RbdConnection[];
+  diagramName: string;
+}) {
+  const { fitView } = useReactFlow();
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node<NodeData>>(blocksToNodes(blocks));
+  const [edges, setEdges, onEdgesChange] = useEdgesState(connectionsToEdges(connections));
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [results, setResults] = useState<ComputeResult | null>(null);
+  const [computing, setComputing] = useState(false);
+  const dragSaveRef = useRef<ReturnType<typeof setTimeout>>();
+  const initialized = useRef(false);
+
+  useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
+
+    const bootstrap = async () => {
+      if (blocks.length === 0) {
+        const [srcRes, snkRes] = await Promise.all([
+          fetch(`${API_BASE}/rbd/${diagramId}/blocks`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: "IN", blockType: "source", reliability: 1, positionX: 60, positionY: 200 }),
+          }),
+          fetch(`${API_BASE}/rbd/${diagramId}/blocks`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: "OUT", blockType: "sink", reliability: 1, positionX: 520, positionY: 200 }),
+          }),
+        ]);
+        const src: RbdBlock = await srcRes.json();
+        const snk: RbdBlock = await snkRes.json();
+        const newNodes: Node<NodeData>[] = [
+          { id: String(src.id), type: "sourceNode", position: { x: 60, y: 200 }, data: { label: "IN", reliability: 1, blockType: "source", dbId: src.id }, deletable: false, selectable: false },
+          { id: String(snk.id), type: "sinkNode", position: { x: 520, y: 200 }, data: { label: "OUT", reliability: 1, blockType: "sink", dbId: snk.id }, deletable: false, selectable: false },
+        ];
+        setNodes(newNodes);
+        setTimeout(() => fitView({ padding: 0.35, duration: 400 }), 100);
+        return;
+      }
+      const allAtOrigin = nodes.every(n => n.position.x === 0 && n.position.y === 0);
+      if (allAtOrigin && nodes.length > 1) {
+        const laid = getLayoutedNodes(nodes, edges);
+        setNodes(laid);
+        setTimeout(() => fitView({ padding: 0.25, duration: 400 }), 100);
+        for (const n of laid) {
+          fetch(`${API_BASE}/rbd/${diagramId}/blocks/${n.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ positionX: n.position.x, positionY: n.position.y }),
+          });
+        }
+      } else {
+        setTimeout(() => fitView({ padding: 0.25, duration: 400 }), 150);
+      }
+    };
+
+    bootstrap();
+  }, []);
+
+  const selectedNode = nodes.find(n => n.id === selectedNodeId) ?? null;
+
+  // ── Node changes ──────────────────────────────────────────────────────────
+
+  const handleNodesChange = useCallback((changes: NodeChange[]) => {
+    const removes = changes.filter(c => c.type === "remove");
+    onNodesChange(changes.filter(c => c.type !== "remove"));
+    for (const ch of removes) {
+      if (ch.type === "remove") {
+        fetch(`${API_BASE}/rbd/${diagramId}/blocks/${ch.id}`, { method: "DELETE" });
+        if (selectedNodeId === ch.id) setSelectedNodeId(null);
+      }
+    }
+  }, [diagramId, onNodesChange, selectedNodeId]);
+
+  // ── Edge changes ──────────────────────────────────────────────────────────
+
+  const handleEdgesChange = useCallback((changes: EdgeChange[]) => {
+    const removes = changes.filter(c => c.type === "remove");
+    onEdgesChange(changes.filter(c => c.type !== "remove"));
+    for (const ch of removes) {
+      if (ch.type === "remove") {
+        const connId = parseInt(ch.id);
+        if (!isNaN(connId)) {
+          fetch(`${API_BASE}/rbd/${diagramId}/connections/${connId}`, { method: "DELETE" });
+        }
+      }
+    }
+  }, [diagramId, onEdgesChange]);
+
+  // ── Connect ───────────────────────────────────────────────────────────────
+
+  const onConnect: OnConnect = useCallback(async (connection: Connection) => {
+    const fromBlockId = parseInt(connection.source);
+    const toBlockId = parseInt(connection.target);
+    if (isNaN(fromBlockId) || isNaN(toBlockId)) return;
+    try {
+      const res = await fetch(`${API_BASE}/rbd/${diagramId}/connections`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fromBlockId, toBlockId }),
+      });
+      const conn = await res.json();
+      setEdges(prev => addEdge({
+        id: String(conn.id),
+        source: connection.source,
+        target: connection.target,
+        animated: true,
+        style: { stroke: "#3b82f6", strokeWidth: 2 },
+        markerEnd: { type: MarkerType.ArrowClosed, color: "#3b82f6" },
+      }, prev));
+    } catch (e) {
+      console.error("Failed to create connection:", e);
+    }
+  }, [diagramId, setEdges]);
+
+  // ── Drag stop → save position ────────────────────────────────────────────
+
+  const onNodeDragStop = useCallback((_: React.MouseEvent, node: Node) => {
+    clearTimeout(dragSaveRef.current);
+    dragSaveRef.current = setTimeout(() => {
+      fetch(`${API_BASE}/rbd/${diagramId}/blocks/${node.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ positionX: node.position.x, positionY: node.position.y }),
+      });
+    }, 300);
+  }, [diagramId]);
+
+  // ── Add block ────────────────────────────────────────────────────────────
+
+  const handleAddBlock = useCallback(async () => {
+    const centerX = 250 + Math.random() * 100;
+    const centerY = 100 + Math.random() * 150;
+    try {
+      const res = await fetch(`${API_BASE}/rbd/${diagramId}/blocks`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "New Block", blockType: "component", reliability: 0.99, positionX: centerX, positionY: centerY }),
+      });
+      const block: RbdBlock = await res.json();
+      const newNode: Node<NodeData> = {
+        id: String(block.id),
+        type: "componentNode",
+        position: { x: block.positionX, y: block.positionY },
+        data: { label: block.name, reliability: block.reliability, mttf: block.mttf, blockType: "component", dbId: block.id },
+        deletable: true,
+        selectable: true,
+      };
+      setNodes(prev => [...prev, newNode]);
+      setSelectedNodeId(String(block.id));
+    } catch (e) {
+      console.error("Failed to add block:", e);
+    }
+  }, [diagramId, setNodes]);
+
+  // ── Delete block ─────────────────────────────────────────────────────────
+
+  const handleDeleteBlock = useCallback(async (nodeId: string) => {
+    await fetch(`${API_BASE}/rbd/${diagramId}/blocks/${nodeId}`, { method: "DELETE" });
+    setNodes(prev => prev.filter(n => n.id !== nodeId));
+    setEdges(prev => prev.filter(e => e.source !== nodeId && e.target !== nodeId));
+    setSelectedNodeId(null);
+  }, [diagramId, setNodes, setEdges]);
+
+  // ── Update block properties ───────────────────────────────────────────────
+
+  const handleUpdateBlock = useCallback(async (nodeId: string, changes: Partial<NodeData & { mttf?: number | null }>) => {
+    setNodes(prev => prev.map(n => n.id === nodeId
+      ? { ...n, data: { ...n.data, ...changes } as NodeData }
+      : n
+    ));
+    const payload: Record<string, unknown> = {};
+    if (changes.label !== undefined) payload.name = changes.label;
+    if (changes.reliability !== undefined) payload.reliability = changes.reliability;
+    if (changes.mttf !== undefined) payload.mttf = changes.mttf;
+    if (Object.keys(payload).length > 0) {
+      fetch(`${API_BASE}/rbd/${diagramId}/blocks/${nodeId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    }
+  }, [diagramId, setNodes]);
+
+  // ── Auto layout ───────────────────────────────────────────────────────────
+
+  const handleAutoLayout = useCallback(() => {
+    const laid = getLayoutedNodes(nodes, edges);
+    setNodes(laid);
+    setTimeout(() => fitView({ padding: 0.25, duration: 400 }), 50);
+    for (const n of laid) {
+      fetch(`${API_BASE}/rbd/${diagramId}/blocks/${n.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ positionX: n.position.x, positionY: n.position.y }),
+      });
+    }
+  }, [nodes, edges, setNodes, fitView, diagramId]);
+
+  // ── Compute ───────────────────────────────────────────────────────────────
+
+  const handleCompute = useCallback(async () => {
+    setComputing(true);
+    try {
+      const res = await fetch(`${API_BASE}/rbd/${diagramId}/compute`, { method: "POST" });
+      const data: ComputeResult = await res.json();
+      setResults(data);
+    } catch (e) {
+      console.error("Compute failed:", e);
+    } finally {
+      setComputing(false);
+    }
+  }, [diagramId]);
+
+  const blockCount = nodes.filter(n => n.data.blockType === "component").length;
+  const sysR = results?.systemReliability;
+  const sysMttf = results?.systemMttf;
+
+  return (
+    <div className="flex flex-col gap-6 pb-20">
+      {/* KPI bar */}
+      <div className="grid grid-cols-3 gap-4">
+        <Card className="p-4">
+          <p className="text-xs text-muted-foreground font-mono mb-1">System Reliability</p>
+          <p className={cn("text-2xl font-bold tabular-nums", sysR != null ? (sysR >= 0.99 ? "text-emerald-500" : sysR >= 0.95 ? "text-cyan-500" : sysR >= 0.90 ? "text-amber-500" : "text-red-500") : "text-muted-foreground/50")}>
+            {sysR != null ? `${(sysR * 100).toFixed(3)}%` : "—"}
+          </p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-xs text-muted-foreground font-mono mb-1">System MTTF</p>
+          <p className="text-2xl font-bold tabular-nums text-blue-500">
+            {sysMttf != null ? `${sysMttf.toLocaleString(undefined, { maximumFractionDigits: 0 })} h` : "—"}
+          </p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-xs text-muted-foreground font-mono mb-1">Component Blocks</p>
+          <p className="text-2xl font-bold tabular-nums">{blockCount}</p>
+        </Card>
+      </div>
+
+      {/* Canvas */}
+      <div className="relative rounded-xl border border-border overflow-hidden" style={{ height: 480 }}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          onNodesChange={handleNodesChange}
+          onEdgesChange={handleEdgesChange}
+          onConnect={onConnect}
+          onNodeDragStop={onNodeDragStop}
+          onNodeClick={(_, node) => setSelectedNodeId(node.id === selectedNodeId ? null : node.id)}
+          onPaneClick={() => setSelectedNodeId(null)}
+          deleteKeyCode={["Delete", "Backspace"]}
+          fitView
+          proOptions={{ hideAttribution: true }}
+          defaultEdgeOptions={{
+            animated: true,
+            style: { stroke: "#3b82f6", strokeWidth: 2 },
+            markerEnd: { type: MarkerType.ArrowClosed, color: "#3b82f6" },
+          }}
+        >
+          <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="hsl(var(--border))" />
+          <Controls showInteractive={false} className="bg-card border border-border rounded-lg shadow" />
+          <MiniMap
+            nodeColor={n => {
+              if (n.type === "sourceNode") return "#3b82f6";
+              if (n.type === "sinkNode") return "#64748b";
+              const r = (n.data as NodeData).reliability ?? 0.9;
+              return getReliabilityColor(r);
+            }}
+            maskColor="hsl(var(--background)/80)"
+            className="border border-border rounded-lg"
+          />
+          <Panel position="top-left">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleAddBlock}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Block
+              </button>
+              <button
+                onClick={handleAutoLayout}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-card border border-border hover:bg-muted text-xs font-medium shadow transition-colors"
+                title="Auto-arrange blocks using Dagre layout"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" /> Auto Layout
+              </button>
+              <button
+                onClick={handleCompute}
+                disabled={computing}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow transition-colors",
+                  computing
+                    ? "bg-muted text-muted-foreground cursor-not-allowed"
+                    : "bg-emerald-600 hover:bg-emerald-700 text-white"
+                )}
+              >
+                {computing
+                  ? <><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Computing…</>
+                  : <><Calculator className="w-3.5 h-3.5" /> Compute</>}
+              </button>
+            </div>
+          </Panel>
+          <Panel position="top-right">
+            <div className="text-[10px] font-mono text-muted-foreground bg-card/80 backdrop-blur border border-border rounded-lg px-2.5 py-1.5 space-y-0.5">
+              <p>Drag block → reposition</p>
+              <p>Drag handle → connect</p>
+              <p>Click block → edit properties</p>
+              <p>Select + Delete → remove</p>
+            </div>
+          </Panel>
+        </ReactFlow>
+
+        {/* Floating properties panel */}
+        <PropertiesPanel
+          node={selectedNode as Node<NodeData> | null}
+          onUpdate={handleUpdateBlock}
+          onDelete={handleDeleteBlock}
+        />
+      </div>
+
+      {/* Results */}
+      {results && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* R(t) Curve */}
+          <Card className="p-4">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">System Reliability R(t)</p>
+            <ResponsiveContainer width="100%" height={220}>
+              <LineChart data={results.reliabilityCurve} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis dataKey="time" tick={AXIS_STYLE} label={{ value: "Time (h)", position: "insideBottom", offset: -3, style: AXIS_STYLE }} />
+                <YAxis domain={[0, 1]} tick={AXIS_STYLE} tickFormatter={v => `${(v * 100).toFixed(0)}%`} />
+                <RechartsTooltip contentStyle={TOOLTIP_STYLE} formatter={(v: number) => [`${(v * 100).toFixed(2)}%`, "R(t)"]} />
+                <Line type="monotone" dataKey="reliability" stroke="#3b82f6" strokeWidth={2} dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </Card>
+
+          {/* Birnbaum Importance */}
+          <Card className="p-4">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">Component Importance (Birnbaum)</p>
+            {results.importanceRanking.length > 0 ? (
+              <>
+                <ResponsiveContainer width="100%" height={180}>
+                  <BarChart data={results.importanceRanking.slice(0, 8)} layout="vertical" margin={{ left: 0, right: 20 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis type="number" tick={AXIS_STYLE} domain={[0, 1]} tickFormatter={v => v.toFixed(2)} />
+                    <YAxis type="category" dataKey="blockName" tick={AXIS_STYLE} width={90} />
+                    <RechartsTooltip contentStyle={TOOLTIP_STYLE} formatter={(v: number) => [v.toFixed(6), "Importance"]} />
+                    <Bar dataKey="birnbaumImportance" fill="#3b82f6" radius={[0, 4, 4, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+                <div className="mt-3 space-y-1.5">
+                  {results.importanceRanking.map((item, i) => (
+                    <div key={item.blockName} className="flex items-center gap-2 text-xs font-mono">
+                      <span className="w-4 text-muted-foreground text-right">{i + 1}.</span>
+                      <span className="flex-1 truncate">{item.blockName}</span>
+                      <span className={cn("font-semibold", i === 0 ? "text-red-400" : "text-muted-foreground")}>
+                        {item.birnbaumImportance.toFixed(4)}
+                      </span>
+                      {i === 0 && <span className="text-[9px] bg-red-500/10 text-red-400 px-1.5 rounded font-mono">CRITICAL</span>}
+                    </div>
+                  ))}
+                </div>
+                {results.weakestBlock && (
+                  <p className="text-xs font-mono text-amber-500 mt-3">
+                    ⚠ Weakest link: <span className="font-semibold">{results.weakestBlock}</span>
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground font-mono">No component blocks to rank.</p>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {!results && (
+        <Card className="p-8 flex flex-col items-center gap-3 text-center border-dashed">
+          <Zap className="w-8 h-8 text-muted-foreground/30" />
+          <p className="text-sm text-muted-foreground">Hit <span className="font-mono bg-muted px-1.5 py-0.5 rounded text-xs">Compute</span> to calculate system reliability, R(t) curve, and component importance.</p>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// ─── Page wrapper ─────────────────────────────────────────────────────────────
 
 export default function RbdDetail() {
   const [, params] = useRoute("/rbd/:id");
   const id = Number(params?.id);
   const { data: diagram, isLoading } = useGetRbdDiagram(id, { query: { enabled: !!id } });
-  const { updateRbd, computeRbd, isComputing } = useRbdMutations();
-
-  const [blocks, setBlocks] = useState<any[]>([]);
-  const [results, setResults] = useState<any>(null);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (diagram?.blocks) setBlocks(diagram.blocks);
+    if (diagram) setReady(true);
   }, [diagram]);
 
-  const handleAddBlock = () =>
-    setBlocks([...blocks, { name: "New Block", blockType: "component", reliability: 0.99, redundancyType: "none" }]);
-
-  const handleRemoveBlock = (i: number) => setBlocks(blocks.filter((_, idx) => idx !== i));
-
-  const handleUpdateBlock = (i: number, field: string, value: any) => {
-    const next = [...blocks];
-    next[i] = { ...next[i], [field]: value };
-    setBlocks(next);
-  };
-
-  const handleSave = async () => {
-    if (!diagram) return;
-    await updateRbd({ id, data: { blocks: blocks as any, connections: diagram.connections as any } });
-  };
-
-  const handleCompute = async () => {
-    await handleSave();
-    const res = await computeRbd({ id });
-    setResults(res);
-  };
-
-  if (isLoading || !diagram) {
-    return <Layout><div className="p-8 font-mono text-muted-foreground">Loading RBD...</div></Layout>;
-  }
-
-  const sysR = results?.systemReliability ?? diagram.systemReliability;
-  const sysMttf = results?.systemMttf ?? diagram.systemMttf;
+  const blocks: RbdBlock[] = (diagram as any)?.blocks ?? [];
+  const connections: RbdConnection[] = (diagram as any)?.connections ?? [];
 
   return (
     <Layout>
-      <div className="space-y-4 animate-in fade-in pb-20">
+      <div className="space-y-6 pb-6">
         {/* Header */}
-        <div className="flex items-center gap-4 border-b border-border/40 pb-4">
+        <div className="flex items-center gap-3">
           <Link href="/rbd" className="p-2 rounded-lg hover:bg-secondary/50 text-muted-foreground transition-colors">
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">{diagram.name}</h1>
-            <p className="text-muted-foreground font-mono text-sm">{diagram.description || "System reliability model"}</p>
-          </div>
-          <div className="ml-auto flex gap-3">
-            <Button variant="outline" onClick={handleSave} className="border-border/50">
-              <Save className="w-4 h-4 mr-2" /> Save
-            </Button>
-            <Button onClick={handleCompute} disabled={isComputing} className="bg-primary text-primary-foreground shadow-lg shadow-primary/20">
-              <Calculator className="w-4 h-4 mr-2" /> {isComputing ? "Computing..." : "Compute"}
-            </Button>
+            <h1 className="text-xl font-bold">{(diagram as any)?.name ?? "Loading…"}</h1>
+            {(diagram as any)?.description && (
+              <p className="text-sm text-muted-foreground font-mono mt-0.5">{(diagram as any).description}</p>
+            )}
           </div>
         </div>
 
-        {/* KPI bar */}
-        {sysR && (
-          <div className="grid grid-cols-3 gap-3">
-            <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 text-center">
-              <div className="text-xs font-mono text-primary uppercase tracking-wider mb-1">System Reliability</div>
-              <div className="text-3xl font-bold tracking-tight">{(sysR * 100).toFixed(3)}%</div>
-            </div>
-            <div className="bg-secondary/20 border border-border/30 rounded-xl p-4 text-center">
-              <div className="text-xs font-mono text-muted-foreground uppercase tracking-wider mb-1">System MTTF</div>
-              <div className="text-2xl font-bold font-mono">{sysMttf?.toFixed(0)} <span className="text-sm text-muted-foreground">h</span></div>
-            </div>
-            <div className="bg-secondary/20 border border-border/30 rounded-xl p-4 text-center">
-              <div className="text-xs font-mono text-muted-foreground uppercase tracking-wider mb-1">Blocks</div>
-              <div className="text-2xl font-bold font-mono">{blocks.filter(b => b.blockType === "component").length}</div>
-            </div>
+        {isLoading || !ready ? (
+          <div className="flex items-center gap-2 py-12 text-muted-foreground font-mono text-sm justify-center">
+            <RefreshCw className="w-4 h-4 animate-spin" /> Loading diagram…
           </div>
-        )}
-
-        {/* VISUAL DIAGRAM */}
-        <SectionHeader title="Block Diagram" description="Series chain — parallel blocks shown as branches" />
-        <Card className="p-6 border-border/50 shadow-md">
-          <div className="flex items-center justify-end mb-4 gap-4 text-xs font-mono text-muted-foreground">
-            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-emerald-500 inline-block" /> ≥99%</span>
-            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-cyan-500 inline-block" /> ≥95%</span>
-            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-amber-500 inline-block" /> ≥90%</span>
-            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-red-500 inline-block" /> &lt;90%</span>
-          </div>
-          <div className="overflow-x-auto">
-            <RbdSvgDiagram blocks={blocks} results={results} />
-          </div>
-          {!results && (
-            <p className="text-xs text-center text-muted-foreground font-mono mt-4 border-t border-border/30 pt-4">
-              Click Compute to calculate system reliability and update block colours
-            </p>
-          )}
-        </Card>
-
-        {/* BLOCKS EDITOR */}
-        <SectionHeader title="Blocks Editor" description="Define system components, their reliabilities, and redundancy configuration" />
-        <Card className="border-border/50 shadow-md">
-          <div className="p-4 border-b border-border/50 flex justify-between items-center bg-secondary/10">
-            <h3 className="font-semibold text-sm">{blocks.filter(b => b.blockType === "component").length} components</h3>
-            <Button size="sm" onClick={handleAddBlock} className="h-8">
-              <Plus className="w-3 h-3 mr-1" /> Add Block
-            </Button>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm font-mono">
-              <thead className="bg-secondary/20">
-                <tr>
-                  <th className="p-3 text-left text-xs text-muted-foreground">#</th>
-                  <th className="p-3 text-left text-xs text-muted-foreground">Name</th>
-                  <th className="p-3 text-left text-xs text-muted-foreground">Type</th>
-                  <th className="p-3 text-left text-xs text-muted-foreground">Reliability (0–1)</th>
-                  <th className="p-3 text-left text-xs text-muted-foreground">MTTF (h)</th>
-                  <th className="p-3 text-left text-xs text-muted-foreground">Redundancy</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/20">
-                {blocks.map((b, i) => (
-                  <tr key={i} className="hover:bg-secondary/10">
-                    <td className="p-2 text-muted-foreground text-xs w-8">{i + 1}</td>
-                    <td className="p-2">
-                      <Input value={b.name} onChange={e => handleUpdateBlock(i, "name", e.target.value)} className="h-8 bg-transparent border-border/50 w-36" />
-                    </td>
-                    <td className="p-2 w-32">
-                      <Select value={b.blockType} onValueChange={v => handleUpdateBlock(i, "blockType", v)}>
-                        <SelectTrigger className="h-8 bg-transparent"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="component">Component</SelectItem>
-                          <SelectItem value="source">Source</SelectItem>
-                          <SelectItem value="sink">Sink</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </td>
-                    <td className="p-2 w-36">
-                      <Input type="number" step="0.0001" min="0" max="1" value={b.reliability}
-                        onChange={e => handleUpdateBlock(i, "reliability", parseFloat(e.target.value))}
-                        className="h-8 bg-transparent border-border/50" />
-                    </td>
-                    <td className="p-2 w-28">
-                      <Input type="number" value={b.mttf ?? ""} placeholder="auto"
-                        onChange={e => handleUpdateBlock(i, "mttf", e.target.value ? parseFloat(e.target.value) : null)}
-                        className="h-8 bg-transparent border-border/50" />
-                    </td>
-                    <td className="p-2 w-32">
-                      <Select value={b.redundancyType ?? "none"} onValueChange={v => handleUpdateBlock(i, "redundancyType", v)}>
-                        <SelectTrigger className="h-8 bg-transparent"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">Series</SelectItem>
-                          <SelectItem value="parallel">Parallel</SelectItem>
-                          <SelectItem value="kofn">k-of-n</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </td>
-                    <td className="p-2">
-                      <button onClick={() => handleRemoveBlock(i)} className="p-1.5 text-muted-foreground hover:text-destructive transition-colors">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-
-        {/* R(t) CURVE */}
-        <SectionHeader title="System Reliability Curve R(t)" description="Based on exponential failure model for each block — R = exp(−t / MTTF)" />
-        <Card className="p-6 border-border/50 shadow-md h-[480px] flex flex-col">
-          <div className="flex-1">
-            {!results?.reliabilityCurve ? (
-              <div className="h-full flex items-center justify-center text-muted-foreground font-mono text-sm border border-dashed border-border/50 rounded-xl">
-                Click Compute to generate the system R(t) curve
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={results.reliabilityCurve} margin={{ top: 5, right: 20, bottom: 20, left: 10 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                  <XAxis dataKey="time" tick={AXIS_STYLE} stroke="hsl(var(--border))" label={{ value: "Time (h)", position: "insideBottom", offset: -10, fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
-                  <YAxis domain={[0, 1]} tick={AXIS_STYLE} stroke="hsl(var(--border))" tickFormatter={v => `${(v * 100).toFixed(0)}%`} />
-                  <RechartsTooltip contentStyle={TOOLTIP_STYLE} formatter={(v: any) => [`${(v * 100).toFixed(3)}%`, "R_sys(t)"]} labelFormatter={v => `t = ${v} h`} />
-                  <ReferenceLine y={0.9} stroke="#f59e0b" strokeDasharray="4 4" label={{ value: "90%", fill: "#f59e0b", fontSize: 10 }} />
-                  <ReferenceLine y={0.632} stroke="#ef4444" strokeDasharray="3 3" label={{ value: "63.2% (MTTF)", fill: "#ef4444", fontSize: 10 }} />
-                  <Line type="monotone" dataKey="reliability" stroke="#06b6d4" strokeWidth={3} dot={false} name="System R(t)" />
-                </LineChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </Card>
-
-        {/* IMPORTANCE */}
-        <SectionHeader title="Component Importance" description="Birnbaum importance — sensitivity of system reliability to each component" />
-        {!results?.importanceRanking ? (
-          <Card className="p-12 border-border/50 flex items-center justify-center">
-            <div className="text-center text-muted-foreground font-mono text-sm">Click Compute to calculate importance measures</div>
-          </Card>
         ) : (
-          <div className="space-y-4">
-            <Card className="p-6 border-border/50 shadow-md h-[380px] flex flex-col">
-              <div className="mb-4">
-                <p className="text-xs text-muted-foreground font-mono">
-                  IB = ∂R_sys / ∂R_i — bar chart sorted by highest importance
-                </p>
-              </div>
-              <div className="flex-1">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={[...results.importanceRanking].reverse()}
-                    layout="vertical"
-                    margin={{ top: 5, right: 40, bottom: 5, left: 20 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
-                    <XAxis type="number" tick={AXIS_STYLE} stroke="hsl(var(--border))" tickFormatter={v => v.toFixed(4)} />
-                    <YAxis type="category" dataKey="blockName" tick={{ ...AXIS_STYLE, fontSize: 10 }} stroke="hsl(var(--border))" width={120} />
-                    <RechartsTooltip contentStyle={TOOLTIP_STYLE} formatter={(v: any) => [v.toFixed(6), "Birnbaum I"]} />
-                    <Bar dataKey="birnbaumImportance" fill="#3b82f6" radius={[0, 4, 4, 0]} name="Birnbaum Importance" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </Card>
-
-            <Card className="border-border/50 shadow-md overflow-hidden">
-              <div className="p-4 border-b border-border/40 bg-secondary/10">
-                <h3 className="font-semibold text-sm">Ranked Components</h3>
-              </div>
-              <table className="w-full text-sm font-mono">
-                <thead className="bg-secondary/20">
-                  <tr>
-                    <th className="p-3 text-left text-xs text-muted-foreground">Rank</th>
-                    <th className="p-3 text-left text-xs text-muted-foreground">Component</th>
-                    <th className="p-3 text-right text-xs text-muted-foreground">Birnbaum Importance</th>
-                    <th className="p-3 text-right text-xs text-muted-foreground">Criticality</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/20">
-                  {results.importanceRanking.map((rk: any, i: number) => (
-                    <tr key={i} className={cn("hover:bg-secondary/10", i === 0 && "bg-primary/5")}>
-                      <td className="p-3">
-                        <span className={cn(
-                          "w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-bold",
-                          i === 0 ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"
-                        )}>
-                          {i + 1}
-                        </span>
-                      </td>
-                      <td className="p-3 font-medium">{rk.blockName}</td>
-                      <td className="p-3 text-right">
-                        <span className={cn("font-bold", i === 0 ? "text-primary" : "text-foreground")}>
-                          {rk.birnbaumImportance.toFixed(6)}
-                        </span>
-                      </td>
-                      <td className="p-3 text-right text-muted-foreground">
-                        {sysR && rk.birnbaumImportance > 0
-                          ? ((rk.birnbaumImportance * (1 - sysR)) / sysR / (results.importanceRanking[0]?.birnbaumImportance || 1) * 100).toFixed(1) + "%"
-                          : "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
-          </div>
+          <ReactFlowProvider>
+            <RbdFlowEditor
+              diagramId={id}
+              blocks={blocks}
+              connections={connections}
+              diagramName={(diagram as any)?.name ?? ""}
+            />
+          </ReactFlowProvider>
         )}
       </div>
     </Layout>

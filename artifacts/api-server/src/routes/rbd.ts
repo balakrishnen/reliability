@@ -96,6 +96,65 @@ router.delete("/rbd/:id", async (req, res) => {
   res.status(204).send();
 });
 
+// ─── Granular block endpoints ─────────────────────────────────────────────────
+
+router.post("/rbd/:id/blocks", async (req, res) => {
+  const diagramId = parseInt(req.params.id);
+  const { name, blockType, reliability, mttf, failureRate, redundancyType, kValue, positionX, positionY } = req.body;
+  const [block] = await db.insert(rbdBlocksTable).values({
+    diagramId,
+    name: name ?? "New Block",
+    blockType: blockType ?? "component",
+    reliability: reliability ?? 0.99,
+    mttf: mttf ?? null,
+    failureRate: failureRate ?? null,
+    redundancyType: redundancyType ?? "none",
+    kValue: kValue ?? null,
+    positionX: positionX ?? 200,
+    positionY: positionY ?? 200,
+  }).returning();
+  res.status(201).json(block);
+});
+
+router.patch("/rbd/:id/blocks/:blockId", async (req, res) => {
+  const blockId = parseInt(req.params.blockId);
+  const { name, reliability, mttf, failureRate, redundancyType, kValue, positionX, positionY } = req.body;
+  const updates: Record<string, unknown> = {};
+  if (name !== undefined) updates.name = name;
+  if (reliability !== undefined) updates.reliability = reliability;
+  if (mttf !== undefined) updates.mttf = mttf;
+  if (failureRate !== undefined) updates.failureRate = failureRate;
+  if (redundancyType !== undefined) updates.redundancyType = redundancyType;
+  if (kValue !== undefined) updates.kValue = kValue;
+  if (positionX !== undefined) updates.positionX = positionX;
+  if (positionY !== undefined) updates.positionY = positionY;
+  const [block] = await db.update(rbdBlocksTable).set(updates).where(eq(rbdBlocksTable.id, blockId)).returning();
+  if (!block) return res.status(404).json({ error: "Block not found" });
+  res.json(block);
+});
+
+router.delete("/rbd/:id/blocks/:blockId", async (req, res) => {
+  const blockId = parseInt(req.params.blockId);
+  await db.delete(rbdBlocksTable).where(eq(rbdBlocksTable.id, blockId));
+  res.status(204).send();
+});
+
+// ─── Granular connection endpoints ────────────────────────────────────────────
+
+router.post("/rbd/:id/connections", async (req, res) => {
+  const diagramId = parseInt(req.params.id);
+  const { fromBlockId, toBlockId } = req.body;
+  if (!fromBlockId || !toBlockId) return res.status(400).json({ error: "fromBlockId and toBlockId required" });
+  const [conn] = await db.insert(rbdConnectionsTable).values({ diagramId, fromBlockId, toBlockId }).returning();
+  res.status(201).json(conn);
+});
+
+router.delete("/rbd/:id/connections/:connId", async (req, res) => {
+  const connId = parseInt(req.params.connId);
+  await db.delete(rbdConnectionsTable).where(eq(rbdConnectionsTable.id, connId));
+  res.status(204).send();
+});
+
 router.post("/rbd/:id/compute", async (req, res) => {
   const id = parseInt(req.params.id);
   const detail = await getDiagramDetail(id);
