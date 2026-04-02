@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch, Link } from "wouter";
 import { useListFracasReports } from "@workspace/api-client-react";
 import { useFracasMutations } from "@/hooks/use-fracas";
 import { Layout } from "@/components/layout";
@@ -17,7 +17,7 @@ import {
   Tooltip as RechartsTooltip, ResponsiveContainer,
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
 } from "recharts";
-import { Plus, AlertCircle, Clock, CheckCircle, Search, FlaskConical } from "lucide-react";
+import { Plus, AlertCircle, Clock, CheckCircle, Search, FlaskConical, ArrowLeft } from "lucide-react";
 import { useSimulate } from "@/hooks/use-simulate";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -164,13 +164,16 @@ const COLUMNS: ColDef<Report>[] = [
 ];
 
 export default function FracasList() {
-  const { data: reports, isLoading } = useListFracasReports();
+  const search = useSearch();
+  const projectId = Number(new URLSearchParams(search).get("projectId")) || undefined;
+
+  const { data: reports, isLoading } = useListFracasReports(projectId ? { projectId } as any : undefined);
   const { createReport } = useFracasMutations();
   const simulate = useSimulate("fracas");
   const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formData, setFormData] = useState<any>({
-    projectId: 1, title: "", description: "",
+    projectId: projectId || 1, title: "", description: "",
     failureDate: new Date().toISOString().split("T")[0],
     system: "", severity: "minor",
   });
@@ -179,7 +182,7 @@ export default function FracasList() {
     e.preventDefault();
     const result = await createReport({ data: formData });
     setIsDialogOpen(false);
-    setFormData({ projectId: 1, title: "", description: "", failureDate: new Date().toISOString().split("T")[0], system: "", severity: "minor" });
+    setFormData({ projectId: projectId || 1, title: "", description: "", failureDate: new Date().toISOString().split("T")[0], system: "", severity: "minor" });
     if ((result as any)?.id) navigate(`/fracas/${(result as any).id}`);
   };
 
@@ -209,10 +212,18 @@ export default function FracasList() {
   return (
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500 pb-12">
+        {projectId && (
+          <Link href={`/projects/${projectId}`}>
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-500/8 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-medium cursor-pointer hover:bg-blue-500/15 transition-colors w-fit">
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back to project
+            </div>
+          </Link>
+        )}
         <FieldBanner activeHref="/fracas" />
         <PageHeader
           title="FRACAS"
-          subtitle="Failure Reporting & Corrective Action System"
+          subtitle={projectId ? "Showing reports for this project" : "Failure Reporting & Corrective Action System"}
           action={
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => simulate.mutate()} disabled={simulate.isPending} className="text-muted-foreground">

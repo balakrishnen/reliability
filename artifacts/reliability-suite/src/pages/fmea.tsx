@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch, Link } from "wouter";
 import { useListFmeaStudies } from "@workspace/api-client-react";
 import { useFmeaMutations } from "@/hooks/use-fmea";
 import { Layout } from "@/components/layout";
@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Plus, FlaskConical } from "lucide-react";
+import { Plus, FlaskConical, ArrowLeft } from "lucide-react";
 import { format } from "date-fns";
 import { useSimulate } from "@/hooks/use-simulate";
 import { DfrDdBanner } from "@/components/dfr-dd-banner";
@@ -65,29 +65,40 @@ const COLUMNS: ColDef<Study>[] = [
 ];
 
 export default function FmeaList() {
-  const { data: studies, isLoading } = useListFmeaStudies();
+  const search = useSearch();
+  const projectId = Number(new URLSearchParams(search).get("projectId")) || undefined;
+
+  const { data: studies, isLoading } = useListFmeaStudies(projectId ? { projectId } as any : undefined);
   const { createStudy } = useFmeaMutations();
   const simulate = useSimulate("fmea");
   const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [formData, setFormData] = useState({ projectId: 1, name: "", systemName: "", revision: "A" });
+  const [formData, setFormData] = useState({ projectId: projectId || 1, name: "", systemName: "", revision: "A" });
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name) return;
     const result = await createStudy({ data: formData });
     setIsDialogOpen(false);
-    setFormData({ ...formData, name: "", systemName: "" });
+    setFormData({ projectId: projectId || 1, name: "", systemName: "", revision: "A" });
     if ((result as any)?.id) navigate(`/fmea/${(result as any).id}`);
   };
 
   return (
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500">
+        {projectId && (
+          <Link href={`/projects/${projectId}`}>
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-500/8 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-medium cursor-pointer hover:bg-blue-500/15 transition-colors w-fit">
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back to project
+            </div>
+          </Link>
+        )}
         <DfrDdBanner activeHref="/fmea" />
         <PageHeader
           title="FMEA Studies"
-          subtitle="Failure Mode and Effects Analysis"
+          subtitle={projectId ? "Showing studies for this project" : "Failure Mode and Effects Analysis"}
           action={
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => simulate.mutate()} disabled={simulate.isPending} className="text-muted-foreground">

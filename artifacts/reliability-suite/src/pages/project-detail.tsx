@@ -322,7 +322,7 @@ export default function ProjectDetail() {
           <div className="flex items-center gap-2">
             <h2 className="text-base font-bold">Reliability Engineering Roadmap</h2>
             <Badge variant="outline" className="text-[10px]">4-Phase DfR</Badge>
-            <span className="text-xs text-muted-foreground ml-1">— follow this flow to build a reliable washing machine</span>
+            <span className="text-xs text-muted-foreground ml-1">— follow this flow to build a reliable {project.name.toLowerCase()}</span>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-3">
@@ -350,8 +350,9 @@ export default function ProjectDetail() {
                             <div className="flex flex-wrap gap-1">
                               {step.tools.map(tool => {
                                 const TIcon = tool.icon;
+                                const toolHref = `${tool.href}?projectId=${id}`;
                                 return (
-                                  <Link key={tool.href} href={tool.href}>
+                                  <Link key={tool.href} href={toolHref}>
                                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-background border border-border/60 hover:border-primary/40 hover:bg-primary/5 transition-all cursor-pointer">
                                       <TIcon className="w-2.5 h-2.5 opacity-70" />
                                       {tool.label}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useListRbdDiagrams } from "@workspace/api-client-react";
 import { useRbdMutations } from "@/hooks/use-rbd";
 import { Layout } from "@/components/layout";
@@ -8,9 +8,10 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Plus, FlaskConical } from "lucide-react";
+import { Plus, FlaskConical, ArrowLeft } from "lucide-react";
 import { useSimulate } from "@/hooks/use-simulate";
 import { ProductPlanningBanner } from "@/components/dfr-dd-banner";
+import { Link } from "wouter";
 
 type Diagram = NonNullable<ReturnType<typeof useListRbdDiagrams>["data"]>[number];
 
@@ -52,29 +53,40 @@ const COLUMNS: ColDef<Diagram>[] = [
 ];
 
 export default function RbdList() {
-  const { data: diagrams, isLoading } = useListRbdDiagrams();
+  const search = useSearch();
+  const projectId = Number(new URLSearchParams(search).get("projectId")) || undefined;
+
+  const { data: diagrams, isLoading } = useListRbdDiagrams(projectId ? { projectId } as any : undefined);
   const { createRbd } = useRbdMutations();
   const simulate = useSimulate("rbd");
   const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [formData, setFormData] = useState({ projectId: 1, name: "", description: "" });
+  const [formData, setFormData] = useState({ projectId: projectId || 1, name: "", description: "" });
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name) return;
     const result = await createRbd({ data: formData });
     setIsDialogOpen(false);
-    setFormData({ ...formData, name: "", description: "" });
+    setFormData({ projectId: projectId || 1, name: "", description: "" });
     if ((result as any)?.id) navigate(`/rbd/${(result as any).id}`);
   };
 
   return (
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500">
+        {projectId && (
+          <Link href={`/projects/${projectId}`}>
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-500/8 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-medium cursor-pointer hover:bg-blue-500/15 transition-colors w-fit">
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back to project
+            </div>
+          </Link>
+        )}
         <ProductPlanningBanner activeHref="/rbd" />
         <PageHeader
           title="Reliability Block Diagrams"
-          subtitle="System configuration modeling"
+          subtitle={projectId ? `Showing diagrams for this project` : "System configuration modeling"}
           action={
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => simulate.mutate()} disabled={simulate.isPending} className="text-muted-foreground">

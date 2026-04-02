@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch, Link } from "wouter";
 import { useListLifeDataAnalyses } from "@workspace/api-client-react";
 import { useLifeDataMutations } from "@/hooks/use-life-data";
 import { Layout } from "@/components/layout";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, FlaskConical } from "lucide-react";
+import { Plus, FlaskConical, ArrowLeft } from "lucide-react";
 import { VVBanner } from "@/components/dfr-dd-banner";
 import { format } from "date-fns";
 import { useSimulate } from "@/hooks/use-simulate";
@@ -63,13 +63,16 @@ const COLUMNS: ColDef<Analysis>[] = [
 ];
 
 export default function LifeData() {
-  const { data: analyses, isLoading } = useListLifeDataAnalyses();
+  const search = useSearch();
+  const projectId = Number(new URLSearchParams(search).get("projectId")) || undefined;
+
+  const { data: analyses, isLoading } = useListLifeDataAnalyses(projectId ? { projectId } as any : undefined);
   const { createAnalysis } = useLifeDataMutations();
   const simulate = useSimulate("life-data");
   const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formData, setFormData] = useState({
-    projectId: 1,
+    projectId: projectId || 1,
     name: "",
     distributionType: "weibull" as any,
     estimationMethod: "mle" as any,
@@ -80,17 +83,25 @@ export default function LifeData() {
     if (!formData.name) return;
     const result = await createAnalysis({ data: formData });
     setIsDialogOpen(false);
-    setFormData({ ...formData, name: "" });
+    setFormData({ projectId: projectId || 1, name: "", distributionType: "weibull", estimationMethod: "mle" });
     if ((result as any)?.id) navigate(`/life-data/${(result as any).id}`);
   };
 
   return (
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500">
+        {projectId && (
+          <Link href={`/projects/${projectId}`}>
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-500/8 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-medium cursor-pointer hover:bg-blue-500/15 transition-colors w-fit">
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back to project
+            </div>
+          </Link>
+        )}
         <VVBanner activeHref="/life-data" />
         <PageHeader
           title="Life Data Analysis"
-          subtitle="Weibull++ / Distribution Fitting"
+          subtitle={projectId ? "Showing analyses for this project" : "Weibull++ / Distribution Fitting"}
           action={
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => simulate.mutate()} disabled={simulate.isPending} className="text-muted-foreground">
