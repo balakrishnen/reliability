@@ -12,6 +12,7 @@ import { Plus, FlaskConical, ArrowLeft } from "lucide-react";
 import { format } from "date-fns";
 import { useSimulate } from "@/hooks/use-simulate";
 import { DfrDdBanner } from "@/components/dfr-dd-banner";
+import { ProjectFilter } from "@/components/project-filter";
 
 type Study = NonNullable<ReturnType<typeof useListFmeaStudies>["data"]>[number];
 
@@ -67,13 +68,14 @@ const COLUMNS: ColDef<Study>[] = [
 export default function FmeaList() {
   const search = useSearch();
   const projectId = Number(new URLSearchParams(search).get("projectId")) || undefined;
+  const [filterProjectId, setFilterProjectId] = useState<number | undefined>(projectId);
 
-  const { data: studies, isLoading } = useListFmeaStudies(projectId ? { projectId } as any : undefined);
+  const { data: studies, isLoading } = useListFmeaStudies(filterProjectId ? { projectId: filterProjectId } as any : undefined);
   const { createStudy } = useFmeaMutations();
   const simulate = useSimulate("fmea");
   const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [formData, setFormData] = useState({ projectId: projectId || 1, name: "", systemName: "", revision: "A" });
+  const [formData, setFormData] = useState({ projectId: filterProjectId || 1, name: "", systemName: "", revision: "A" });
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,6 +135,15 @@ export default function FmeaList() {
             </div>
           }
         />
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <ProjectFilter value={filterProjectId} onChange={id => { setFilterProjectId(id); setFormData(f => ({ ...f, projectId: id || 1 })); }} />
+          {filterProjectId && (
+            <button onClick={() => setFilterProjectId(undefined)} className="text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded border border-border/40 hover:border-border">
+              Clear filter
+            </button>
+          )}
+        </div>
 
         <DataTable
           columns={COLUMNS}

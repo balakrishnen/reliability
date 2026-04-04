@@ -21,6 +21,7 @@ import { Plus, AlertCircle, Clock, CheckCircle, Search, FlaskConical, ArrowLeft 
 import { useSimulate } from "@/hooks/use-simulate";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { ProjectFilter } from "@/components/project-filter";
 
 const TOOLTIP_STYLE = {
   backgroundColor: "hsl(var(--card))",
@@ -166,14 +167,15 @@ const COLUMNS: ColDef<Report>[] = [
 export default function FracasList() {
   const search = useSearch();
   const projectId = Number(new URLSearchParams(search).get("projectId")) || undefined;
+  const [filterProjectId, setFilterProjectId] = useState<number | undefined>(projectId);
 
-  const { data: reports, isLoading } = useListFracasReports(projectId ? { projectId } as any : undefined);
+  const { data: reports, isLoading } = useListFracasReports(filterProjectId ? { projectId: filterProjectId } as any : undefined);
   const { createReport } = useFracasMutations();
   const simulate = useSimulate("fracas");
   const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formData, setFormData] = useState<any>({
-    projectId: projectId || 1, title: "", description: "",
+    projectId: filterProjectId || 1, title: "", description: "",
     failureDate: new Date().toISOString().split("T")[0],
     system: "", severity: "minor",
   });
@@ -377,6 +379,15 @@ export default function FracasList() {
             </Card>
           </div>
         )}
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <ProjectFilter value={filterProjectId} onChange={id => { setFilterProjectId(id); setFormData((f: any) => ({ ...f, projectId: id || 1 })); }} />
+          {filterProjectId && (
+            <button onClick={() => setFilterProjectId(undefined)} className="text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded border border-border/40 hover:border-border">
+              Clear filter
+            </button>
+          )}
+        </div>
 
         {/* Reports DataTable */}
         <DataTable

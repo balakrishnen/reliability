@@ -13,6 +13,7 @@ import { Plus, FlaskConical, ArrowLeft } from "lucide-react";
 import { VVBanner } from "@/components/dfr-dd-banner";
 import { format } from "date-fns";
 import { useSimulate } from "@/hooks/use-simulate";
+import { ProjectFilter } from "@/components/project-filter";
 
 type Analysis = NonNullable<ReturnType<typeof useListLifeDataAnalyses>["data"]>[number];
 
@@ -65,14 +66,15 @@ const COLUMNS: ColDef<Analysis>[] = [
 export default function LifeData() {
   const search = useSearch();
   const projectId = Number(new URLSearchParams(search).get("projectId")) || undefined;
+  const [filterProjectId, setFilterProjectId] = useState<number | undefined>(projectId);
 
-  const { data: analyses, isLoading } = useListLifeDataAnalyses(projectId ? { projectId } as any : undefined);
+  const { data: analyses, isLoading } = useListLifeDataAnalyses(filterProjectId ? { projectId: filterProjectId } as any : undefined);
   const { createAnalysis } = useLifeDataMutations();
   const simulate = useSimulate("life-data");
   const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formData, setFormData] = useState({
-    projectId: projectId || 1,
+    projectId: filterProjectId || 1,
     name: "",
     distributionType: "weibull" as any,
     estimationMethod: "mle" as any,
@@ -150,6 +152,15 @@ export default function LifeData() {
             </div>
           }
         />
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <ProjectFilter value={filterProjectId} onChange={id => { setFilterProjectId(id); setFormData(f => ({ ...f, projectId: id || 1 })); }} />
+          {filterProjectId && (
+            <button onClick={() => setFilterProjectId(undefined)} className="text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded border border-border/40 hover:border-border">
+              Clear filter
+            </button>
+          )}
+        </div>
 
         <DataTable
           columns={COLUMNS}

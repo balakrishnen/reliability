@@ -12,6 +12,7 @@ import { Plus, FlaskConical, ArrowLeft } from "lucide-react";
 import { useSimulate } from "@/hooks/use-simulate";
 import { ProductPlanningBanner } from "@/components/dfr-dd-banner";
 import { Link } from "wouter";
+import { ProjectFilter } from "@/components/project-filter";
 
 type Diagram = NonNullable<ReturnType<typeof useListRbdDiagrams>["data"]>[number];
 
@@ -55,13 +56,14 @@ const COLUMNS: ColDef<Diagram>[] = [
 export default function RbdList() {
   const search = useSearch();
   const projectId = Number(new URLSearchParams(search).get("projectId")) || undefined;
+  const [filterProjectId, setFilterProjectId] = useState<number | undefined>(projectId);
 
-  const { data: diagrams, isLoading } = useListRbdDiagrams(projectId ? { projectId } as any : undefined);
+  const { data: diagrams, isLoading } = useListRbdDiagrams(filterProjectId ? { projectId: filterProjectId } as any : undefined);
   const { createRbd } = useRbdMutations();
   const simulate = useSimulate("rbd");
   const [, navigate] = useLocation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [formData, setFormData] = useState({ projectId: projectId || 1, name: "", description: "" });
+  const [formData, setFormData] = useState({ projectId: filterProjectId || 1, name: "", description: "" });
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,6 +119,15 @@ export default function RbdList() {
             </div>
           }
         />
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <ProjectFilter value={filterProjectId} onChange={id => { setFilterProjectId(id); setFormData(f => ({ ...f, projectId: id || 1 })); }} />
+          {filterProjectId && (
+            <button onClick={() => setFilterProjectId(undefined)} className="text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded border border-border/40 hover:border-border">
+              Clear filter
+            </button>
+          )}
+        </div>
 
         <DataTable
           columns={COLUMNS}
