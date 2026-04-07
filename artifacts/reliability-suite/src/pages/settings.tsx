@@ -4,12 +4,12 @@ import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  CheckCircle2, Clock, Sparkles, ChevronDown, ChevronRight,
+  CheckCircle2, Clock, Sparkles, ChevronDown, ChevronRight, ChevronUp,
   Moon, Sun, Info, Database, Server, Globe, Cpu, GitBranch,
   Shield, AlertTriangle, Eye, Lock, Activity, Users, BookOpen,
   Zap, ArrowRight, ArrowDown, Network, Bot, Brain, Layers,
   FlaskConical, FileText, RefreshCw, Code2, Copy, Check,
-  Upload, Trash2, ToggleLeft, ToggleRight, X
+  Upload, Trash2, ToggleLeft, ToggleRight, X, Wand2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -1097,6 +1097,156 @@ function GuardrailsTab() {
 /* Prompts Tab                                                 */
 /* ─────────────────────────────────────────────────────────── */
 
+const KNOWLEDGE_WIKI_PIPELINE_DOC = `## Overview
+
+Documents uploaded to ReliAgent (globally or per-project) are not passed to Claude as raw OCR text. Instead, they go through a **wiki compilation pipeline** (Karpathy-style) that uses claude-sonnet-4-6 to extract structured, dense wiki pages. These pages are then substituted into the agent's system prompt in place of raw text.
+
+---
+
+## Compilation Lifecycle
+
+  Upload → extract text → INSERT knowledge_docs (compilationStatus:"pending")
+       → runCompilation() fires (background, non-blocking)
+         → UPDATE compilationStatus:"compiling"
+         → Claude call: claude-sonnet-4-6 (max_tokens:4096)
+         → parse JSON response → DELETE old pages → INSERT new pages
+         → UPDATE compilationStatus:"compiled", wikiPageCount:N
+              OR compilationStatus:"failed" (on Claude error / JSON parse error)
+
+Manual recompile: POST /api/knowledge-docs/:id/compile  →  re-runs the same pipeline
+
+Frontend polls every 3 seconds while any doc has compilationStatus:"pending" or "compiling", then re-fetches wiki pages once all are settled.
+
+---
+
+## Claude Compilation Prompt (verbatim)
+
+SYSTEM:
+You are an expert reliability engineering knowledge extraction agent. Your job is to read technical documents and extract structured, actionable knowledge into wiki pages optimized for reliability engineers and AI analysis agents.
+
+Each wiki page should be dense with specific engineering data: MTBF values, failure rates, Weibull parameters (β, η), test results, design limits, material specs, corrective action records, standards citations.
+
+Return ONLY a valid JSON object with this structure — no markdown wrapper, no explanation:
+{
+  "pages": [
+    {
+      "title": "Descriptive page title",
+      "slug": "kebab-case-slug",
+      "content": "## Section\\n\\nContent with specific numbers and data...",
+      "tags": ["tag1", "tag2"]
+    }
+  ]
+}
+
+Valid tags (use only these): failure-rates, components, standards, test-data, requirements,
+design-guidelines, fmea-data, mtbf-mttf, weibull-parameters, corrective-actions,
+environmental-factors, materials, load-stress, qualification, maintenance
+
+Guidelines:
+- Create 3-8 focused pages per document (more for large technical specs)
+- Each page covers exactly one topic
+- Use markdown headers (##, ###) and tables where appropriate
+- Always include specific numbers from the source
+- Slugs must be globally unique and descriptive (include component name and topic)
+
+USER:
+Document title: [title]
+Project context: [Project ID N | Global knowledge base]
+Document content: [extracted text, truncated to 40,000 chars]
+
+---
+
+## What Gets Injected Into the System Prompt
+
+When wiki pages exist for the project:
+
+## Knowledge Base
+
+The following knowledge has been compiled and structured from project documents. Use this
+information to inform your analysis, answer questions, and provide precise, data-driven guidance.
+
+### [Page Title]
+*Tags: failure-rates, weibull-parameters*
+
+[markdown content with specific reliability data]
+
+---
+
+### [Another Page Title]
+*Tags: standards, design-guidelines*
+
+[markdown content]
+
+When a doc is still pending/compiling, its raw extracted text is appended as a fallback:
+
+## Reference Documents
+### [Doc Title]
+[raw extracted text]
+
+---
+
+## Data Model
+
+Table: knowledge_docs
+  id                  serial PK
+  title               text
+  filename            text
+  fileType            text (pdf | docx | txt)
+  extractedText       text  (full raw OCR / extracted content)
+  projectId           integer | null  (null = global, applies to all projects)
+  isActive            boolean  (toggle to include/exclude without deleting)
+  fileSizeBytes       integer
+  compilationStatus   text  ("pending" | "compiling" | "compiled" | "failed")
+  wikiPageCount       integer  (0 until compiled)
+  createdAt           timestamp
+
+Table: knowledge_wiki_pages
+  id            serial PK
+  projectId     integer | null  (mirrors source doc's projectId)
+  sourceDocId   integer  (FK → knowledge_docs.id — cascade delete)
+  slug          text  (kebab-case, descriptive, globally unique per project)
+  title         text
+  content       text  (markdown)
+  tags          text[]  (from valid tag list above)
+  createdAt     timestamp
+  updatedAt     timestamp
+
+---
+
+## API Endpoints
+
+GET    /api/knowledge-docs?projectId=N          List docs for project (no extractedText)
+GET    /api/knowledge-docs?scope=global         List global docs only
+POST   /api/knowledge-docs/upload               Multipart upload (triggers compilation)
+POST   /api/knowledge-docs/:id/compile          Manually trigger / re-trigger compilation
+PATCH  /api/knowledge-docs/:id                  Update title / isActive
+DELETE /api/knowledge-docs/:id                  Delete doc + cascade delete its wiki pages
+
+GET    /api/knowledge-wiki?projectId=N          List wiki pages (global + project)
+DELETE /api/knowledge-wiki/by-doc/:docId        Delete all pages for one source doc
+
+---
+
+## Scope Rules
+
+- Global docs (projectId=null): wiki pages appear in every project's agent context
+- Project docs (projectId=N): wiki pages appear only in that project's conversations
+- On each ReliAgent request: fetches wiki pages WHERE projectId IS NULL OR projectId = conv.projectId
+- Both global and project wiki pages are merged into one ## Knowledge Base section in the system prompt
+
+---
+
+## UI Locations
+
+Global docs:   Settings → AI Prompts → Agent Knowledge Base
+Project docs:  Project Detail → Project Documents card
+Wiki pages:    Settings → AI Prompts → Compiled Knowledge Wiki (global)
+               Project Detail → Knowledge Wiki card (project-scoped)
+
+Badge colours: pending=amber, compiling=blue+spinner, compiled=emerald+count, failed=red
+Recompile button (wand icon): visible on pending or failed docs — triggers POST /compile`;
+
+
 const SYSTEM_PROMPT_STATIC_HEADER = `You are **ReliAgent** — the primary AI reliability engineering orchestrator for ReliaSuite, a professional platform used by appliance and industrial product designers.
 
 You are the single point of contact for the engineer. You synthesize expertise from three internal specialists and project-specific domain agents — the engineer never has to route themselves.
@@ -1270,7 +1420,21 @@ interface KnowledgeDocSummary {
   projectId: number | null;
   isActive: boolean;
   fileSizeBytes: number;
+  compilationStatus: string;
+  wikiPageCount: number;
   createdAt: string;
+}
+
+interface WikiPage {
+  id: number;
+  projectId: number | null;
+  sourceDocId: number;
+  slug: string;
+  title: string;
+  content: string;
+  tags: string[] | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 function formatBytes(bytes: number): string {
@@ -1297,6 +1461,9 @@ function PromptsTab() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const globalFileRef = useRef<HTMLInputElement>(null);
+
+  const [globalWikiPages, setGlobalWikiPages] = useState<WikiPage[]>([]);
+  const [expandedWiki, setExpandedWiki] = useState<number | null>(null);
 
   const fetchConfigs = useCallback(async () => {
     setLoadingConfigs(true);
@@ -1331,6 +1498,36 @@ function PromptsTab() {
       setLoadingDocs(false);
     }
   }, []);
+
+  const fetchGlobalWikiPages = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/knowledge-wiki`);
+      if (res.ok) setGlobalWikiPages(await res.json());
+    } catch { /* silent */ }
+  }, []);
+
+  const handleRecompileGlobalDoc = async (docId: number) => {
+    setGlobalDocs(d => d.map(doc => doc.id === docId ? { ...doc, compilationStatus: "compiling" } : doc));
+    await fetch(`${API_BASE}/knowledge-docs/${docId}/compile`, { method: "POST" });
+  };
+
+  // Poll while any global doc is compiling/pending
+  useEffect(() => {
+    const anyActive = globalDocs.some(d => d.compilationStatus === "compiling" || d.compilationStatus === "pending");
+    if (!anyActive) return;
+    const timer = setInterval(async () => {
+      const res = await fetch(`${API_BASE}/knowledge-docs?scope=global`);
+      if (!res.ok) return;
+      const fresh: KnowledgeDocSummary[] = await res.json();
+      setGlobalDocs(fresh);
+      const stillActive = fresh.some(d => d.compilationStatus === "compiling" || d.compilationStatus === "pending");
+      if (!stillActive) {
+        clearInterval(timer);
+        fetchGlobalWikiPages();
+      }
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [globalDocs, fetchGlobalWikiPages]);
 
   const handleGlobalUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1372,7 +1569,8 @@ function PromptsTab() {
     fetchConfigs();
     fetchStats();
     fetchGlobalDocs();
-  }, [fetchConfigs, fetchStats, fetchGlobalDocs]);
+    fetchGlobalWikiPages();
+  }, [fetchConfigs, fetchStats, fetchGlobalDocs, fetchGlobalWikiPages]);
 
   const handleSave = async (agentType: string) => {
     setSaving(s => ({ ...s, [agentType]: true }));
@@ -1699,10 +1897,37 @@ function PromptsTab() {
                 <FileText className="w-4 h-4 text-blue-400 shrink-0" />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{doc.title}</p>
-                  <p className="text-xs text-muted-foreground font-mono">
-                    {doc.filename} · {formatBytes(doc.fileSizeBytes)} · {doc.fileType.toUpperCase()}
-                  </p>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <p className="text-xs text-muted-foreground font-mono">
+                      {doc.filename} · {formatBytes(doc.fileSizeBytes)} · {doc.fileType.toUpperCase()}
+                    </p>
+                    {doc.compilationStatus === "pending" && (
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">pending</span>
+                    )}
+                    {doc.compilationStatus === "compiling" && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                        <RefreshCw className="w-2.5 h-2.5 animate-spin" />compiling
+                      </span>
+                    )}
+                    {doc.compilationStatus === "compiled" && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        <CheckCircle2 className="w-2.5 h-2.5" />{doc.wikiPageCount} pages
+                      </span>
+                    )}
+                    {doc.compilationStatus === "failed" && (
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">failed</span>
+                    )}
+                  </div>
                 </div>
+                {(doc.compilationStatus === "failed" || doc.compilationStatus === "pending") && (
+                  <button
+                    onClick={() => handleRecompileGlobalDoc(doc.id)}
+                    title="Recompile to wiki"
+                    className="text-muted-foreground hover:text-blue-500 transition-colors"
+                  >
+                    <Wand2 className="w-4 h-4" />
+                  </button>
+                )}
                 <button
                   onClick={() => handleToggleGlobalDoc(doc.id, !doc.isActive)}
                   title={doc.isActive ? "Disable (exclude from prompts)" : "Enable (include in prompts)"}
@@ -1728,6 +1953,46 @@ function PromptsTab() {
           <p className="text-xs text-muted-foreground mt-2 font-mono">
             {globalDocs.filter(d => d.isActive).length} of {globalDocs.length} active — toggle to include/exclude from prompts without deleting
           </p>
+        )}
+
+        {/* ── Global Wiki Pages ── */}
+        {globalWikiPages.length > 0 && (
+          <div className="mt-4">
+            <div className="flex items-center gap-2 mb-2">
+              <BookOpen className="w-4 h-4 text-emerald-500" />
+              <p className="text-sm font-semibold">Compiled Knowledge Wiki</p>
+              <span className="text-[11px] font-mono text-muted-foreground">{globalWikiPages.length} pages</span>
+            </div>
+            <Card className="divide-y divide-border/40">
+              {globalWikiPages.map(page => (
+                <div key={page.id} className="px-4 py-2.5">
+                  <button
+                    className="w-full flex items-center gap-2 text-left group"
+                    onClick={() => setExpandedWiki(expandedWiki === page.id ? null : page.id)}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-medium group-hover:text-primary transition-colors">{page.title}</p>
+                      {page.tags && page.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {page.tags.map(tag => (
+                            <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono">{tag}</span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    {expandedWiki === page.id
+                      ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                      : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />}
+                  </button>
+                  {expandedWiki === page.id && (
+                    <pre className="mt-2 text-[11px] text-muted-foreground whitespace-pre-wrap font-sans leading-relaxed max-h-60 overflow-y-auto bg-secondary/20 rounded-lg p-3 border border-border/40">
+                      {page.content}
+                    </pre>
+                  )}
+                </div>
+              ))}
+            </Card>
+          </div>
         )}
       </div>
 
@@ -1906,6 +2171,35 @@ function PromptsTab() {
             </div>
           ))}
         </Card>
+      </div>
+
+      {/* Section 6 — Knowledge Wiki Pipeline */}
+      <div>
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-widest mb-3">6 · Knowledge Wiki Pipeline</h3>
+        <div className="space-y-2">
+          <PromptSection
+            id="wiki-pipeline"
+            label="Knowledge Wiki — full pipeline documentation"
+            type="dynamic"
+            defaultOpen={true}
+            content={KNOWLEDGE_WIKI_PIPELINE_DOC}
+          />
+          <Card className="p-4">
+            <p className="text-xs font-mono text-muted-foreground mb-3 font-semibold uppercase tracking-widest">Compilation data sources & tables</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {[
+                { table: "knowledge_docs", columns: "id, title, extractedText, projectId, compilationStatus, wikiPageCount", limit: "All active docs (compilationStatus = pending|compiling|compiled|failed)" },
+                { table: "knowledge_wiki_pages", columns: "id, projectId, sourceDocId, slug, title, content (md), tags[]", limit: "WHERE projectId IS NULL OR projectId = conv.projectId" },
+              ].map(row => (
+                <div key={row.table} className="rounded-md border border-border/40 bg-muted/20 p-3 space-y-1">
+                  <p className="font-mono text-xs font-semibold text-foreground">{row.table}</p>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">{row.columns}</p>
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400 font-mono">{row.limit}</p>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
       </div>
       </div>
     </div>
