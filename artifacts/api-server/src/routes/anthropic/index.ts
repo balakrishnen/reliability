@@ -1,26 +1,42 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { conversations, messages, agentConfigsTable, DEFAULT_AGENT_CONFIGS, knowledgeDocsTable } from "@workspace/db/schema";
+import { conversations, messages, agentConfigsTable, DEFAULT_AGENT_CONFIGS, knowledgeDocsTable, knowledgeWikiPagesTable } from "@workspace/db/schema";
 import { eq, desc, count, sql, isNull, or, and } from "drizzle-orm";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { buildOrchestratorSystemPrompt, buildSystemPrompt, type AgentType, type SpecialistConfig } from "./agent-prompts.js";
 import { buildProjectContext, getProjectSystems } from "./project-context.js";
 
-function buildDocsSection(
-  globalDocs: { title: string; extractedText: string }[],
-  projectDocs: { title: string; extractedText: string }[]
-): string {
-  const allDocs = [
-    ...globalDocs.map(d => ({ ...d, scope: "Agent Knowledge Base" })),
-    ...projectDocs.map(d => ({ ...d, scope: "Project Documents" })),
-  ];
-  if (allDocs.length === 0) return "";
+interface WikiPage {
+  title: string;
+  content: string;
+  tags: string[] | null;
+  sourceDocId: number;
+}
 
-  const sections = allDocs
-    .map(d => `### [${d.scope}] ${d.title}\n\n${d.extractedText.trim()}`)
+interface RawDoc {
+  title: string;
+  extractedText: string;
+}
+
+function buildWikiSection(wikiPages: WikiPage[]): string {
+  if (wikiPages.length === 0) return "";
+
+  const sections = wikiPages
+    .map(p => {
+      const tagLine = p.tags && p.tags.length > 0 ? `*Tags: ${p.tags.join(", ")}*\n\n` : "";
+      return `### ${p.title}\n\n${tagLine}${p.content.trim()}`;
+    })
     .join("\n\n---\n\n");
 
-  return `\n\n## Reference Documents\n\nThe following documents have been uploaded as additional knowledge. Use them to inform your analysis, answer questions, and provide more precise guidance.\n\n${sections}`;
+  return `\n\n## Knowledge Base\n\nThe following knowledge has been compiled and structured from project documents. Use this information to inform your analysis, answer questions, and provide precise, data-driven guidance.\n\n${sections}`;
+}
+
+function buildFallbackDocsSection(docs: RawDoc[]): string {
+  if (docs.length === 0) return "";
+  const sections = docs
+    .map(d => `### ${d.title}\n\n${d.extractedText.trim()}`)
+    .join("\n\n---\n\n");
+  return `\n\n## Reference Documents\n\nThe following documents are available as reference material:\n\n${sections}`;
 }
 
 async function getSpecialistConfigs(): Promise<SpecialistConfig[]> {
@@ -186,19 +202,42 @@ router.post("/anthropic/conversations/:id/messages", async (req, res) => {
     const userMessageCount = chatHistory.filter(m => m.role === "user").length;
     const isFirstMessage = userMessageCount === 1;
 
-    const [projectContext, projectSystems, specialistConfigs, globalDocs, projectDocs] = await Promise.all([
+    const [projectContext, projectSystems, specialistConfigs, wikiPages, activeDocs] = await Promise.all([
       buildProjectContext(conv.projectId),
       getProjectSystems(conv.projectId),
       getSpecialistConfigs(),
-      db.select().from(knowledgeDocsTable).where(
-        and(isNull(knowledgeDocsTable.projectId), eq(knowledgeDocsTable.isActive, true))
-      ),
-      db.select().from(knowledgeDocsTable).where(
-        and(eq(knowledgeDocsTable.projectId, conv.projectId), eq(knowledgeDocsTable.isActive, true))
-      ),
+      db.select({
+        title: knowledgeWikiPagesTable.title,
+        content: knowledgeWikiPagesTable.content,
+        tags: knowledgeWikiPagesTable.tags,
+        sourceDocId: knowledgeWikiPagesTable.sourceDocId,
+      })
+        .from(knowledgeWikiPagesTable)
+        .where(
+          or(
+            isNull(knowledgeWikiPagesTable.projectId),
+            eq(knowledgeWikiPagesTable.projectId, conv.projectId)
+          )
+        )
+        .orderBy(knowledgeWikiPagesTable.updatedAt),
+      db.select({ title: knowledgeDocsTable.title, extractedText: knowledgeDocsTable.extractedText })
+        .from(knowledgeDocsTable)
+        .where(
+          and(
+            or(
+              isNull(knowledgeDocsTable.projectId),
+              eq(knowledgeDocsTable.projectId, conv.projectId)
+            ),
+            eq(knowledgeDocsTable.isActive, true),
+            eq(knowledgeDocsTable.compilationStatus, "pending")
+          )
+        ),
     ]);
 
-    const docsSection = buildDocsSection(globalDocs, projectDocs);
+    // Use wiki pages when available; fall back to raw text for docs still pending compilation
+    const docsSection = wikiPages.length > 0
+      ? buildWikiSection(wikiPages) + (activeDocs.length > 0 ? buildFallbackDocsSection(activeDocs) : "")
+      : buildFallbackDocsSection(activeDocs);
 
     const systemPrompt = conv.agentType === "orchestrator"
       ? buildOrchestratorSystemPrompt(projectContext, projectSystems, specialistConfigs) + docsSection

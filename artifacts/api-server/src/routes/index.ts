@@ -13,6 +13,7 @@ import calcRouter from "./calc";
 import anthropicRouter from "./anthropic/index.js";
 import agentConfigsRouter from "./agent-configs.js";
 import knowledgeDocsRouter from "./knowledge-docs.js";
+import knowledgeWikiRouter from "./knowledge-wiki.js";
 
 const router: IRouter = Router();
 
@@ -30,5 +31,6 @@ router.use(calcRouter);
 router.use(anthropicRouter);
 router.use(agentConfigsRouter);
 router.use(knowledgeDocsRouter);
+router.use(knowledgeWikiRouter);
 
 export default router;

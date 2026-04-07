@@ -10,6 +10,7 @@ import {
   Lightbulb, Wrench, FlaskConical, Thermometer, LayoutGrid, Layers,
   GitFork, Sigma, TrendingDown, Zap, TrendingUp,
   Upload, FileText, Trash2, ToggleLeft, ToggleRight, RefreshCw,
+  BookOpen, ChevronDown, ChevronUp, Wand2,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -211,7 +212,21 @@ interface ProjectDocSummary {
   fileType: string;
   isActive: boolean;
   fileSizeBytes: number;
+  compilationStatus: string;
+  wikiPageCount: number;
   createdAt: string;
+}
+
+interface WikiPage {
+  id: number;
+  projectId: number | null;
+  sourceDocId: number;
+  slug: string;
+  title: string;
+  content: string;
+  tags: string[] | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 function formatBytes(bytes: number): string {
@@ -232,6 +247,9 @@ export default function ProjectDetail() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [wikiPages, setWikiPages] = useState<WikiPage[]>([]);
+  const [expandedWiki, setExpandedWiki] = useState<number | null>(null);
+
   const fetchDocs = useCallback(async () => {
     if (!id) return;
     setLoadingDocs(true);
@@ -242,6 +260,38 @@ export default function ProjectDetail() {
       setLoadingDocs(false);
     }
   }, [id]);
+
+  const fetchWikiPages = useCallback(async () => {
+    if (!id) return;
+    try {
+      const res = await fetch(`${API_BASE}/knowledge-wiki?projectId=${id}`);
+      if (res.ok) setWikiPages(await res.json());
+    } catch { /* silent */ }
+  }, [id]);
+
+  const handleRecompile = async (docId: number) => {
+    setDocs(d => d.map(doc => doc.id === docId ? { ...doc, compilationStatus: "compiling" } : doc));
+    await fetch(`${API_BASE}/knowledge-docs/${docId}/compile`, { method: "POST" });
+  };
+
+  // Poll while any doc is compiling or pending
+  useEffect(() => {
+    const anyActive = docs.some(d => d.compilationStatus === "compiling" || d.compilationStatus === "pending");
+    if (!anyActive) return;
+    const timer = setInterval(async () => {
+      if (!id) return;
+      const res = await fetch(`${API_BASE}/knowledge-docs?projectId=${id}`);
+      if (!res.ok) return;
+      const fresh: ProjectDocSummary[] = await res.json();
+      setDocs(fresh);
+      const stillActive = fresh.some(d => d.compilationStatus === "compiling" || d.compilationStatus === "pending");
+      if (!stillActive) {
+        clearInterval(timer);
+        fetchWikiPages();
+      }
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [docs, id, fetchWikiPages]);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -280,7 +330,10 @@ export default function ProjectDetail() {
     setDocs(d => d.map(doc => doc.id === docId ? { ...doc, isActive } : doc));
   };
 
-  useEffect(() => { fetchDocs(); }, [fetchDocs]);
+  useEffect(() => {
+    fetchDocs();
+    fetchWikiPages();
+  }, [fetchDocs, fetchWikiPages]);
 
   const { data: project, isLoading } = useGetProject(id, { query: { enabled: !!id } });
   const { data: analyses } = useListLifeDataAnalyses({ projectId: id } as any);
@@ -467,8 +520,35 @@ export default function ProjectDetail() {
                   <FileText className={cn("w-4 h-4 shrink-0", doc.isActive ? "text-blue-400" : "text-muted-foreground/40")} />
                   <div className="flex-1 min-w-0">
                     <p className={cn("text-xs font-medium truncate", !doc.isActive && "text-muted-foreground/50")}>{doc.title}</p>
-                    <p className="text-[11px] text-muted-foreground font-mono">{formatBytes(doc.fileSizeBytes)} · {doc.fileType.toUpperCase()}</p>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <p className="text-[11px] text-muted-foreground font-mono">{formatBytes(doc.fileSizeBytes)} · {doc.fileType.toUpperCase()}</p>
+                      {doc.compilationStatus === "pending" && (
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">pending</span>
+                      )}
+                      {doc.compilationStatus === "compiling" && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                          <RefreshCw className="w-2.5 h-2.5 animate-spin" />compiling
+                        </span>
+                      )}
+                      {doc.compilationStatus === "compiled" && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                          <CheckCircle2 className="w-2.5 h-2.5" />{doc.wikiPageCount} pages
+                        </span>
+                      )}
+                      {doc.compilationStatus === "failed" && (
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">failed</span>
+                      )}
+                    </div>
                   </div>
+                  {(doc.compilationStatus === "failed" || doc.compilationStatus === "pending") && (
+                    <button
+                      onClick={() => handleRecompile(doc.id)}
+                      title="Recompile to wiki"
+                      className="text-muted-foreground hover:text-blue-500 transition-colors"
+                    >
+                      <Wand2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                   <button
                     onClick={() => handleToggle(doc.id, !doc.isActive)}
                     title={doc.isActive ? "Disable" : "Enable"}
@@ -489,6 +569,51 @@ export default function ProjectDetail() {
             </div>
           )}
         </Card>
+
+        {/* ── Knowledge Wiki ── */}
+        {wikiPages.length > 0 && (
+          <Card className="p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <BookOpen className="w-4 h-4 text-emerald-500" />
+              <p className="text-sm font-semibold">Knowledge Wiki</p>
+              <span className="ml-1 text-[11px] font-mono text-muted-foreground">{wikiPages.length} compiled pages</span>
+              <span className="ml-auto text-[10px] text-muted-foreground/60">Used by ReliAgent for structured context</span>
+            </div>
+            <div className="divide-y divide-border/30">
+              {wikiPages.map(page => (
+                <div key={page.id} className="py-2.5">
+                  <button
+                    className="w-full flex items-center gap-2 text-left group"
+                    onClick={() => setExpandedWiki(expandedWiki === page.id ? null : page.id)}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-medium text-foreground group-hover:text-primary transition-colors">{page.title}</p>
+                      {page.tags && page.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {page.tags.map(tag => (
+                            <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono">
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    {expandedWiki === page.id
+                      ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                      : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />}
+                  </button>
+                  {expandedWiki === page.id && (
+                    <div className="mt-2 pl-0">
+                      <pre className="text-[11px] text-muted-foreground whitespace-pre-wrap font-sans leading-relaxed max-h-64 overflow-y-auto bg-secondary/20 rounded-lg p-3 border border-border/40">
+                        {page.content}
+                      </pre>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
 
         {/* ── Detail Sections ── */}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">

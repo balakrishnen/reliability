@@ -11,6 +11,8 @@ export const knowledgeDocsTable = pgTable("knowledge_docs", {
   projectId: integer("project_id"),
   isActive: boolean("is_active").notNull().default(true),
   fileSizeBytes: integer("file_size_bytes").notNull().default(0),
+  compilationStatus: text("compilation_status").notNull().default("pending"),
+  wikiPageCount: integer("wiki_page_count").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

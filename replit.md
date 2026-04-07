@@ -162,16 +162,23 @@ ReliAgent is a single-entry-point AI reliability engineering assistant. The engi
 - `buildOrchestratorSystemPrompt()` accepts `SpecialistConfig[]` — reads from DB each request
 - `GET /api/agent-configs`, `PUT /api/agent-configs/:type`, `POST /api/agent-configs/reset`
 
-**Document Knowledge Base:**
-- `knowledge_docs` table: global docs (projectId=null) apply to all agents/projects; project docs (projectId=N) are injected for that project only
-- Upload endpoint: `POST /api/knowledge-docs/upload` — multer multipart, extracts text via `pdf-parse` (PDF), `mammoth` (DOCX), or raw buffer (TXT); max 25 MB
-- Active docs (global + project) are fetched in parallel with project context on every ReliAgent request and appended as `## Reference Documents` to the system prompt
-- Toggle `isActive` to include/exclude from prompts without deleting
-- Global docs managed from Settings → AI Prompts tab → Agent Knowledge Base section
-- Project docs managed from project detail page → Project Documents card
-- `GET /api/knowledge-docs?scope=global|project&projectId=` — list without extractedText
+**Document Knowledge Base (Wiki Pattern — Karpathy-style):**
+- `knowledge_docs` table: global docs (projectId=null) apply to all agents/projects; project docs (projectId=N) scoped to that project
+- `knowledge_wiki_pages` table: compiled pages derived from docs (id, projectId, sourceDocId, slug, title, content markdown, tags, createdAt, updatedAt)
+- Upload flow: `POST /api/knowledge-docs/upload` — multer multipart (PDF/DOCX/TXT, max 25 MB) → text extraction → insert doc with `compilationStatus:"pending"` → **immediately triggers async background compilation via Claude**
+- Compilation: `runCompilation(docId)` calls `claude-sonnet-4-6` with extracted text → Claude returns JSON `{pages:[{title,slug,content,tags}]}` → deletes old wiki pages for doc → inserts fresh pages → updates `compilationStatus:"compiled"` + `wikiPageCount`
+- Manual recompile: `POST /api/knowledge-docs/:id/compile` — re-triggers background compilation (for failed or pending docs)
+- `compilationStatus` lifecycle: `pending` → `compiling` → `compiled` | `failed`
+- ReliAgent context: fetches compiled wiki pages (structured, dense) instead of raw text; falls back to raw text for docs still in `pending` state
+- Wiki pages in system prompt: `## Knowledge Base` block with title, tags, and markdown content per page — much higher signal:noise than raw text dumps
+- Toggle `isActive` to include/exclude docs from context; delete doc also removes its wiki pages
+- Project detail shows: compilation status badges on each doc, recompile button (wand icon) for failed/pending, Knowledge Wiki card listing all compiled pages with expandable content and tag chips
+- Polling: frontend polls every 3s while any doc is `compiling` or `pending`, then fetches wiki pages once all are settled
+- `GET /api/knowledge-wiki?projectId=` — list wiki pages (global + project)
+- `DELETE /api/knowledge-wiki/by-doc/:docId` — remove all pages for a doc (used internally by delete flow)
+- `GET /api/knowledge-docs?projectId=` — list docs without extractedText (includes new compilationStatus/wikiPageCount fields)
 - `PATCH /api/knowledge-docs/:id` — update title/isActive
-- `DELETE /api/knowledge-docs/:id` — remove
+- `DELETE /api/knowledge-docs/:id` — cascade deletes wiki pages then doc
 
 **Memory Model:**
 - Conversation-scoped only — message history stored per conversation in `messages` table
