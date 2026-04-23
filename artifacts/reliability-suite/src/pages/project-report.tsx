@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRoute, Link } from "wouter";
-import { ArrowLeft, Printer, FileText, AlertTriangle, GitMerge, ShieldAlert, LineChart as LineChartIcon, Activity, Layers, Loader2, Target, Wrench, FlaskConical, CheckCircle2, Circle, MinusCircle } from "lucide-react";
+import { ArrowLeft, Printer, FileText, AlertTriangle, GitMerge, ShieldAlert, LineChart as LineChartIcon, Activity, Layers, Loader2, Target, Wrench, FlaskConical, CheckCircle2, Circle, MinusCircle, TrendingDown, BookOpen } from "lucide-react";
+import { ComposedChart, Scatter, ZAxis } from "recharts";
 import { Layout } from "@/components/layout";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +42,17 @@ type Fracas = {
   id: number; projectId: number; reportNumber: string; title: string; description?: string;
   failureDate?: string; system?: string; subsystem?: string; component?: string;
   status: string; severity: string; rootCause?: string; correctiveAction?: string;
+};
+type SnAnalysis = {
+  id: number; projectId: number | null; name: string; description?: string | null; material?: string | null;
+  method?: string | null; k?: number | null; nd?: number | null; sd?: number | null;
+  ts?: number | null; tn?: number | null; cycleLimit?: number | null; dataPointsCount?: number;
+  dataPoints?: { load: number; cycles: number; runout: boolean }[];
+};
+type KnowledgeDoc = {
+  id: number; projectId: number | null; title: string; filename: string; fileType: string;
+  fileSizeBytes?: number; isActive: boolean; compilationStatus?: string; wikiPageCount?: number;
+  createdAt: string;
 };
 
 // ─── Data fetching ────────────────────────────────────────────────────────────
@@ -133,7 +145,7 @@ const PRINT_CSS = `
 
 // ─── Sections ─────────────────────────────────────────────────────────────────
 
-function CoverPage({ project, counts }: { project: Project; counts: { life: number; rbd: number; fmea: number; fracas: number } }) {
+function CoverPage({ project, counts }: { project: Project; counts: { life: number; rbd: number; fmea: number; fracas: number; sn: number; docs: number } }) {
   return (
     <div className="print-page min-h-[10in] flex flex-col justify-between py-12 avoid-break">
       <div>
@@ -151,7 +163,11 @@ function CoverPage({ project, counts }: { project: Project; counts: { life: numb
         <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-3">Lifecycle Phase Coverage</p>
         <div className="space-y-2">
           {PHASES.map(p => {
-            const c = p.id === "planning" ? counts.rbd : p.id === "design" ? counts.fmea : p.id === "verification" ? counts.life : p.id === "field" ? counts.fracas : 0;
+            const c = p.id === "planning" ? counts.rbd
+              : p.id === "design" ? counts.fmea + counts.sn
+              : p.id === "verification" ? counts.life
+              : p.id === "field" ? counts.fracas
+              : 0;
             const done = c > 0;
             const Icon = p.icon;
             return (
@@ -457,6 +473,145 @@ function FmeaCard({ study }: { study: Fmea }) {
   );
 }
 
+function SnAnalysisCard({ sn }: { sn: SnAnalysis }) {
+  const points = (sn.dataPoints ?? []).map(p => ({ ...p, fill: p.runout ? "#0ea5e9" : "#f59e0b" }));
+  const failurePoints = points.filter(p => !p.runout);
+  const runoutPoints = points.filter(p => p.runout);
+  // Knee-point S-N curve: durability stress sd / cycle nd, slope k
+  const curveData: { cycles: number; stress: number }[] = [];
+  if (sn.k && sn.nd && sn.sd) {
+    const Nmin = 1e3;
+    const Nmax = sn.cycleLimit ?? 1e7;
+    const NSTEPS = 40;
+    for (let i = 0; i <= NSTEPS; i++) {
+      const lnN = Math.log(Nmin) + (i / NSTEPS) * (Math.log(Nmax) - Math.log(Nmin));
+      const N = Math.exp(lnN);
+      // S = sd * (nd / N)^(1/k)
+      const S = sn.sd * Math.pow(sn.nd / N, 1 / sn.k);
+      curveData.push({ cycles: N, stress: S });
+    }
+  }
+  return (
+    <Card className="p-5 report-card avoid-break">
+      <div className="flex items-start justify-between mb-3">
+        <div>
+          <h3 className="text-lg font-bold">{sn.name}</h3>
+          <p className="text-xs font-mono text-muted-foreground mt-1">
+            {sn.material ?? "—"} · {sn.method?.toUpperCase() ?? "—"} · {sn.dataPointsCount ?? sn.dataPoints?.length ?? 0} data points
+          </p>
+          {sn.description && <p className="text-xs text-muted-foreground mt-1">{sn.description}</p>}
+        </div>
+        <Badge variant="outline" className="text-xs">S-N curve</Badge>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="md:col-span-1 space-y-2">
+          <div className="rounded-md border border-border bg-muted/30 p-2">
+            <p className="text-[10px] font-mono text-muted-foreground uppercase">Slope k</p>
+            <p className="text-base font-bold text-amber-600 tabular-nums">{sn.k?.toFixed(3) ?? "—"}</p>
+          </div>
+          <div className="rounded-md border border-border bg-muted/30 p-2">
+            <p className="text-[10px] font-mono text-muted-foreground uppercase">Endurance Stress (Sd)</p>
+            <p className="text-base font-bold text-cyan-600 tabular-nums">{sn.sd?.toFixed(1) ?? "—"} MPa</p>
+          </div>
+          <div className="rounded-md border border-border bg-muted/30 p-2">
+            <p className="text-[10px] font-mono text-muted-foreground uppercase">Endurance Life (Nd)</p>
+            <p className="text-base font-bold text-blue-600 tabular-nums">{sn.nd ? sn.nd.toExponential(2) : "—"} cyc</p>
+          </div>
+          <div className="rounded-md border border-border bg-muted/30 p-2 grid grid-cols-2 gap-2">
+            <div>
+              <p className="text-[10px] font-mono text-muted-foreground uppercase">Ts</p>
+              <p className="text-xs font-mono">{sn.ts?.toFixed(3) ?? "—"}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-mono text-muted-foreground uppercase">Tn</p>
+              <p className="text-xs font-mono">{sn.tn?.toFixed(3) ?? "—"}</p>
+            </div>
+          </div>
+        </div>
+        <div className="md:col-span-2">
+          <p className="text-[10px] font-mono text-muted-foreground uppercase mb-2">S-N curve · Stress vs Cycles to Failure (log scale)</p>
+          {curveData.length > 0 ? (
+            <ResponsiveContainer width="100%" height={220}>
+              <ComposedChart margin={{ top: 5, right: 20, left: 5, bottom: 25 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                <XAxis
+                  type="number" dataKey="cycles" scale="log" domain={["auto", "auto"]}
+                  tick={{ fontSize: 9 }} tickFormatter={v => v >= 1e6 ? `${(v / 1e6).toFixed(0)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(0)}k` : `${v}`}
+                  label={{ value: "Cycles N", position: "insideBottom", offset: -5, style: { fontSize: 10 } }}
+                />
+                <YAxis type="number" dataKey="stress" tick={{ fontSize: 10 }} label={{ value: "Stress (MPa)", angle: -90, position: "insideLeft", style: { fontSize: 10 } }} />
+                <ZAxis range={[60, 60]} />
+                <RechartsTooltip cursor={{ strokeDasharray: "3 3" }} formatter={(v: number, n: string) => n === "cycles" ? v.toExponential(2) : v.toFixed(1)} />
+                <Line
+                  type="monotone" data={curveData} dataKey="stress" stroke="#0ea5e9" strokeWidth={2}
+                  dot={false} isAnimationActive={false} name="Basquin S-N fit"
+                />
+                {failurePoints.length > 0 && (
+                  <Scatter name="Failures" data={failurePoints.map(p => ({ cycles: p.cycles, stress: p.load }))} fill="#f59e0b" />
+                )}
+                {runoutPoints.length > 0 && (
+                  <Scatter name="Runouts" data={runoutPoints.map(p => ({ cycles: p.cycles, stress: p.load }))} fill="#0ea5e9" shape="triangle" />
+                )}
+              </ComposedChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="text-xs text-muted-foreground italic py-8 text-center">No S-N fit parameters available.</p>
+          )}
+          <p className="text-[9px] font-mono text-muted-foreground mt-1">
+            Amber = tested-to-failure · Sky = runout (suspended at cycle limit)
+          </p>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function KnowledgeDocsSection({ docs }: { docs: KnowledgeDoc[] }) {
+  if (docs.length === 0) return null;
+  return (
+    <section className="print-page space-y-4 pt-4">
+      <p className="text-xs font-mono uppercase tracking-widest text-blue-600 report-section-header">Appendix · Reference Library</p>
+      <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/30 p-4 avoid-break">
+        <div className="flex items-start gap-3">
+          <BookOpen className="w-5 h-5 text-slate-600 mt-0.5 shrink-0" />
+          <div>
+            <h2 className="text-xl font-bold text-slate-700 dark:text-slate-300">Project Knowledge Library</h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              Reference documents, standards, and technical literature attached to this project's knowledge base.
+            </p>
+          </div>
+        </div>
+      </div>
+      <Card className="p-5 report-card report-card-flowing">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="border-b border-border text-muted-foreground">
+              <th className="text-left font-mono font-semibold py-1.5">Document</th>
+              <th className="text-left font-mono font-semibold py-1.5 pl-2">Type</th>
+              <th className="text-right font-mono font-semibold py-1.5 pr-2">Size</th>
+              <th className="text-center font-mono font-semibold py-1.5">Wiki Pages</th>
+              <th className="text-left font-mono font-semibold py-1.5 pl-2">Status</th>
+              <th className="text-right font-mono font-semibold py-1.5">Added</th>
+            </tr>
+          </thead>
+          <tbody>
+            {docs.map(d => (
+              <tr key={d.id} className="border-b border-border/40">
+                <td className="py-1.5 font-medium pr-2">{d.title}</td>
+                <td className="py-1.5 pl-2 font-mono uppercase">{d.fileType}</td>
+                <td className="py-1.5 pr-2 text-right font-mono tabular-nums">{d.fileSizeBytes ? `${(d.fileSizeBytes / 1024).toFixed(0)} KB` : "—"}</td>
+                <td className="py-1.5 text-center font-mono tabular-nums">{d.wikiPageCount ?? 0}</td>
+                <td className="py-1.5 pl-2 font-mono">{d.compilationStatus ?? "—"}</td>
+                <td className="py-1.5 text-right font-mono text-muted-foreground">{format(new Date(d.createdAt), "MMM d, yyyy")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+    </section>
+  );
+}
+
 function FracasCard({ r }: { r: Fracas }) {
   return (
             <Card className="p-4 report-card avoid-break">
@@ -606,6 +761,8 @@ function ReportContent({ projectId }: { projectId: number }) {
   const [rbds, setRbds] = useState<Rbd[]>([]);
   const [fmeas, setFmeas] = useState<Fmea[]>([]);
   const [fracas, setFracas] = useState<Fracas[]>([]);
+  const [snAnalyses, setSnAnalyses] = useState<SnAnalysis[]>([]);
+  const [docs, setDocs] = useState<KnowledgeDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -614,25 +771,31 @@ function ReportContent({ projectId }: { projectId: number }) {
     (async () => {
       setLoading(true);
       try {
-        const [p, lAll, rAll, fAll, frAll] = await Promise.all([
+        const [p, lAll, rAll, fAll, frAll, snAll, dAll] = await Promise.all([
           getJson<Project>(`${API_BASE}/projects/${projectId}`),
           getJson<LifeData[]>(`${API_BASE}/life-data`),
           getJson<Rbd[]>(`${API_BASE}/rbd`),
           getJson<Fmea[]>(`${API_BASE}/fmea`),
           getJson<Fracas[]>(`${API_BASE}/fracas`),
+          getJson<SnAnalysis[]>(`${API_BASE}/sn-analysis`).catch(() => [] as SnAnalysis[]),
+          getJson<KnowledgeDoc[]>(`${API_BASE}/knowledge-docs?projectId=${projectId}&scope=all`).catch(() => [] as KnowledgeDoc[]),
         ]);
         if (cancelled) return;
-        // Filter by project on the client (server endpoints currently return all)
+        // Filter by project on the client (server endpoints currently return all).
+        // For S-N and knowledge docs, also include rows with projectId === null (project-agnostic library items).
         const lFiltered = lAll.filter(x => x.projectId === projectId);
         const rFiltered = rAll.filter(x => x.projectId === projectId);
         const fFiltered = fAll.filter(x => x.projectId === projectId);
         const frFiltered = frAll.filter(x => x.projectId === projectId);
+        const snFiltered = snAll.filter(x => x.projectId === projectId || x.projectId == null);
+        const dFiltered = dAll.filter(x => x.projectId === projectId || x.projectId == null);
 
-        // Hydrate detail data (failure modes, life-data points, rbd blocks)
-        const [lDetailed, rDetailed, fDetailed] = await Promise.all([
+        // Hydrate detail data (failure modes, life-data points, rbd blocks, S-N data points)
+        const [lDetailed, rDetailed, fDetailed, snDetailed] = await Promise.all([
           Promise.all(lFiltered.map(l => getJson<LifeData>(`${API_BASE}/life-data/${l.id}`).catch(() => l))),
           Promise.all(rFiltered.map(r => getJson<Rbd>(`${API_BASE}/rbd/${r.id}`).catch(() => r))),
           Promise.all(fFiltered.map(f => getJson<Fmea>(`${API_BASE}/fmea/${f.id}`).catch(() => f))),
+          Promise.all(snFiltered.map(s => getJson<SnAnalysis>(`${API_BASE}/sn-analysis/${s.id}`).catch(() => s))),
         ]);
         if (cancelled) return;
         setProject(p);
@@ -640,6 +803,8 @@ function ReportContent({ projectId }: { projectId: number }) {
         setRbds(rDetailed);
         setFmeas(fDetailed);
         setFracas(frFiltered);
+        setSnAnalyses(snDetailed);
+        setDocs(dFiltered);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load report data");
       } finally {
@@ -649,8 +814,10 @@ function ReportContent({ projectId }: { projectId: number }) {
     return () => { cancelled = true; };
   }, [projectId]);
 
-  const counts = useMemo(() => ({ life: life.length, rbd: rbds.length, fmea: fmeas.length, fracas: fracas.length }),
-    [life.length, rbds.length, fmeas.length, fracas.length]);
+  const counts = useMemo(() => ({
+    life: life.length, rbd: rbds.length, fmea: fmeas.length, fracas: fracas.length,
+    sn: snAnalyses.length, docs: docs.length,
+  }), [life.length, rbds.length, fmeas.length, fracas.length, snAnalyses.length, docs.length]);
 
   if (loading) {
     return (
@@ -699,9 +866,24 @@ function ReportContent({ projectId }: { projectId: number }) {
         {rbds.map(rbd => <RbdCard key={rbd.id} rbd={rbd} />)}
       </PhaseSection>
 
-      {/* Phase 2 — Design & Development (FMEAs) */}
-      <PhaseSection phase={PHASES[1]} count={fmeas.length}>
-        {fmeas.map(study => <FmeaCard key={study.id} study={study} />)}
+      {/* Phase 2 — Design & Development (FMEAs + S-N Fatigue Analyses) */}
+      <PhaseSection phase={PHASES[1]} count={fmeas.length + snAnalyses.length}>
+        {fmeas.length > 0 && (
+          <>
+            <h3 className="text-xs font-mono uppercase tracking-widest text-amber-700 dark:text-amber-400 flex items-center gap-2">
+              <ShieldAlert className="w-3.5 h-3.5" /> FMEA Studies — Risk Identification
+            </h3>
+            {fmeas.map(study => <FmeaCard key={study.id} study={study} />)}
+          </>
+        )}
+        {snAnalyses.length > 0 && (
+          <>
+            <h3 className="text-xs font-mono uppercase tracking-widest text-amber-700 dark:text-amber-400 flex items-center gap-2 mt-4">
+              <TrendingDown className="w-3.5 h-3.5" /> S-N Fatigue Analyses — Stress vs Life
+            </h3>
+            {snAnalyses.map(sn => <SnAnalysisCard key={sn.id} sn={sn} />)}
+          </>
+        )}
       </PhaseSection>
 
       {/* Phase 3 — Verification & Validation (Life Data) */}
@@ -730,11 +912,14 @@ function ReportContent({ projectId }: { projectId: number }) {
         })}
       </PhaseSection>
 
-      {counts.life + counts.rbd + counts.fmea + counts.fracas === 0 && (
+      {/* Appendix — Knowledge Library */}
+      <KnowledgeDocsSection docs={docs} />
+
+      {counts.life + counts.rbd + counts.fmea + counts.fracas + counts.sn + counts.docs === 0 && (
         <Card className="p-12 text-center report-card avoid-break">
           <FileText className="w-12 h-12 text-muted-foreground/30 mx-auto mb-3" />
           <p className="text-sm text-muted-foreground">
-            No reliability artifacts have been added to this project yet. Add a Life Data analysis, RBD diagram, FMEA study, or FRACAS report to populate the report.
+            No reliability artifacts have been added to this project yet. Add a Life Data analysis, RBD diagram, FMEA study, S-N analysis, or FRACAS report to populate the report.
           </p>
         </Card>
       )}
