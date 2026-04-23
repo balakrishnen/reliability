@@ -863,7 +863,14 @@ function ReportContent({ projectId }: { projectId: number }) {
 
       {/* Phase 1 — Product Planning (RBDs) */}
       <PhaseSection phase={PHASES[0]} count={rbds.length}>
-        {rbds.map(rbd => <RbdCard key={rbd.id} rbd={rbd} />)}
+        {rbds.length > 0 && (
+          <>
+            <h3 className="text-xs font-mono uppercase tracking-widest text-blue-700 dark:text-blue-400 flex items-center gap-2">
+              <GitMerge className="w-3.5 h-3.5" /> Reliability Block Diagrams (RBD)
+            </h3>
+            {rbds.map(rbd => <RbdCard key={rbd.id} rbd={rbd} />)}
+          </>
+        )}
       </PhaseSection>
 
       {/* Phase 2 — Design & Development (FMEAs + S-N Fatigue Analyses) */}
@@ -888,7 +895,14 @@ function ReportContent({ projectId }: { projectId: number }) {
 
       {/* Phase 3 — Verification & Validation (Life Data) */}
       <PhaseSection phase={PHASES[2]} count={life.length}>
-        {life.map(ld => <LifeDataCard key={ld.id} ld={ld} />)}
+        {life.length > 0 && (
+          <>
+            <h3 className="text-xs font-mono uppercase tracking-widest text-cyan-700 dark:text-cyan-400 flex items-center gap-2">
+              <LineChartIcon className="w-3.5 h-3.5" /> Life Data Analyses (Weibull / Lognormal / Exponential)
+            </h3>
+            {life.map(ld => <LifeDataCard key={ld.id} ld={ld} />)}
+          </>
+        )}
       </PhaseSection>
 
       {/* Phase 4 — Production Screening (placeholder, no artifact type yet) */}
@@ -898,6 +912,11 @@ function ReportContent({ projectId }: { projectId: number }) {
 
       {/* Phase 5 — Field & Deployment (FRACAS) */}
       <PhaseSection phase={PHASES[4]} count={fracas.length}>
+        {fracas.length > 0 && (
+          <h3 className="text-xs font-mono uppercase tracking-widest text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
+            <AlertTriangle className="w-3.5 h-3.5" /> FRACAS — Failure Reports & Corrective Actions
+          </h3>
+        )}
         {(["critical", "high", "medium", "low"] as const).map(sev => {
           const list = fracas.filter(r => r.severity === sev);
           if (list.length === 0) return null;
