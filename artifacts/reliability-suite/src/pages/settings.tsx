@@ -2182,7 +2182,7 @@ function PromptsTab() {
             label="Reliability Block Diagram — math foundations & solver pipeline"
             type="static"
             defaultOpen={false}
-            content={`# RBD Math Pipeline (per Relyence 2026 foundations)
+            content={`# RBD Math Pipeline
 
 ## Two solver paths
 
@@ -2239,7 +2239,6 @@ Each component block exposes:
 
 ## References
 
-- Relyence (2026): "Mathematical Foundations for Reliability Block Diagrams" — uploaded to global knowledge base.
 - MIL-HDBK-217F (parts count); IEC 61078 (RBD method).
 `}
           />
