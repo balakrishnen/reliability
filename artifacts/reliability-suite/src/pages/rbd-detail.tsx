@@ -174,12 +174,35 @@ function ComponentNode({ data, selected }: NodeProps) {
   const d = data as NodeData;
   const r = d.reliability ?? 0.95;
   const color = getReliabilityColor(r);
+  const isRepairable = d.mttr != null && d.mttr > 0;
+  const isWeibull = d.failureDistribution === "weibull";
+  const redType = d.redundancyType;
+  const isStandby = redType === "standby";
+  const isKofN = redType === "k-out-of-n";
+  const k = d.kValue ?? 1;
+  const n = d.nValue ?? 1;
   return (
     <div className={cn(
-      "w-42 min-w-[168px] rounded-lg border-2 bg-card shadow-md select-none transition-shadow",
+      "w-42 min-w-[168px] rounded-lg border-2 bg-card shadow-md select-none transition-shadow relative",
       selected ? "border-blue-500 shadow-blue-500/25 shadow-lg" : "border-border hover:border-border/80"
     )}>
       <Handle type="target" position={Position.Left} style={{ width: 10, height: 10, backgroundColor: "#3b82f6", border: "2px solid #1d4ed8" }} />
+      {/* Top badges — show topology at a glance */}
+      {(isRepairable || isWeibull || isKofN || isStandby) && (
+        <div className="absolute -top-2 left-1.5 right-1.5 flex flex-wrap gap-1 justify-center pointer-events-none">
+          {isRepairable && (
+            <span className="text-[8px] font-mono font-bold px-1 py-0.5 rounded bg-emerald-500 text-white shadow-sm" title={`Repairable · MTTR ${d.mttr}h`}>R</span>
+          )}
+          {isWeibull && (
+            <span className="text-[8px] font-mono font-bold px-1 py-0.5 rounded bg-amber-500 text-white shadow-sm" title={`Weibull β=${d.weibullBeta ?? "?"} η=${d.weibullEta ?? "?"}`}>W</span>
+          )}
+          {(isKofN || isStandby) && (
+            <span className="text-[8px] font-mono font-bold px-1 py-0.5 rounded bg-sky-500 text-white shadow-sm" title={isStandby ? `${d.standbyType ?? "hot"} standby ${k}/${n}` : `${k}-out-of-${n}`}>
+              {isStandby ? `↻${k}/${n}` : `${k}/${n}`}
+            </span>
+          )}
+        </div>
+      )}
       <div className="px-3 pt-2.5 pb-1">
         <p className="text-xs font-semibold truncate text-center leading-tight">{d.label}</p>
         <p className="text-[11px] font-mono text-center mt-1" style={{ color }}>R = {r.toFixed(4)}</p>
@@ -640,11 +663,16 @@ function RbdFlowEditor({
   const handleAddBlock = useCallback(async () => {
     const centerX = 250 + Math.random() * 100;
     const centerY = 100 + Math.random() * 150;
+    // Auto-name: find next available "Block N" or numeric suffix
+    const existingNames = nodes.filter(n => (n.data as NodeData).blockType === "component").map(n => String((n.data as NodeData).label ?? ""));
+    let idx = existingNames.length + 1;
+    while (existingNames.includes(`Block ${idx}`)) idx++;
+    const name = `Block ${idx}`;
     try {
       const res = await fetch(`${API_BASE}/rbd/${diagramId}/blocks`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "New Block", blockType: "component", reliability: 0.99, positionX: centerX, positionY: centerY }),
+        body: JSON.stringify({ name, blockType: "component", reliability: 0.99, positionX: centerX, positionY: centerY }),
       });
       const block: RbdBlock = await res.json();
       const newNode: Node<NodeData> = {
@@ -757,6 +785,16 @@ function RbdFlowEditor({
   const sysMttf = mcResults?.systemMttf ?? results?.systemMttf;
   const sysAvail = mcResults?.finalAvailability?.availability ?? results?.systemAvailability;
   const isRepairable = mcResults?.isRepairable ?? results?.isRepairable;
+  // Detect repairable system from blocks — used for smart MC recommendation
+  const hasRepairableBlock = nodes.some(n => {
+    const d = n.data as NodeData;
+    return d.blockType === "component" && d.mttr != null && (d.mttr ?? 0) > 0;
+  });
+  const hasStandbyBlock = nodes.some(n => {
+    const d = n.data as NodeData;
+    return d.blockType === "component" && d.redundancyType === "standby";
+  });
+  const recommendsMC = hasRepairableBlock || hasStandbyBlock;
 
   return (
     <div className="flex flex-col gap-6 pb-20">
@@ -1006,10 +1044,24 @@ function RbdFlowEditor({
         </div>
       )}
 
-      {!results && (
+      {!results && !mcResults && (
         <Card className="p-8 flex flex-col items-center gap-3 text-center border-dashed">
           <Zap className="w-8 h-8 text-muted-foreground/30" />
-          <p className="text-sm text-muted-foreground">Hit <span className="font-mono bg-muted px-1.5 py-0.5 rounded text-xs">Compute</span> to calculate system reliability, R(t) curve, and component importance.</p>
+          {recommendsMC ? (
+            <>
+              <p className="text-sm text-muted-foreground max-w-lg">
+                This system has {hasRepairableBlock ? "repairable" : ""}{hasRepairableBlock && hasStandbyBlock ? " and " : ""}{hasStandbyBlock ? "standby-redundant" : ""} blocks.
+                Click <span className="font-mono bg-sky-500/10 text-sky-600 dark:text-sky-400 px-1.5 py-0.5 rounded text-xs">Run Monte Carlo</span> to compute availability A(t), MTBF, and steady-state metrics with confidence bounds.
+              </p>
+              <p className="text-[11px] text-muted-foreground/70 font-mono">
+                Compute (analytical) gives reliability only — it cannot model repair cycles or standby switching.
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground max-w-lg">
+              Click <span className="font-mono bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5 rounded text-xs">Compute</span> for an instant analytical result, or <span className="font-mono bg-sky-500/10 text-sky-600 dark:text-sky-400 px-1.5 py-0.5 rounded text-xs">Run Monte Carlo</span> for confidence bounds and detailed availability/hazard curves.
+            </p>
+          )}
         </Card>
       )}
     </div>
