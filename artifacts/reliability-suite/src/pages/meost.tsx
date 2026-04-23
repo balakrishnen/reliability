@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Layers, Plus, Trash2, CheckCircle, AlertTriangle, Info, ArrowUp } from "lucide-react";
+import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 import { cn } from "@/lib/utils";
 import { VVBanner } from "@/components/dfr-dd-banner";
 
@@ -99,6 +100,23 @@ export default function MeostPage() {
     <Layout>
       <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
         <VVBanner activeHref="/meost" />
+        <div className="flex justify-end">
+          <ToolArtifactToolbar
+            toolType="meost"
+            toolLabel="MEOST"
+            suggestedName={product}
+            getCurrentSnapshot={() => ({
+              config: { product, envs, failures },
+              results: null,
+            })}
+            onLoad={art => {
+              const c = art.config as { product?: string; envs?: Environment[]; failures?: FailureEntry[] };
+              if (c.product) setProduct(c.product);
+              if (c.envs) setEnvs(c.envs);
+              if (c.failures) setFailures(c.failures);
+            }}
+          />
+        </div>
 
         <div>
           <div className="flex items-center gap-3 mb-1">

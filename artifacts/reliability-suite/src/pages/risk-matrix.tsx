@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { LayoutGrid, Plus, Trash2, AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
+import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 import { VVBanner } from "@/components/dfr-dd-banner";
 import { cn } from "@/lib/utils";
 
@@ -67,6 +68,20 @@ export default function RiskMatrix() {
     <Layout>
       <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
         <VVBanner activeHref="/risk-matrix" />
+        <div className="flex justify-end">
+          <ToolArtifactToolbar
+            toolType="risk-matrix"
+            toolLabel="Risk Matrix"
+            getCurrentSnapshot={() => ({
+              config: { items },
+              results: null,
+            })}
+            onLoad={art => {
+              const c = art.config as { items?: RiskItem[] };
+              if (c.items) setItems(c.items);
+            }}
+          />
+        </div>
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-3 mb-1">

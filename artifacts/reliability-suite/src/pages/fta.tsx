@@ -11,6 +11,7 @@ import {
   ChevronRight, Layers, Circle as CircleIcon, RotateCcw,
 } from "lucide-react";
 import { DfrDdBanner } from "@/components/dfr-dd-banner";
+import { ToolArtifactToolbar, type ToolArtifact } from "@/components/save-tool-artifact";
 import { cn } from "@/lib/utils";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -455,6 +456,21 @@ export default function FaultTreeAnalysis() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <ToolArtifactToolbar
+              toolType="fta"
+              toolLabel="FTA"
+              suggestedName={tree.name}
+              getCurrentSnapshot={() => ({
+                config: { tree },
+                results: result as unknown as Record<string, unknown> | null,
+              })}
+              onLoad={(art: ToolArtifact) => {
+                const cfg = art.config as { tree?: FtaNode };
+                if (cfg.tree) setTree(cfg.tree);
+                setResult((art.results as unknown as FtaResult | null) ?? null);
+                setSelectedId(cfg.tree?.id ?? "root");
+              }}
+            />
             <Button variant="outline" size="sm" onClick={handleReset}>
               <RotateCcw className="w-3.5 h-3.5 mr-1.5" /> Reset
             </Button>

@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Zap, Plus, Trash2, CheckCircle, AlertTriangle, Info } from "lucide-react";
+import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 import { cn } from "@/lib/utils";
 import { DfrDdBanner } from "@/components/dfr-dd-banner";
 
@@ -149,6 +150,23 @@ export default function HaltPage() {
     <Layout>
       <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
         <DfrDdBanner activeHref="/halt" />
+        <div className="flex justify-end">
+          <ToolArtifactToolbar
+            toolType="halt"
+            toolLabel="HALT"
+            suggestedName={product}
+            getCurrentSnapshot={() => ({
+              config: { product, limits, failures },
+              results: null,
+            })}
+            onLoad={art => {
+              const c = art.config as { product?: string; limits?: Limits; failures?: FailureEntry[] };
+              if (c.product) setProduct(c.product);
+              if (c.limits) setLimits(c.limits);
+              if (c.failures) setFailures(c.failures);
+            }}
+          />
+        </div>
 
         <div>
           <div className="flex items-center gap-3 mb-1">

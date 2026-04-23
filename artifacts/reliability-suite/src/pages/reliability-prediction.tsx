@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { BarChart3, Plus, Trash2, Info, Loader2 } from "lucide-react";
+import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 import { cn } from "@/lib/utils";
 import { DfrDdBanner } from "@/components/dfr-dd-banner";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
@@ -90,6 +91,23 @@ export default function ReliabilityPredictionPage() {
     <Layout>
       <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
         <DfrDdBanner activeHref="/reliability-prediction" />
+        <div className="flex justify-end">
+          <ToolArtifactToolbar
+            toolType="reliability-prediction"
+            toolLabel="Reliability Prediction"
+            getCurrentSnapshot={() => ({
+              config: { parts, environment, quality },
+              results: result as unknown as Record<string, unknown> | null,
+            })}
+            onLoad={art => {
+              const c = art.config as { parts?: Part[]; environment?: string; quality?: string };
+              if (c.parts) setParts(c.parts);
+              if (c.environment) setEnvironment(c.environment);
+              if (c.quality) setQuality(c.quality);
+              setResult((art.results as unknown as Result | null) ?? null);
+            }}
+          />
+        </div>
 
         <div>
           <div className="flex items-center gap-3 mb-1">

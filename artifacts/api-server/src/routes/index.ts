@@ -14,6 +14,7 @@ import anthropicRouter from "./anthropic/index.js";
 import agentConfigsRouter from "./agent-configs.js";
 import knowledgeDocsRouter from "./knowledge-docs.js";
 import knowledgeWikiRouter from "./knowledge-wiki.js";
+import toolArtifactsRouter from "./tool-artifacts.js";
 
 const router: IRouter = Router();
 
@@ -32,5 +33,6 @@ router.use(anthropicRouter);
 router.use(agentConfigsRouter);
 router.use(knowledgeDocsRouter);
 router.use(knowledgeWikiRouter);
+router.use(toolArtifactsRouter);
 
 export default router;

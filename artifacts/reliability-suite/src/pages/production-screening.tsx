@@ -11,6 +11,7 @@ import {
   Check, ArrowRight, Gauge, Shield, Package, TrendingUp,
   BarChart3, Clock, ChevronDown, ChevronUp,
 } from "lucide-react";
+import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -400,6 +401,20 @@ export default function ProductionScreening() {
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500 max-w-2xl mx-auto">
         <ProductionScreeningBanner activeHref="/production-screening" />
+        <div className="flex justify-end">
+          <ToolArtifactToolbar
+            toolType="production-screening"
+            toolLabel="Production Screening"
+            getCurrentSnapshot={() => ({
+              config: { state },
+              results: null,
+            })}
+            onLoad={art => {
+              const c = art.config as { state?: ScreenState };
+              if (c.state) setState(c.state);
+            }}
+          />
+        </div>
 
         <div>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">

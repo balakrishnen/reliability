@@ -11,6 +11,7 @@ import {
   ResponsiveContainer, Cell, ReferenceLine, LabelList,
 } from "recharts";
 import { Wrench, Plus, Trash2, Calculator, BarChart3, CheckCircle } from "lucide-react";
+import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 import { cn } from "@/lib/utils";
 import { FieldBanner } from "@/components/dfr-dd-banner";
 
@@ -164,6 +165,21 @@ export default function Maintainability() {
     <Layout>
       <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
         <FieldBanner activeHref="/maintainability" />
+        <div className="flex justify-end">
+          <ToolArtifactToolbar
+            toolType="maintainability"
+            toolLabel="Maintainability"
+            getCurrentSnapshot={() => ({
+              config: { components },
+              results: result as unknown as Record<string, unknown> | null,
+            })}
+            onLoad={art => {
+              const c = art.config as { components?: Component[] };
+              if (c.components) setComponents(c.components);
+              setResult((art.results as unknown as MaintResult | null) ?? null);
+            }}
+          />
+        </div>
 
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>

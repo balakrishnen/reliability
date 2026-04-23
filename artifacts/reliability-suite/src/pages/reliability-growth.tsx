@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { TrendingUp, Plus, Trash2, Info, Loader2 } from "lucide-react";
+import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 import { cn } from "@/lib/utils";
 import { VVBanner } from "@/components/dfr-dd-banner";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, Scatter, ScatterChart, CartesianGrid, Legend } from "recharts";
@@ -79,6 +80,23 @@ export default function ReliabilityGrowthPage() {
     <Layout>
       <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
         <VVBanner activeHref="/reliability-growth" />
+        <div className="flex justify-end">
+          <ToolArtifactToolbar
+            toolType="reliability-growth"
+            toolLabel="Reliability Growth"
+            getCurrentSnapshot={() => ({
+              config: { totalTestTime, mtbfGoal, failureTimes },
+              results: result as unknown as Record<string, unknown> | null,
+            })}
+            onLoad={art => {
+              const c = art.config as { totalTestTime?: string; mtbfGoal?: string; failureTimes?: string[] };
+              if (c.totalTestTime !== undefined) setTotalTestTime(c.totalTestTime);
+              if (c.mtbfGoal !== undefined) setMtbfGoal(c.mtbfGoal);
+              if (c.failureTimes) setFailureTimes(c.failureTimes);
+              setResult((art.results as unknown as Result | null) ?? null);
+            }}
+          />
+        </div>
 
         <div>
           <div className="flex items-center gap-3 mb-1">

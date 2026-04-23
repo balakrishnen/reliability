@@ -11,6 +11,7 @@ import {
   Tooltip as RechartsTooltip, ResponsiveContainer, ReferenceLine, Legend,
 } from "recharts";
 import { Thermometer, Calculator, Info, FlaskConical, Zap } from "lucide-react";
+import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 import { cn } from "@/lib/utils";
 import { VVBanner } from "@/components/dfr-dd-banner";
 
@@ -124,6 +125,24 @@ export default function AltPage() {
     <Layout>
       <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
         <VVBanner activeHref="/alt" />
+        <div className="flex justify-end">
+          <ToolArtifactToolbar
+            toolType="alt"
+            toolLabel="ALT"
+            getCurrentSnapshot={() => ({
+              config: { model, arrh, ipl, common },
+              results: result as unknown as Record<string, unknown> | null,
+            })}
+            onLoad={art => {
+              const c = art.config as { model?: typeof model; arrh?: typeof arrh; ipl?: typeof ipl; common?: typeof common };
+              if (c.model) setModel(c.model);
+              if (c.arrh) setArrh(c.arrh);
+              if (c.ipl) setIpl(c.ipl);
+              if (c.common) setCommon(c.common);
+              setResult((art.results as unknown as AltResult | null) ?? null);
+            }}
+          />
+        </div>
 
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>

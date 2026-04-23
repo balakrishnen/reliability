@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { FlaskConical, Info, Loader2, CheckCircle2 } from "lucide-react";
+import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 import { cn } from "@/lib/utils";
 import { VVBanner } from "@/components/dfr-dd-banner";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
@@ -69,6 +70,27 @@ export default function ReliabilityDemoPage() {
     <Layout>
       <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
         <VVBanner activeHref="/reliability-demo" />
+        <div className="flex justify-end">
+          <ToolArtifactToolbar
+            toolType="reliability-demo"
+            toolLabel="Reliability Demo"
+            getCurrentSnapshot={() => ({
+              config: { mode, mtbfGoal, confidence, reliabilityGoal, discriminationRatio, producerRisk, consumerRisk },
+              results: result as unknown as Record<string, unknown> | null,
+            })}
+            onLoad={art => {
+              const c = art.config as Partial<{ mode: Mode; mtbfGoal: string; confidence: string; reliabilityGoal: string; discriminationRatio: string; producerRisk: string; consumerRisk: string }>;
+              if (c.mode) setMode(c.mode);
+              if (c.mtbfGoal !== undefined) setMtbfGoal(c.mtbfGoal);
+              if (c.confidence !== undefined) setConfidence(c.confidence);
+              if (c.reliabilityGoal !== undefined) setReliabilityGoal(c.reliabilityGoal);
+              if (c.discriminationRatio !== undefined) setDiscriminationRatio(c.discriminationRatio);
+              if (c.producerRisk !== undefined) setProducerRisk(c.producerRisk);
+              if (c.consumerRisk !== undefined) setConsumerRisk(c.consumerRisk);
+              setResult((art.results as unknown as Result | null) ?? null);
+            }}
+          />
+        </div>
 
         <div>
           <div className="flex items-center gap-3 mb-1">

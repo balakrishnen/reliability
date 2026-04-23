@@ -11,6 +11,7 @@ import {
   AlertTriangle, ArrowRight, Target, Wind, Cpu, RotateCcw,
   LineChart, TrendingUp, Check, ChevronDown, ChevronUp,
 } from "lucide-react";
+import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -601,6 +602,20 @@ export default function TestPlanner() {
     <Layout>
       <div className="space-y-6 animate-in fade-in duration-500 max-w-2xl mx-auto">
         <VVBanner activeHref="/test-planner" />
+        <div className="flex justify-end">
+          <ToolArtifactToolbar
+            toolType="test-planner"
+            toolLabel="Test Plan"
+            getCurrentSnapshot={() => ({
+              config: { state },
+              results: null,
+            })}
+            onLoad={art => {
+              const c = art.config as { state?: WizardState };
+              if (c.state) setState(c.state);
+            }}
+          />
+        </div>
 
         <div>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">

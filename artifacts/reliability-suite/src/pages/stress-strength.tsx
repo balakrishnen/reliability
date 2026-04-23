@@ -11,6 +11,7 @@ import {
   Tooltip as RechartsTooltip, ResponsiveContainer, ReferenceLine, Legend,
 } from "recharts";
 import { Sigma, Calculator, ShieldCheck, AlertTriangle, Info } from "lucide-react";
+import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 import { DfrDdBanner } from "@/components/dfr-dd-banner";
 import { cn } from "@/lib/utils";
 
@@ -104,6 +105,22 @@ export default function StressStrength() {
     <Layout>
       <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
         <DfrDdBanner activeHref="/stress-strength" />
+        <div className="flex justify-end">
+          <ToolArtifactToolbar
+            toolType="stress-strength"
+            toolLabel="Stress-Strength"
+            getCurrentSnapshot={() => ({
+              config: { distType, inputs },
+              results: result as unknown as Record<string, unknown> | null,
+            })}
+            onLoad={art => {
+              const c = art.config as { distType?: typeof distType; inputs?: typeof inputs };
+              if (c.distType) setDistType(c.distType);
+              if (c.inputs) setInputs(c.inputs);
+              setResult((art.results as unknown as SSResult | null) ?? null);
+            }}
+          />
+        </div>
 
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>

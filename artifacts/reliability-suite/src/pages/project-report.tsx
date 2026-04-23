@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRoute, Link } from "wouter";
-import { ArrowLeft, Printer, FileText, AlertTriangle, GitMerge, ShieldAlert, LineChart as LineChartIcon, Activity, Layers, Loader2, Target, Wrench, FlaskConical, CheckCircle2, Circle, MinusCircle, TrendingDown, BookOpen } from "lucide-react";
+import { ArrowLeft, Printer, FileText, AlertTriangle, GitMerge, ShieldAlert, LineChart as LineChartIcon, Activity, Layers, Loader2, Target, Wrench, FlaskConical, CheckCircle2, Circle, MinusCircle, TrendingDown, BookOpen, GitFork, Thermometer, Zap, Gauge, BarChart3, TrendingUp, LayoutGrid, Shield, ClipboardList } from "lucide-react";
 import { ComposedChart, Scatter, ZAxis } from "recharts";
 import { Layout } from "@/components/layout";
 import { Card } from "@/components/ui/card";
@@ -48,6 +48,17 @@ type SnAnalysis = {
   method?: string | null; k?: number | null; nd?: number | null; sd?: number | null;
   ts?: number | null; tn?: number | null; cycleLimit?: number | null; dataPointsCount?: number;
   dataPoints?: { load: number; cycles: number; runout: boolean }[];
+};
+type ToolArtifact = {
+  id: number;
+  projectId: number;
+  toolType: string;
+  name: string;
+  description?: string | null;
+  config: Record<string, unknown>;
+  results: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
 };
 type KnowledgeDoc = {
   id: number; projectId: number | null; title: string; filename: string; fileType: string;
@@ -145,7 +156,7 @@ const PRINT_CSS = `
 
 // ─── Sections ─────────────────────────────────────────────────────────────────
 
-function CoverPage({ project, counts }: { project: Project; counts: { life: number; rbd: number; fmea: number; fracas: number; sn: number; docs: number } }) {
+function CoverPage({ project, counts, toolsByPhase }: { project: Project; counts: { life: number; rbd: number; fmea: number; fracas: number; sn: number; docs: number; tools: number }; toolsByPhase: Record<string, ToolArtifact[]> }) {
   return (
     <div className="print-page min-h-[10in] flex flex-col justify-between py-12 avoid-break">
       <div>
@@ -163,11 +174,15 @@ function CoverPage({ project, counts }: { project: Project; counts: { life: numb
         <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-3">Lifecycle Phase Coverage</p>
         <div className="space-y-2">
           {PHASES.map(p => {
-            const c = p.id === "planning" ? counts.rbd
+            const PHASE_KEY: Record<string, string> = {
+              planning: "planning", design: "design", verification: "vv", screening: "screening", field: "field",
+            };
+            const toolCount = (toolsByPhase[PHASE_KEY[p.id]] ?? []).length;
+            const c = (p.id === "planning" ? counts.rbd
               : p.id === "design" ? counts.fmea + counts.sn
               : p.id === "verification" ? counts.life
               : p.id === "field" ? counts.fracas
-              : 0;
+              : 0) + toolCount;
             const done = c > 0;
             const Icon = p.icon;
             return (
@@ -724,6 +739,205 @@ function PhaseHeader({ phase, completed, count }: { phase: typeof PHASES[number]
   );
 }
 
+// ─── Tool Artifact dispatcher card ────────────────────────────────────────────
+
+const TOOL_META: Record<string, { label: string; icon: React.ComponentType<{ className?: string }>; color: string }> = {
+  "fta":                   { label: "Fault Tree Analysis",       icon: GitFork,       color: "text-amber-600" },
+  "alt":                   { label: "Accelerated Life Test",     icon: Thermometer,   color: "text-cyan-600" },
+  "halt":                  { label: "HALT",                       icon: Zap,           color: "text-orange-600" },
+  "meost":                 { label: "MEOST",                      icon: Layers,        color: "text-teal-600" },
+  "stress-strength":       { label: "Stress-Strength Interference", icon: Gauge,      color: "text-blue-600" },
+  "maintainability":       { label: "Maintainability Analysis",   icon: Wrench,        color: "text-emerald-600" },
+  "risk-matrix":           { label: "Risk Matrix",                icon: LayoutGrid,    color: "text-rose-600" },
+  "reliability-growth":    { label: "Reliability Growth (Crow-AMSAA)", icon: TrendingUp, color: "text-sky-600" },
+  "reliability-prediction":{ label: "Reliability Prediction (MIL-HDBK-217)", icon: BarChart3, color: "text-indigo-600" },
+  "reliability-demo":      { label: "Reliability Demonstration",  icon: FlaskConical,  color: "text-purple-600" },
+  "test-planner":          { label: "Test Program Planner",       icon: ClipboardList, color: "text-teal-600" },
+  "production-screening":  { label: "Production Screening (ESS/HASS)", icon: Shield,   color: "text-sky-600" },
+};
+
+function fmt(v: unknown, digits = 3): string {
+  if (typeof v !== "number" || !Number.isFinite(v)) return "—";
+  if (Math.abs(v) >= 10000 || (Math.abs(v) < 0.01 && v !== 0)) return v.toExponential(2);
+  return v.toFixed(digits);
+}
+
+function ToolArtifactSummary({ art }: { art: ToolArtifact }) {
+  const r = (art.results ?? {}) as Record<string, unknown>;
+  const c = (art.config ?? {}) as Record<string, unknown>;
+
+  const Pair = ({ label, value }: { label: string; value: React.ReactNode }) => (
+    <div className="flex flex-col">
+      <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono">{label}</span>
+      <span className="text-sm font-semibold text-foreground">{value}</span>
+    </div>
+  );
+
+  switch (art.toolType) {
+    case "fta": {
+      const tree = c.tree as { name?: string } | undefined;
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Top Event" value={tree?.name ?? "—"} />
+          <Pair label="Top Q (Failure Prob.)" value={fmt(r.topProbability, 4)} />
+          <Pair label="Reliability" value={fmt(r.topReliability, 4)} />
+          <Pair label="Cut Sets" value={Array.isArray(r.minimalCutSets) ? (r.minimalCutSets as unknown[]).length : "—"} />
+        </div>
+      );
+    }
+    case "alt": {
+      const model = c.model as string | undefined;
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Model" value={model === "ipl" ? "Inverse Power Law" : "Arrhenius"} />
+          <Pair label="Acceleration Factor" value={fmt(r.accelerationFactor, 2)} />
+          <Pair label="Use-Condition Life" value={fmt(r.lifeAtUse, 1)} />
+          <Pair label="Test Failures" value={String((c.common as { failureCount?: string } | undefined)?.failureCount ?? "—")} />
+        </div>
+      );
+    }
+    case "halt": {
+      const limits = c.limits as { lol?: number; uol?: number; ldl?: number; udl?: number } | undefined;
+      const failures = (c.failures as unknown[] | undefined) ?? [];
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Lower Op Limit" value={limits?.lol != null ? `${limits.lol}°C` : "—"} />
+          <Pair label="Upper Op Limit" value={limits?.uol != null ? `${limits.uol}°C` : "—"} />
+          <Pair label="Lower Destruct" value={limits?.ldl != null ? `${limits.ldl}°C` : "—"} />
+          <Pair label="Upper Destruct" value={limits?.udl != null ? `${limits.udl}°C` : "—"} />
+          <Pair label="Failures Logged" value={failures.length} />
+        </div>
+      );
+    }
+    case "meost": {
+      const envs = (c.envs as unknown[] | undefined) ?? [];
+      const failures = (c.failures as unknown[] | undefined) ?? [];
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Environments" value={envs.length} />
+          <Pair label="Failures Logged" value={failures.length} />
+          <Pair label="Open Issues" value={(failures as { status?: string }[]).filter(f => f.status === "Open").length} />
+        </div>
+      );
+    }
+    case "stress-strength": {
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Distribution" value={String(c.distType ?? "—")} />
+          <Pair label="Reliability R" value={fmt(r.reliability, 4)} />
+          <Pair label="Failure Prob." value={fmt(r.unreliability, 4)} />
+          <Pair label="Safety Margin" value={fmt(r.safetyMargin, 2)} />
+        </div>
+      );
+    }
+    case "maintainability": {
+      const comps = (c.components as unknown[] | undefined) ?? [];
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Components" value={comps.length} />
+          <Pair label="System MTBF (h)" value={fmt(r.systemMtbf, 1)} />
+          <Pair label="System MTTR (h)" value={fmt(r.systemMttr, 2)} />
+          <Pair label="Availability" value={r.systemAvailability != null ? `${((r.systemAvailability as number) * 100).toFixed(3)}%` : "—"} />
+        </div>
+      );
+    }
+    case "risk-matrix": {
+      const items = (c.items as { severity?: number; likelihood?: number }[] | undefined) ?? [];
+      const high = items.filter(i => (i.severity ?? 0) * (i.likelihood ?? 0) >= 15).length;
+      const med = items.filter(i => { const s = (i.severity ?? 0) * (i.likelihood ?? 0); return s >= 8 && s < 15; }).length;
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Total Risks" value={items.length} />
+          <Pair label="High (S×L ≥ 15)" value={<span className="text-rose-600">{high}</span>} />
+          <Pair label="Medium (8–14)" value={<span className="text-amber-600">{med}</span>} />
+          <Pair label="Low (&lt; 8)" value={items.length - high - med} />
+        </div>
+      );
+    }
+    case "reliability-growth": {
+      const ft = (c.failureTimes as string[] | undefined) ?? [];
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Test Time" value={String(c.totalTestTime ?? "—")} />
+          <Pair label="MTBF Goal" value={String(c.mtbfGoal ?? "—")} />
+          <Pair label="Failures" value={ft.length} />
+          <Pair label="Instantaneous MTBF" value={fmt(r.mtbfInstantaneous, 1)} />
+          <Pair label="Crow-AMSAA β" value={fmt(r.beta, 3)} />
+          <Pair label="Time-to-Goal" value={fmt(r.timeToGoal, 0)} />
+        </div>
+      );
+    }
+    case "reliability-prediction": {
+      const parts = (c.parts as unknown[] | undefined) ?? [];
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Parts Count" value={parts.length} />
+          <Pair label="Environment" value={String(c.environment ?? "—").split(" — ")[0]} />
+          <Pair label="System λ (FPMH)" value={fmt(r.totalLambdaPer10e6h, 4)} />
+          <Pair label="MTBF (h)" value={fmt(r.mtbfHours, 0)} />
+        </div>
+      );
+    }
+    case "reliability-demo": {
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Mode" value={String(c.mode ?? "—")} />
+          <Pair label="MTBF Goal" value={String(c.mtbfGoal ?? "—")} />
+          <Pair label="Confidence" value={`${c.confidence ?? "—"}%`} />
+          <Pair label="Required Test Time" value={fmt(r.requiredTestTime, 0)} />
+          <Pair label="Allowable Failures" value={fmt(r.allowableFailures, 0)} />
+        </div>
+      );
+    }
+    case "test-planner":
+    case "production-screening": {
+      const state = c.state as Record<string, unknown> | undefined;
+      const keys = state ? Object.keys(state) : [];
+      return (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Pair label="Plan Parameters" value={`${keys.length} fields configured`} />
+          {state && keys.slice(0, 3).map(k => (
+            <Pair key={k} label={k} value={typeof state[k] === "object" ? "—" : String(state[k] ?? "—")} />
+          ))}
+        </div>
+      );
+    }
+    default:
+      return <p className="text-xs text-muted-foreground font-mono">No summary renderer for {art.toolType}</p>;
+  }
+}
+
+function ToolArtifactCard({ art }: { art: ToolArtifact }) {
+  const meta = TOOL_META[art.toolType] ?? { label: art.toolType, icon: FileText, color: "text-muted-foreground" };
+  const Icon = meta.icon;
+  return (
+    <Card className="p-5 report-card avoid-break">
+      <div className="flex items-start justify-between gap-3 mb-3 pb-3 border-b border-border">
+        <div className="flex items-start gap-3">
+          <Icon className={cn("w-5 h-5 mt-0.5 shrink-0", meta.color)} />
+          <div>
+            <p className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">{meta.label}</p>
+            <h4 className="text-base font-bold text-foreground">{art.name}</h4>
+            {art.description && <p className="text-xs text-muted-foreground mt-0.5">{art.description}</p>}
+          </div>
+        </div>
+        <Badge variant="outline" className="font-mono text-[10px] shrink-0">
+          {format(new Date(art.updatedAt), "yyyy-MM-dd")}
+        </Badge>
+      </div>
+      <ToolArtifactSummary art={art} />
+    </Card>
+  );
+}
+
+const PHASE_TOOL_TYPES: Record<string, string[]> = {
+  planning:   ["reliability-prediction"],
+  design:     ["fta", "stress-strength", "maintainability", "risk-matrix"],
+  vv:         ["alt", "halt", "meost", "test-planner", "reliability-demo", "reliability-growth"],
+  screening:  ["production-screening"],
+  field:      [],
+};
+
 function PhaseSection({ phase, children, count }: { phase: typeof PHASES[number]; children: React.ReactNode; count: number }) {
   const completed = count > 0;
   return (
@@ -763,6 +977,7 @@ function ReportContent({ projectId }: { projectId: number }) {
   const [fracas, setFracas] = useState<Fracas[]>([]);
   const [snAnalyses, setSnAnalyses] = useState<SnAnalysis[]>([]);
   const [docs, setDocs] = useState<KnowledgeDoc[]>([]);
+  const [toolArts, setToolArts] = useState<ToolArtifact[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -771,7 +986,7 @@ function ReportContent({ projectId }: { projectId: number }) {
     (async () => {
       setLoading(true);
       try {
-        const [p, lAll, rAll, fAll, frAll, snAll, dAll] = await Promise.all([
+        const [p, lAll, rAll, fAll, frAll, snAll, dAll, taAll] = await Promise.all([
           getJson<Project>(`${API_BASE}/projects/${projectId}`),
           getJson<LifeData[]>(`${API_BASE}/life-data`),
           getJson<Rbd[]>(`${API_BASE}/rbd`),
@@ -779,6 +994,7 @@ function ReportContent({ projectId }: { projectId: number }) {
           getJson<Fracas[]>(`${API_BASE}/fracas`),
           getJson<SnAnalysis[]>(`${API_BASE}/sn-analysis`).catch(() => [] as SnAnalysis[]),
           getJson<KnowledgeDoc[]>(`${API_BASE}/knowledge-docs?projectId=${projectId}&scope=all`).catch(() => [] as KnowledgeDoc[]),
+          getJson<ToolArtifact[]>(`${API_BASE}/tool-artifacts?projectId=${projectId}`).catch(() => [] as ToolArtifact[]),
         ]);
         if (cancelled) return;
         // Filter by project on the client (server endpoints currently return all).
@@ -805,6 +1021,7 @@ function ReportContent({ projectId }: { projectId: number }) {
         setFracas(frFiltered);
         setSnAnalyses(snDetailed);
         setDocs(dFiltered);
+        setToolArts(taAll);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load report data");
       } finally {
@@ -814,10 +1031,18 @@ function ReportContent({ projectId }: { projectId: number }) {
     return () => { cancelled = true; };
   }, [projectId]);
 
+  const toolsByPhase = useMemo(() => {
+    const map: Record<string, ToolArtifact[]> = { planning: [], design: [], vv: [], screening: [], field: [] };
+    for (const ph of Object.keys(PHASE_TOOL_TYPES)) {
+      map[ph] = toolArts.filter(a => PHASE_TOOL_TYPES[ph].includes(a.toolType));
+    }
+    return map;
+  }, [toolArts]);
+
   const counts = useMemo(() => ({
     life: life.length, rbd: rbds.length, fmea: fmeas.length, fracas: fracas.length,
-    sn: snAnalyses.length, docs: docs.length,
-  }), [life.length, rbds.length, fmeas.length, fracas.length, snAnalyses.length, docs.length]);
+    sn: snAnalyses.length, docs: docs.length, tools: toolArts.length,
+  }), [life.length, rbds.length, fmeas.length, fracas.length, snAnalyses.length, docs.length, toolArts.length]);
 
   if (loading) {
     return (
@@ -858,11 +1083,11 @@ function ReportContent({ projectId }: { projectId: number }) {
         </button>
       </div>
 
-      <CoverPage project={project} counts={counts} />
+      <CoverPage project={project} counts={counts} toolsByPhase={toolsByPhase} />
       <ExecutiveSummary project={project} life={life} rbds={rbds} fmeas={fmeas} fracas={fracas} />
 
-      {/* Phase 1 — Product Planning (RBDs) */}
-      <PhaseSection phase={PHASES[0]} count={rbds.length}>
+      {/* Phase 1 — Product Planning (RBDs + Reliability Prediction) */}
+      <PhaseSection phase={PHASES[0]} count={rbds.length + toolsByPhase.planning.length}>
         {rbds.length > 0 && (
           <>
             <h3 className="text-xs font-mono uppercase tracking-widest text-blue-700 dark:text-blue-400 flex items-center gap-2">
@@ -871,10 +1096,18 @@ function ReportContent({ projectId }: { projectId: number }) {
             {rbds.map(rbd => <RbdCard key={rbd.id} rbd={rbd} />)}
           </>
         )}
+        {toolsByPhase.planning.length > 0 && (
+          <>
+            <h3 className="text-xs font-mono uppercase tracking-widest text-indigo-700 dark:text-indigo-400 flex items-center gap-2 mt-4">
+              <BarChart3 className="w-3.5 h-3.5" /> Reliability Predictions
+            </h3>
+            {toolsByPhase.planning.map(a => <ToolArtifactCard key={a.id} art={a} />)}
+          </>
+        )}
       </PhaseSection>
 
-      {/* Phase 2 — Design & Development (FMEAs + S-N Fatigue Analyses) */}
-      <PhaseSection phase={PHASES[1]} count={fmeas.length + snAnalyses.length}>
+      {/* Phase 2 — Design & Development (FMEAs + S-N + FTA + Stress-Strength + Maint + Risk) */}
+      <PhaseSection phase={PHASES[1]} count={fmeas.length + snAnalyses.length + toolsByPhase.design.length}>
         {fmeas.length > 0 && (
           <>
             <h3 className="text-xs font-mono uppercase tracking-widest text-amber-700 dark:text-amber-400 flex items-center gap-2">
@@ -891,10 +1124,18 @@ function ReportContent({ projectId }: { projectId: number }) {
             {snAnalyses.map(sn => <SnAnalysisCard key={sn.id} sn={sn} />)}
           </>
         )}
+        {toolsByPhase.design.length > 0 && (
+          <>
+            <h3 className="text-xs font-mono uppercase tracking-widest text-amber-700 dark:text-amber-400 flex items-center gap-2 mt-4">
+              <GitFork className="w-3.5 h-3.5" /> Design Analyses — FTA · Stress-Strength · Maintainability · Risk
+            </h3>
+            {toolsByPhase.design.map(a => <ToolArtifactCard key={a.id} art={a} />)}
+          </>
+        )}
       </PhaseSection>
 
-      {/* Phase 3 — Verification & Validation (Life Data) */}
-      <PhaseSection phase={PHASES[2]} count={life.length}>
+      {/* Phase 3 — Verification & Validation (Life Data + ALT/HALT/MEOST/Test/Demo/Growth) */}
+      <PhaseSection phase={PHASES[2]} count={life.length + toolsByPhase.vv.length}>
         {life.length > 0 && (
           <>
             <h3 className="text-xs font-mono uppercase tracking-widest text-cyan-700 dark:text-cyan-400 flex items-center gap-2">
@@ -903,11 +1144,26 @@ function ReportContent({ projectId }: { projectId: number }) {
             {life.map(ld => <LifeDataCard key={ld.id} ld={ld} />)}
           </>
         )}
+        {toolsByPhase.vv.length > 0 && (
+          <>
+            <h3 className="text-xs font-mono uppercase tracking-widest text-cyan-700 dark:text-cyan-400 flex items-center gap-2 mt-4">
+              <FlaskConical className="w-3.5 h-3.5" /> Test & Demonstration — ALT · HALT · MEOST · Demo · Growth · Planner
+            </h3>
+            {toolsByPhase.vv.map(a => <ToolArtifactCard key={a.id} art={a} />)}
+          </>
+        )}
       </PhaseSection>
 
-      {/* Phase 4 — Production Screening (placeholder, no artifact type yet) */}
-      <PhaseSection phase={PHASES[3]} count={0}>
-        {null}
+      {/* Phase 4 — Production Screening (ESS / HASS) */}
+      <PhaseSection phase={PHASES[3]} count={toolsByPhase.screening.length}>
+        {toolsByPhase.screening.length > 0 && (
+          <>
+            <h3 className="text-xs font-mono uppercase tracking-widest text-sky-700 dark:text-sky-400 flex items-center gap-2">
+              <Shield className="w-3.5 h-3.5" /> Production Screening Plans (ESS / HASS)
+            </h3>
+            {toolsByPhase.screening.map(a => <ToolArtifactCard key={a.id} art={a} />)}
+          </>
+        )}
       </PhaseSection>
 
       {/* Phase 5 — Field & Deployment (FRACAS) */}
@@ -934,7 +1190,7 @@ function ReportContent({ projectId }: { projectId: number }) {
       {/* Appendix — Knowledge Library */}
       <KnowledgeDocsSection docs={docs} />
 
-      {counts.life + counts.rbd + counts.fmea + counts.fracas + counts.sn + counts.docs === 0 && (
+      {counts.life + counts.rbd + counts.fmea + counts.fracas + counts.sn + counts.docs + counts.tools === 0 && (
         <Card className="p-12 text-center report-card avoid-break">
           <FileText className="w-12 h-12 text-muted-foreground/30 mx-auto mb-3" />
           <p className="text-sm text-muted-foreground">
