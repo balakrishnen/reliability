@@ -7,6 +7,7 @@ import LandingPage from "@/pages/landing";
 import Dashboard from "@/pages/dashboard";
 import Projects from "@/pages/projects";
 import ProjectDetail from "@/pages/project-detail";
+import ProjectReport from "@/pages/project-report";
 import LifeData from "@/pages/life-data";
 import LifeDataDetail from "@/pages/life-data-detail";
 import RbdList from "@/pages/rbd";
@@ -49,6 +50,7 @@ function Router() {
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/projects" component={Projects} />
       <Route path="/projects/:id" component={ProjectDetail} />
+      <Route path="/projects/:id/report" component={ProjectReport} />
       <Route path="/life-data" component={LifeData} />
       <Route path="/life-data/:id" component={LifeDataDetail} />
       <Route path="/rbd" component={RbdList} />

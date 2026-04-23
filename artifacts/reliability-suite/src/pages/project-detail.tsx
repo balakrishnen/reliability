@@ -10,7 +10,7 @@ import {
   Lightbulb, Wrench, FlaskConical, Thermometer, LayoutGrid, Layers,
   GitFork, Sigma, TrendingDown, Zap, TrendingUp,
   Upload, FileText, Trash2, ToggleLeft, ToggleRight, RefreshCw,
-  BookOpen, ChevronDown, ChevronUp, Wand2,
+  BookOpen, ChevronDown, ChevronUp, Wand2, Printer,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -365,9 +365,19 @@ export default function ProjectDetail() {
               Created {format(new Date(project.createdAt), "MMM d, yyyy")} · {totalItems} analyses
             </p>
           </div>
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mt-1">
-            {project.status}
-          </span>
+          <div className="flex items-center gap-2 mt-1 shrink-0">
+            <Link
+              href={`/projects/${id}/report`}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow transition-colors"
+              title="Generate the full project storyboard report — printable / save as PDF"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Generate Report
+            </Link>
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              {project.status}
+            </span>
+          </div>
         </div>
 
         {/* ── DfR Lifecycle Roadmap ── */}

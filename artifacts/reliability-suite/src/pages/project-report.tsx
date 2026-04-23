@@ -1,0 +1,659 @@
+import { useEffect, useMemo, useState } from "react";
+import { useRoute, Link } from "wouter";
+import { ArrowLeft, Printer, FileText, AlertTriangle, GitMerge, ShieldAlert, LineChart as LineChartIcon, Activity, Layers, Loader2 } from "lucide-react";
+import { Layout } from "@/components/layout";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { format } from "date-fns";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, Cell } from "recharts";
+import { cn } from "@/lib/utils";
+
+const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type Project = { id: number; name: string; description?: string | null; status: string; createdAt: string };
+type LifeData = {
+  id: number; projectId: number; name: string; distributionType: string; estimationMethod: string;
+  beta?: number | null; eta?: number | null; mu?: number | null; sigma?: number | null; lambda?: number | null;
+  mttf?: number | null; reliability90?: number | null; dataPointsCount?: number;
+  dataPoints?: { time: number; suspended: boolean; quantity: number }[];
+};
+type Rbd = {
+  id: number; projectId: number; name: string; description?: string | null;
+  systemReliability?: number | null; systemMttf?: number | null; systemAvailability?: number | null;
+  systemMtbf?: number | null; systemMttr?: number | null; steadyStateAvailability?: number | null;
+  monteCarloRuns?: number | null; confidenceLevel?: number | null;
+  blocks?: { id: number; name: string; reliability: number; mttf?: number | null; mttr?: number | null;
+    failureDistribution?: string | null; redundancyType?: string | null; kValue?: number | null; nValue?: number | null }[];
+};
+type FailureMode = {
+  id: number; component: string; function?: string; failureMode: string; failureEffect?: string;
+  failureCause?: string; severity: number; occurrence: number; detection: number; rpn: number;
+  recommendedAction?: string;
+};
+type Fmea = {
+  id: number; projectId: number; name: string; systemName?: string; revision?: string;
+  failureModeCount?: number; highRpnCount?: number; averageRpn?: number;
+  failureModes?: FailureMode[];
+};
+type Fracas = {
+  id: number; projectId: number; reportNumber: string; title: string; description?: string;
+  failureDate?: string; system?: string; subsystem?: string; component?: string;
+  status: string; severity: string; rootCause?: string; correctiveAction?: string;
+};
+
+// ─── Data fetching ────────────────────────────────────────────────────────────
+
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url} → ${res.status}`);
+  return res.json();
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function weibullR(t: number, beta: number, eta: number) {
+  if (eta <= 0 || beta <= 0) return 1;
+  return Math.exp(-Math.pow(t / eta, beta));
+}
+function exponentialR(t: number, lambda: number) {
+  if (lambda <= 0) return 1;
+  return Math.exp(-lambda * t);
+}
+function lognormalR(t: number, mu: number, sigma: number) {
+  if (t <= 0 || sigma <= 0) return 1;
+  // R(t) = 1 - Φ((ln t - μ)/σ); use erf approximation
+  const z = (Math.log(t) - mu) / sigma;
+  // Abramowitz & Stegun 7.1.26
+  const sign = z >= 0 ? 1 : -1;
+  const a1 = 0.254829592, a2 = -0.284496736, a3 = 1.421413741, a4 = -1.453152027, a5 = 1.061405429, p = 0.3275911;
+  const x = Math.abs(z) / Math.SQRT2;
+  const k = 1 / (1 + p * x);
+  const erf = 1 - (((((a5 * k + a4) * k) + a3) * k + a2) * k + a1) * k * Math.exp(-x * x);
+  const cdf = 0.5 * (1 + sign * erf);
+  return 1 - cdf;
+}
+
+function buildReliabilityCurve(ld: LifeData) {
+  // Lognormal characteristic time = exp(μ); use MTTF when available, else fall back per-distribution
+  const characteristicTime = ld.mttf
+    ?? ld.eta
+    ?? (ld.lambda ? 1 / ld.lambda : null)
+    ?? (ld.distributionType === "lognormal" && ld.mu != null ? Math.exp(ld.mu) : null);
+  if (!characteristicTime || characteristicTime <= 0) return [];
+  const horizon = characteristicTime * 3;
+  const N = 60;
+  const pts: { time: number; reliability: number }[] = [];
+  for (let i = 0; i <= N; i++) {
+    const t = (i / N) * horizon;
+    let r = 1;
+    if (ld.distributionType === "weibull" && ld.beta && ld.eta) r = weibullR(t, ld.beta, ld.eta);
+    else if (ld.distributionType === "exponential" && ld.lambda) r = exponentialR(t, ld.lambda);
+    else if (ld.distributionType === "lognormal" && ld.mu != null && ld.sigma) r = lognormalR(t, ld.mu, ld.sigma);
+    pts.push({ time: Math.round(t), reliability: r });
+  }
+  return pts;
+}
+
+const SEVERITY_COLORS: Record<string, string> = {
+  critical: "#dc2626", high: "#f59e0b", medium: "#0ea5e9", low: "#10b981",
+};
+const STATUS_COLORS: Record<string, string> = {
+  open: "#f59e0b", investigating: "#0ea5e9", closed: "#10b981", "in-progress": "#0ea5e9",
+};
+
+// ─── Print styles ─────────────────────────────────────────────────────────────
+
+const PRINT_CSS = `
+@media print {
+  @page { size: letter; margin: 0.6in 0.5in; }
+  html, body { background: white !important; color: black !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* Hide all app shell chrome */
+  .no-print, nav, aside, header, [data-sidebar], [role="navigation"], button { display: none !important; }
+  /* Page-break primitives */
+  .print-page { page-break-after: always; break-after: page; }
+  .print-page:last-child { page-break-after: auto; break-after: auto; }
+  /* Use avoid-break only for small visual units (KPI cards, hero blocks) */
+  .avoid-break { page-break-inside: avoid; break-inside: avoid; }
+  /* Allow large content cards (tables) to split across pages */
+  .report-card-flowing { page-break-inside: auto; break-inside: auto; }
+  .report-shell { padding: 0 !important; max-width: 100% !important; }
+  .report-card { box-shadow: none !important; border: 1px solid #e5e7eb !important; background: white !important; }
+  .report-section-header { color: #1e3a8a !important; }
+  .recharts-wrapper, .recharts-surface { overflow: visible !important; }
+  /* Tables: header repeats, individual rows stay together */
+  table { page-break-inside: auto; break-inside: auto; }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; break-inside: avoid; page-break-after: auto; }
+  /* Restore the report content area to full width even if Layout adds padding */
+  main, .max-w-7xl { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+}
+`;
+
+// ─── Sections ─────────────────────────────────────────────────────────────────
+
+function CoverPage({ project, counts }: { project: Project; counts: { life: number; rbd: number; fmea: number; fracas: number } }) {
+  return (
+    <div className="print-page min-h-[10in] flex flex-col justify-between py-12 avoid-break">
+      <div>
+        <p className="text-xs font-mono uppercase tracking-[0.3em] text-blue-600">ReliaSuite · Project Report</p>
+        <h1 className="text-5xl font-bold tracking-tight mt-6 leading-tight">{project.name}</h1>
+        {project.description && <p className="mt-4 text-lg text-muted-foreground max-w-2xl">{project.description}</p>}
+        <div className="mt-8 flex items-center gap-3">
+          <Badge variant="outline" className="text-xs">{project.status}</Badge>
+          <span className="text-xs font-mono text-muted-foreground">Project #{project.id}</span>
+          <span className="text-xs font-mono text-muted-foreground">·</span>
+          <span className="text-xs font-mono text-muted-foreground">Created {format(new Date(project.createdAt), "MMM d, yyyy")}</span>
+        </div>
+      </div>
+      <div>
+        <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-3">Report Contents</p>
+        <div className="grid grid-cols-2 gap-3">
+          {[
+            { label: "Life Data Analyses", count: counts.life, icon: LineChartIcon, color: "text-cyan-600" },
+            { label: "Reliability Block Diagrams", count: counts.rbd, icon: GitMerge, color: "text-blue-600" },
+            { label: "FMEA Studies", count: counts.fmea, icon: ShieldAlert, color: "text-amber-600" },
+            { label: "FRACAS Reports", count: counts.fracas, icon: AlertTriangle, color: "text-emerald-600" },
+          ].map(s => (
+            <div key={s.label} className="flex items-center gap-3 rounded-lg border border-border p-3 report-card">
+              <s.icon className={cn("w-5 h-5", s.color)} />
+              <div>
+                <p className="text-xs font-mono text-muted-foreground">{s.label}</p>
+                <p className="text-lg font-bold tabular-nums">{s.count}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-10 text-[10px] font-mono text-muted-foreground/70 leading-relaxed">
+          Generated {format(new Date(), "MMM d, yyyy 'at' HH:mm")} · This report consolidates all reliability engineering artifacts associated with the project. All metrics are computed from the underlying analyses; charts reflect parameter values at report-generation time.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ExecutiveSummary({ project, life, rbds, fmeas, fracas }: { project: Project; life: LifeData[]; rbds: Rbd[]; fmeas: Fmea[]; fracas: Fracas[] }) {
+  const openFracas = fracas.filter(f => f.status === "open");
+  const criticalFracas = fracas.filter(f => f.severity === "critical");
+  const allFms = fmeas.flatMap(f => f.failureModes ?? []);
+  const highRpn = allFms.filter(fm => fm.rpn >= 100).sort((a, b) => b.rpn - a.rpn).slice(0, 5);
+  const lowestSysR = rbds.filter(r => r.systemReliability != null).sort((a, b) => (a.systemReliability ?? 1) - (b.systemReliability ?? 1))[0];
+  const avgMttf = life.filter(l => l.mttf).reduce((s, l) => s + (l.mttf ?? 0), 0) / Math.max(1, life.filter(l => l.mttf).length);
+
+  return (
+    <section className="print-page space-y-6 pt-6">
+      <div>
+        <p className="text-xs font-mono uppercase tracking-widest text-blue-600 report-section-header">Section 1</p>
+        <h2 className="text-3xl font-bold mt-1">Executive Summary</h2>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 avoid-break">
+        <Card className="p-4 report-card">
+          <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Avg MTTF (Life Data)</p>
+          <p className="text-2xl font-bold text-cyan-600 tabular-nums mt-1">{avgMttf > 0 ? `${avgMttf.toFixed(0)} h` : "—"}</p>
+        </Card>
+        <Card className="p-4 report-card">
+          <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Lowest System R</p>
+          <p className="text-2xl font-bold text-blue-600 tabular-nums mt-1">{lowestSysR?.systemReliability != null ? `${(lowestSysR.systemReliability * 100).toFixed(2)}%` : "—"}</p>
+          {lowestSysR && <p className="text-[9px] font-mono text-muted-foreground mt-1 truncate">{lowestSysR.name}</p>}
+        </Card>
+        <Card className="p-4 report-card">
+          <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">High-RPN Failure Modes</p>
+          <p className="text-2xl font-bold text-amber-600 tabular-nums mt-1">{allFms.filter(fm => fm.rpn >= 100).length}</p>
+          <p className="text-[9px] font-mono text-muted-foreground mt-1">of {allFms.length} total</p>
+        </Card>
+        <Card className="p-4 report-card">
+          <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Open / Critical FRACAS</p>
+          <p className="text-2xl font-bold text-emerald-600 tabular-nums mt-1">{openFracas.length} / {criticalFracas.length}</p>
+          <p className="text-[9px] font-mono text-muted-foreground mt-1">of {fracas.length} total</p>
+        </Card>
+      </div>
+
+      <Card className="p-5 report-card avoid-break">
+        <h3 className="text-sm font-bold uppercase tracking-widest mb-3 text-muted-foreground">Top Risk Items</h3>
+        {highRpn.length > 0 ? (
+          <ol className="space-y-2">
+            {highRpn.map((fm, i) => (
+              <li key={fm.id} className="flex items-start gap-3 text-sm">
+                <span className="font-mono font-bold text-amber-600 w-6">{i + 1}.</span>
+                <div className="flex-1">
+                  <p className="font-semibold">{fm.component} — {fm.failureMode}</p>
+                  <p className="text-xs text-muted-foreground">{fm.failureEffect}</p>
+                </div>
+                <span className="font-mono font-bold text-amber-600 tabular-nums shrink-0">RPN {fm.rpn}</span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="text-sm text-muted-foreground italic">No failure modes with RPN ≥ 100 — no high-risk items currently flagged.</p>
+        )}
+      </Card>
+
+      {criticalFracas.length > 0 && (
+        <Card className="p-5 report-card border-red-300 avoid-break">
+          <h3 className="text-sm font-bold uppercase tracking-widest mb-3 text-red-600">Critical FRACAS Reports</h3>
+          <ul className="space-y-2">
+            {criticalFracas.map(f => (
+              <li key={f.id} className="text-sm">
+                <span className="font-mono font-bold text-red-600">{f.reportNumber}</span> · {f.title}
+                <span className="ml-2 text-xs text-muted-foreground">({f.status})</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <p className="text-xs text-muted-foreground italic">
+        Project "{project.name}" comprises {life.length + rbds.length + fmeas.length + fracas.length} reliability artifacts across the four DfR phases. Refer to subsequent sections for detailed analysis, parameter values, and reliability/availability charts.
+      </p>
+    </section>
+  );
+}
+
+function LifeDataSection({ analyses }: { analyses: LifeData[] }) {
+  if (analyses.length === 0) return null;
+  return (
+    <section className="print-page space-y-6 pt-6">
+      <div>
+        <p className="text-xs font-mono uppercase tracking-widest text-blue-600 report-section-header">Section 2</p>
+        <h2 className="text-3xl font-bold mt-1">Life Data Analyses</h2>
+        <p className="text-sm text-muted-foreground mt-1">Distribution fitting, parameter estimation, and reliability projections.</p>
+      </div>
+
+      {analyses.map(ld => {
+        const curve = buildReliabilityCurve(ld);
+        const params = ld.distributionType === "weibull" ? `β=${ld.beta?.toFixed(3) ?? "—"} · η=${ld.eta?.toFixed(0) ?? "—"} h`
+          : ld.distributionType === "exponential" ? `λ=${ld.lambda?.toExponential(3) ?? "—"} 1/h`
+          : ld.distributionType === "lognormal" ? `μ=${ld.mu?.toFixed(3) ?? "—"} · σ=${ld.sigma?.toFixed(3) ?? "—"}`
+          : "—";
+        return (
+          <Card key={ld.id} className="p-5 report-card avoid-break">
+            <div className="flex items-start justify-between mb-3">
+              <div>
+                <h3 className="text-lg font-bold">{ld.name}</h3>
+                <p className="text-xs font-mono text-muted-foreground mt-1">
+                  {ld.distributionType} · {ld.estimationMethod.toUpperCase()} estimation · {ld.dataPointsCount ?? ld.dataPoints?.length ?? 0} data points
+                </p>
+              </div>
+              <Badge variant="outline" className="text-xs">{ld.distributionType}</Badge>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="md:col-span-1 space-y-2">
+                <div className="rounded-md border border-border bg-muted/30 p-2">
+                  <p className="text-[10px] font-mono text-muted-foreground uppercase">Parameters</p>
+                  <p className="text-xs font-mono mt-1">{params}</p>
+                </div>
+                <div className="rounded-md border border-border bg-muted/30 p-2">
+                  <p className="text-[10px] font-mono text-muted-foreground uppercase">MTTF</p>
+                  <p className="text-lg font-bold text-cyan-600 tabular-nums">{ld.mttf?.toFixed(0) ?? "—"} h</p>
+                </div>
+                {ld.reliability90 != null && (
+                  <div className="rounded-md border border-border bg-muted/30 p-2">
+                    <p className="text-[10px] font-mono text-muted-foreground uppercase">B10 Life</p>
+                    <p className="text-lg font-bold text-emerald-600 tabular-nums">{ld.reliability90.toFixed(0)} h</p>
+                  </div>
+                )}
+              </div>
+              <div className="md:col-span-2">
+                <p className="text-[10px] font-mono text-muted-foreground uppercase mb-2">Reliability R(t)</p>
+                {curve.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={180}>
+                    <LineChart data={curve} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                      <XAxis dataKey="time" tick={{ fontSize: 10 }} label={{ value: "Time (h)", position: "insideBottom", offset: -3, style: { fontSize: 10 } }} />
+                      <YAxis domain={[0, 1]} tick={{ fontSize: 10 }} tickFormatter={v => `${(v * 100).toFixed(0)}%`} />
+                      <RechartsTooltip formatter={(v: number) => `${(v * 100).toFixed(2)}%`} />
+                      <Line type="monotone" dataKey="reliability" stroke="#0ea5e9" strokeWidth={2} dot={false} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className="text-xs text-muted-foreground italic py-8 text-center">No fit parameters available — re-run the analysis.</p>
+                )}
+              </div>
+            </div>
+          </Card>
+        );
+      })}
+    </section>
+  );
+}
+
+function RbdSection({ rbds }: { rbds: Rbd[] }) {
+  if (rbds.length === 0) return null;
+  return (
+    <section className="print-page space-y-6 pt-6">
+      <div>
+        <p className="text-xs font-mono uppercase tracking-widest text-blue-600 report-section-header">Section 3</p>
+        <h2 className="text-3xl font-bold mt-1">Reliability Block Diagrams</h2>
+        <p className="text-sm text-muted-foreground mt-1">System-level reliability and availability from block-level models.</p>
+      </div>
+
+      {rbds.map(rbd => (
+        <Card key={rbd.id} className="p-5 report-card report-card-flowing">
+          <div className="flex items-start justify-between mb-3">
+            <div>
+              <h3 className="text-lg font-bold">{rbd.name}</h3>
+              {rbd.description && <p className="text-xs text-muted-foreground mt-1">{rbd.description}</p>}
+            </div>
+            <Badge variant="outline" className="text-xs">{rbd.blocks?.length ?? 0} blocks</Badge>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">
+            <div className="rounded-md border border-border bg-muted/30 p-2">
+              <p className="text-[9px] font-mono text-muted-foreground uppercase">System R</p>
+              <p className="text-base font-bold text-blue-600 tabular-nums">{rbd.systemReliability != null ? `${(rbd.systemReliability * 100).toFixed(3)}%` : "—"}</p>
+            </div>
+            <div className="rounded-md border border-border bg-muted/30 p-2">
+              <p className="text-[9px] font-mono text-muted-foreground uppercase">Availability</p>
+              <p className="text-base font-bold text-sky-600 tabular-nums">{rbd.systemAvailability != null ? `${(rbd.systemAvailability * 100).toFixed(3)}%` : "—"}</p>
+            </div>
+            <div className="rounded-md border border-border bg-muted/30 p-2">
+              <p className="text-[9px] font-mono text-muted-foreground uppercase">System MTTF</p>
+              <p className="text-base font-bold text-cyan-600 tabular-nums">{rbd.systemMttf != null ? `${rbd.systemMttf.toFixed(0)} h` : "—"}</p>
+            </div>
+            <div className="rounded-md border border-border bg-muted/30 p-2">
+              <p className="text-[9px] font-mono text-muted-foreground uppercase">A∞ (steady)</p>
+              <p className="text-base font-bold text-emerald-600 tabular-nums">{rbd.steadyStateAvailability != null ? `${(rbd.steadyStateAvailability * 100).toFixed(3)}%` : "—"}</p>
+            </div>
+          </div>
+
+          {rbd.blocks && rbd.blocks.length > 0 && (
+            <div>
+              <p className="text-[10px] font-mono text-muted-foreground uppercase mb-2">Block Inventory</p>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-border text-muted-foreground">
+                    <th className="text-left font-mono font-semibold py-1.5">Block</th>
+                    <th className="text-right font-mono font-semibold py-1.5">R</th>
+                    <th className="text-right font-mono font-semibold py-1.5">MTTF (h)</th>
+                    <th className="text-right font-mono font-semibold py-1.5">MTTR (h)</th>
+                    <th className="text-left font-mono font-semibold py-1.5 pl-3">Distribution</th>
+                    <th className="text-left font-mono font-semibold py-1.5 pl-3">Redundancy</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rbd.blocks.map(b => (
+                    <tr key={b.id} className="border-b border-border/40">
+                      <td className="py-1.5 font-medium">{b.name}</td>
+                      <td className="text-right font-mono tabular-nums">{(b.reliability * 100).toFixed(2)}%</td>
+                      <td className="text-right font-mono tabular-nums">{b.mttf != null ? b.mttf.toLocaleString() : "—"}</td>
+                      <td className="text-right font-mono tabular-nums">{b.mttr != null ? b.mttr.toLocaleString() : "—"}</td>
+                      <td className="pl-3 font-mono">{b.failureDistribution ?? "exp"}</td>
+                      <td className="pl-3 font-mono">{b.redundancyType && b.redundancyType !== "none" ? `${b.redundancyType} (${b.kValue ?? 1}/${b.nValue ?? 1})` : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      ))}
+    </section>
+  );
+}
+
+function FmeaSection({ fmeas }: { fmeas: Fmea[] }) {
+  if (fmeas.length === 0) return null;
+  return (
+    <section className="print-page space-y-6 pt-6">
+      <div>
+        <p className="text-xs font-mono uppercase tracking-widest text-blue-600 report-section-header">Section 4</p>
+        <h2 className="text-3xl font-bold mt-1">FMEA Studies</h2>
+        <p className="text-sm text-muted-foreground mt-1">Failure modes ranked by Risk Priority Number (RPN = S × O × D).</p>
+      </div>
+
+      {fmeas.map(study => {
+        const fms = (study.failureModes ?? []).slice().sort((a, b) => b.rpn - a.rpn);
+        // Use the same threshold as Executive Summary: RPN ≥ 100 is "high"
+        const localHighRpn = fms.filter(fm => fm.rpn >= 100).length;
+        const rpnChartData = fms.slice(0, 8).map(fm => ({
+          name: `${fm.component.slice(0, 14)}…`,
+          rpn: fm.rpn,
+          fill: fm.rpn >= 200 ? "#dc2626" : fm.rpn >= 100 ? "#f59e0b" : "#10b981",
+        }));
+        return (
+          <Card key={study.id} className="p-5 report-card report-card-flowing">
+            <div className="flex items-start justify-between mb-3">
+              <div>
+                <h3 className="text-lg font-bold">{study.name}</h3>
+                <p className="text-xs font-mono text-muted-foreground mt-1">
+                  {study.systemName ?? "—"} · Rev {study.revision ?? "—"} · {study.failureModeCount ?? fms.length} failure modes · Avg RPN {study.averageRpn?.toFixed(1) ?? "—"}
+                </p>
+              </div>
+              <Badge variant="outline" className="text-xs">{localHighRpn} high-RPN (≥100)</Badge>
+            </div>
+
+            {rpnChartData.length > 0 && (
+              <div className="mb-4">
+                <p className="text-[10px] font-mono text-muted-foreground uppercase mb-2">Top RPN Distribution</p>
+                <ResponsiveContainer width="100%" height={140}>
+                  <BarChart data={rpnChartData} margin={{ top: 5, right: 10, left: 0, bottom: 30 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                    <XAxis dataKey="name" tick={{ fontSize: 9 }} angle={-25} textAnchor="end" interval={0} />
+                    <YAxis tick={{ fontSize: 10 }} />
+                    <RechartsTooltip />
+                    <Bar dataKey="rpn">
+                      {rpnChartData.map((entry, i) => <Cell key={i} fill={entry.fill} />)}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+
+            {fms.length > 0 ? (
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-border text-muted-foreground">
+                    <th className="text-left font-mono font-semibold py-1.5">Component</th>
+                    <th className="text-left font-mono font-semibold py-1.5 pl-2">Failure Mode</th>
+                    <th className="text-left font-mono font-semibold py-1.5 pl-2">Effect</th>
+                    <th className="text-center font-mono font-semibold py-1.5">S</th>
+                    <th className="text-center font-mono font-semibold py-1.5">O</th>
+                    <th className="text-center font-mono font-semibold py-1.5">D</th>
+                    <th className="text-right font-mono font-semibold py-1.5 pr-1">RPN</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fms.map(fm => (
+                    <tr key={fm.id} className="border-b border-border/40 align-top">
+                      <td className="py-1.5 font-medium pr-2">{fm.component}</td>
+                      <td className="py-1.5 pl-2 pr-2">{fm.failureMode}</td>
+                      <td className="py-1.5 pl-2 pr-2 text-muted-foreground">{fm.failureEffect ?? "—"}</td>
+                      <td className="py-1.5 text-center font-mono tabular-nums">{fm.severity}</td>
+                      <td className="py-1.5 text-center font-mono tabular-nums">{fm.occurrence}</td>
+                      <td className="py-1.5 text-center font-mono tabular-nums">{fm.detection}</td>
+                      <td className="py-1.5 pr-1 text-right font-mono font-bold tabular-nums" style={{ color: fm.rpn >= 200 ? "#dc2626" : fm.rpn >= 100 ? "#f59e0b" : "inherit" }}>
+                        {fm.rpn}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="text-xs text-muted-foreground italic">No failure modes captured for this study.</p>
+            )}
+          </Card>
+        );
+      })}
+    </section>
+  );
+}
+
+function FracasSection({ reports }: { reports: Fracas[] }) {
+  if (reports.length === 0) return null;
+  const grouped = {
+    critical: reports.filter(r => r.severity === "critical"),
+    high: reports.filter(r => r.severity === "high"),
+    medium: reports.filter(r => r.severity === "medium"),
+    low: reports.filter(r => r.severity === "low"),
+  };
+  return (
+    <section className="print-page space-y-6 pt-6">
+      <div>
+        <p className="text-xs font-mono uppercase tracking-widest text-blue-600 report-section-header">Section 5</p>
+        <h2 className="text-3xl font-bold mt-1">FRACAS — Failure Reports</h2>
+        <p className="text-sm text-muted-foreground mt-1">Field failure incidents, root causes, and corrective actions.</p>
+      </div>
+
+      {Object.entries(grouped).map(([sev, list]) => list.length > 0 && (
+        <div key={sev} className="space-y-3">
+          <h3 className="text-sm font-bold uppercase tracking-widest" style={{ color: SEVERITY_COLORS[sev] }}>
+            {sev} severity ({list.length})
+          </h3>
+          {list.map(r => (
+            <Card key={r.id} className="p-4 report-card avoid-break">
+              <div className="flex items-start justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono font-bold text-sm">{r.reportNumber}</span>
+                  <span className="text-sm font-semibold">{r.title}</span>
+                </div>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded" style={{ backgroundColor: `${STATUS_COLORS[r.status] ?? "#94a3b8"}20`, color: STATUS_COLORS[r.status] ?? "#475569" }}>
+                  {r.status}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-3 text-xs mb-2">
+                <div><span className="font-mono text-muted-foreground">System:</span> {r.system ?? "—"}</div>
+                <div><span className="font-mono text-muted-foreground">Subsystem:</span> {r.subsystem ?? "—"}</div>
+                <div><span className="font-mono text-muted-foreground">Date:</span> {r.failureDate ?? "—"}</div>
+              </div>
+              {r.description && <p className="text-xs text-muted-foreground mb-2">{r.description}</p>}
+              {r.rootCause && <p className="text-xs"><span className="font-mono font-semibold">Root cause:</span> {r.rootCause}</p>}
+              {r.correctiveAction && <p className="text-xs mt-1"><span className="font-mono font-semibold">Action:</span> {r.correctiveAction}</p>}
+            </Card>
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+
+function ReportContent({ projectId }: { projectId: number }) {
+  const [project, setProject] = useState<Project | null>(null);
+  const [life, setLife] = useState<LifeData[]>([]);
+  const [rbds, setRbds] = useState<Rbd[]>([]);
+  const [fmeas, setFmeas] = useState<Fmea[]>([]);
+  const [fracas, setFracas] = useState<Fracas[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      try {
+        const [p, lAll, rAll, fAll, frAll] = await Promise.all([
+          getJson<Project>(`${API_BASE}/projects/${projectId}`),
+          getJson<LifeData[]>(`${API_BASE}/life-data`),
+          getJson<Rbd[]>(`${API_BASE}/rbd`),
+          getJson<Fmea[]>(`${API_BASE}/fmea`),
+          getJson<Fracas[]>(`${API_BASE}/fracas`),
+        ]);
+        if (cancelled) return;
+        // Filter by project on the client (server endpoints currently return all)
+        const lFiltered = lAll.filter(x => x.projectId === projectId);
+        const rFiltered = rAll.filter(x => x.projectId === projectId);
+        const fFiltered = fAll.filter(x => x.projectId === projectId);
+        const frFiltered = frAll.filter(x => x.projectId === projectId);
+
+        // Hydrate detail data (failure modes, life-data points, rbd blocks)
+        const [lDetailed, rDetailed, fDetailed] = await Promise.all([
+          Promise.all(lFiltered.map(l => getJson<LifeData>(`${API_BASE}/life-data/${l.id}`).catch(() => l))),
+          Promise.all(rFiltered.map(r => getJson<Rbd>(`${API_BASE}/rbd/${r.id}`).catch(() => r))),
+          Promise.all(fFiltered.map(f => getJson<Fmea>(`${API_BASE}/fmea/${f.id}`).catch(() => f))),
+        ]);
+        if (cancelled) return;
+        setProject(p);
+        setLife(lDetailed);
+        setRbds(rDetailed);
+        setFmeas(fDetailed);
+        setFracas(frFiltered);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load report data");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [projectId]);
+
+  const counts = useMemo(() => ({ life: life.length, rbd: rbds.length, fmea: fmeas.length, fracas: fracas.length }),
+    [life.length, rbds.length, fmeas.length, fracas.length]);
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 gap-3">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+        <p className="text-sm font-mono text-muted-foreground">Compiling project report…</p>
+      </div>
+    );
+  }
+  if (error || !project) {
+    return (
+      <div className="py-20 text-center">
+        <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto mb-3" />
+        <p className="text-sm text-muted-foreground">{error ?? "Project not found"}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="report-shell max-w-[8.5in] mx-auto space-y-6">
+      {/* Toolbar (hidden on print) */}
+      <div className="no-print sticky top-0 z-10 -mx-4 px-4 py-3 bg-background/95 backdrop-blur border-b border-border flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Link href={`/projects/${projectId}`} className="p-2 rounded-lg hover:bg-secondary/50 text-muted-foreground transition-colors">
+            <ArrowLeft className="w-4 h-4" />
+          </Link>
+          <div>
+            <p className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">Project Report · Storyboard</p>
+            <p className="text-sm font-bold">{project.name}</p>
+          </div>
+        </div>
+        <button
+          onClick={() => window.print()}
+          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow transition-colors"
+        >
+          <Printer className="w-4 h-4" />
+          Print / Save as PDF
+        </button>
+      </div>
+
+      <CoverPage project={project} counts={counts} />
+      <ExecutiveSummary project={project} life={life} rbds={rbds} fmeas={fmeas} fracas={fracas} />
+      <LifeDataSection analyses={life} />
+      <RbdSection rbds={rbds} />
+      <FmeaSection fmeas={fmeas} />
+      <FracasSection reports={fracas} />
+
+      {counts.life + counts.rbd + counts.fmea + counts.fracas === 0 && (
+        <Card className="p-12 text-center report-card avoid-break">
+          <FileText className="w-12 h-12 text-muted-foreground/30 mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground">
+            No reliability artifacts have been added to this project yet. Add a Life Data analysis, RBD diagram, FMEA study, or FRACAS report to populate the report.
+          </p>
+        </Card>
+      )}
+
+      <footer className="no-print pt-8 pb-12 text-center text-xs text-muted-foreground font-mono border-t border-border">
+        End of report · Generated by ReliaSuite
+      </footer>
+    </div>
+  );
+}
+
+export default function ProjectReport() {
+  const [, params] = useRoute("/projects/:id/report");
+  const projectId = Number(params?.id);
+
+  return (
+    <Layout>
+      <style>{PRINT_CSS}</style>
+      {Number.isFinite(projectId) && projectId > 0
+        ? <ReportContent projectId={projectId} />
+        : <div className="p-8 font-mono text-muted-foreground">Invalid project id</div>}
+    </Layout>
+  );
+}
