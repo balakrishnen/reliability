@@ -18,8 +18,9 @@ async function extractText(buffer: Buffer, filename: string, mimetype: string): 
   const ext = filename.split(".").pop()?.toLowerCase();
 
   if (ext === "pdf" || mimetype === "application/pdf") {
-    const pdfParse = (await import("pdf-parse")).default;
-    const result = await pdfParse(buffer);
+    const { PDFParse } = await import("pdf-parse");
+    const parser = new PDFParse({ data: new Uint8Array(buffer) });
+    const result = await parser.getText();
     return result.text;
   }
 
@@ -96,10 +97,33 @@ ${truncated}`,
 
   const raw = response.content[0].type === "text" ? response.content[0].text : "";
 
-  const jsonMatch = raw.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) throw new Error("No JSON found in Claude response");
+  // Strip optional markdown code fences and isolate the outermost JSON object
+  let candidate = raw.replace(/```(?:json)?\s*/gi, "").replace(/```/g, "").trim();
+  const firstBrace = candidate.indexOf("{");
+  const lastBrace = candidate.lastIndexOf("}");
+  if (firstBrace < 0 || lastBrace < 0) throw new Error("No JSON found in Claude response");
+  candidate = candidate.slice(firstBrace, lastBrace + 1);
 
-  const parsed = JSON.parse(jsonMatch[0]) as { pages: WikiPage[] };
+  let parsed: { pages: WikiPage[] };
+  try {
+    parsed = JSON.parse(candidate) as { pages: WikiPage[] };
+  } catch (e) {
+    // Common Claude failure: control chars (literal newlines) in string values.
+    // Strip raw control characters that JSON.parse rejects.
+    const cleaned = candidate.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+    try {
+      parsed = JSON.parse(cleaned) as { pages: WikiPage[] };
+    } catch (e2) {
+      // Last resort: log a snippet around the original failure point for debugging
+      const pos = (e as SyntaxError).message.match(/position (\d+)/)?.[1];
+      if (pos) {
+        const p = parseInt(pos);
+        console.error(`[knowledge-docs] JSON parse failed at pos ${p}:`,
+          candidate.slice(Math.max(0, p - 80), Math.min(candidate.length, p + 80)));
+      }
+      throw e2;
+    }
+  }
   if (!Array.isArray(parsed.pages)) throw new Error("Invalid wiki page format");
 
   return parsed.pages.filter(

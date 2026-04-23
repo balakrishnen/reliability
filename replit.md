@@ -2,255 +2,75 @@
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+This pnpm workspace is a monorepo utilizing TypeScript to develop a comprehensive Reliability Analysis Suite. The suite provides tools for various stages of the Design for Reliability (DfR) lifecycle, including product planning, design and development, verification and validation, and field deployment. It features a React-based frontend, an Express API server, a Python compute engine for specialized statistical tasks, and an AI-powered assistant called ReliAgent. The project aims to empower engineers with advanced reliability analysis capabilities, streamlining workflows and providing intelligent insights.
 
-## Stack
+## User Preferences
 
-- **Monorepo tool**: pnpm workspaces
-- **Node.js version**: 24
-- **Package manager**: pnpm
-- **TypeScript version**: 5.9
-- **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- I want iterative development.
+- I prefer clear, concise explanations.
+- Ask before making major architectural changes.
+- Ensure all changes are well-tested.
+- Focus on delivering functional features quickly.
+- I value clean and maintainable code.
+- Provide regular updates on progress.
 
-## Structure
+## System Architecture
 
-```text
-artifacts-monorepo/
-├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
-├── lib/                    # Shared libraries
-│   ├── api-spec/           # OpenAPI spec + Orval codegen config
-│   ├── api-client-react/   # Generated React Query hooks
-│   ├── api-zod/            # Generated Zod schemas from OpenAPI
-│   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
-├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
-```
+The project is structured as a pnpm workspace monorepo, with distinct packages for deployable applications (`artifacts/`) and shared libraries (`lib/`). TypeScript is used throughout, with composite projects configured for efficient type-checking across the monorepo.
 
-## TypeScript & Composite Projects
+**Core Technologies:**
+- **Node.js**: v24
+- **TypeScript**: v5.9
+- **Package Manager**: pnpm
+- **API Framework**: Express 5
+- **Database**: PostgreSQL with Drizzle ORM
+- **Validation**: Zod (v4) and `drizzle-zod`
+- **API Codegen**: Orval (from OpenAPI spec)
+- **Build Tool**: esbuild (for CJS bundles)
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
+**Monorepo Structure:**
+- `artifacts/`: Contains deployable applications like `api-server`, `py-engine`, and `reliability-suite`.
+- `lib/`: Houses shared libraries including `api-spec`, `api-client-react`, `api-zod`, and `db`.
+- `scripts/`: Contains utility scripts for various tasks.
 
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
+**Applications:**
+- **`artifacts/py-engine`**: A FastAPI service for Python-powered statistical computations, leveraging `pylife` for tasks like Weibull MLE and S-N curve fitting.
+- **`artifacts/api-server`**: An Express 5 API server providing CRUD operations for various reliability entities (projects, life-data, RBD, FMEA, FRACAS, S-N analysis) and integrating with the Python engine for advanced calculations. It also handles the backend for the ReliAgent.
+- **`artifacts/reliability-suite`**: A React + Vite single-page application serving as the frontend for the Reliability Analysis Suite. It features a dark-mode professional interface, Wouter for routing, Recharts for data visualization, and consumes generated API client hooks.
 
-## Root Scripts
+**ReliAgent - AI Orchestrator:**
+- **Architecture**: Employs an orchestrator pattern where a single AI orchestrator manages interactions with internal specialist sub-agents (`discovery`, `analysis`, `resolution`) and project-specific domain experts (e.g., `Motor`, `Pump`).
+- **Interaction Model**: User interacts with a single entry point, and the orchestrator intelligently routes queries. The frontend displays agent attribution via colored badges.
+- **Knowledge Base**: Utilizes a document knowledge base stored in `knowledge_docs` and `knowledge_wiki_pages` tables. Documents (PDF/DOCX/TXT) are uploaded, and their content is compiled into structured wiki pages by an AI model (Claude) for improved context.
+- **Memory Model**: Conversation-scoped memory, with message history stored per conversation. Project context is dynamically fetched and injected for each request.
+- **Customizable Skills**: Specialist skill definitions are stored in the `agent_configs` table, allowing for dynamic and editable agent behaviors.
+- **UI/UX**: Replit-style chat interface with features like conversation list overlay, auto-titling, smart scroll, and quick-start chips.
+- **Communication Protocol**: Uses Server-Sent Events (SSE) for real-time streaming of AI responses, status updates, and title updates.
 
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
-- `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
+**Database Layer:**
+- `lib/db` uses Drizzle ORM with PostgreSQL, defining schema models and providing a Drizzle client. Migrations are handled by Replit in production.
 
-## Packages
+**API Specification and Client Generation:**
+- `lib/api-spec` manages the OpenAPI 3.1 spec and Orval configuration. It generates:
+    - React Query hooks (`lib/api-client-react`).
+    - Zod schemas (`lib/api-zod`) for API validation.
 
-### `artifacts/py-engine` (Python Compute Engine)
+**UI/UX Decisions:**
+- **Reliability Suite**: Designed as a professional engineering application with a dark-mode theme. It organizes tools by DfR lifecycle phase, providing a clear roadmap for users. Specific UI components like `SodSlider` for FMEA and Recharts for various plots are used for interactive data visualization.
+- **ReliAgent**: Features a responsive chat panel with conversation management, intelligent scrolling, and visual cues for agent attribution.
 
-FastAPI service providing Python-powered statistical computations using pylife (Bosch Research).
+## External Dependencies
 
-- Runs on port 8000 (env var `PORT`; API server calls via `PY_ENGINE_URL` defaulting to `http://localhost:8000`)
-- Entry: `main.py` — uvicorn startup
-- Endpoints:
-  - `GET /health` — liveness check
-  - `POST /compute/weibull-mle` — MLE Weibull fitting with censored-data support (scipy)
-  - `POST /compute/sn-curve` — Wöhler S-N curve fitting (pylife `MaxLikeFull`)
-  - `POST /compute/failure-probability` — load-strength failure probability (pylife `FailureProbability`)
-- Key deps: `pylife==2.2.1`, `fastapi`, `uvicorn`, `scipy`, `numpy`, `pandas`
-
-### `artifacts/reliability-suite` (`@workspace/reliability-suite`)
-
-React + Vite frontend for the Reliability Analysis Suite (dark-mode, professional engineering app).
-
-- Routing: Wouter, all routes declared in `src/App.tsx`
-- Pages: `src/pages/` — dashboard, projects, life-data, life-data-detail, rbd, rbd-detail, fmea, fmea-detail, fracas, sn-analysis, sn-analysis-detail
-- Layout: `src/components/layout.tsx` — sidebar + top bar shell wrapping all pages
-- Hooks: `src/hooks/` — thin wrappers around generated API client hooks + custom hooks for S-N analysis (`use-sn-analysis.ts`)
-- Data fetching: `@workspace/api-client-react` (generated React Query hooks) + custom fetch hooks for S-N
-- Charts: Recharts (reliability curves, probability plots, scatter, Wöhler S-N log-log)
-
-### `artifacts/api-server` (`@workspace/api-server`)
-
-Express 5 API server for the Reliability Analysis Suite. Routes live in `src/routes/`.
-
-- Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts all sub-routers:
-  - `health.ts` — `GET /api/health`
-  - `projects.ts` — CRUD for projects with counts
-  - `life-data.ts` — CRUD + `POST /api/life-data/:id/compute` (Weibull/Exp/Lognormal/Normal fitting)
-  - `rbd.ts` — CRUD + `POST /api/rbd/:id/compute` (system reliability, Birnbaum importance)
-  - `fmea.ts` — CRUD for studies and failure modes (RPN computed server-side)
-  - `fracas.ts` — CRUD for failure reports with lifecycle status
-  - `dashboard.ts` — `GET /api/dashboard/summary` (KPI metrics + recent activity)
-  - `sn-analysis.ts` — CRUD + `POST /api/sn-analysis/:id/compute` (pylife MaxLikeFull Wöhler fitting)
-- Math library: `src/lib/reliability-math.ts` — Weibull/Exp/Lognormal/Normal fitting (MLE + RRX)
-- Python integration: `pyWeibullMle()` helper in `life-data.ts` — calls py-engine for Weibull MLE, falls back to TypeScript
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-### `artifacts/reliability-suite` (ReliaSuite Web App)
-
-React + Vite SPA. Tools organized by DfR lifecycle phase:
-- **Product Planning**: Life Data Analysis (Weibull), RBD, Maintainability
-- **Design & Development**: FMEA, FTA, Stress-Strength, S-N Curve, HALT, Reliability Prediction (Parts Count / MIL-HDBK-217 style)
-- **Verification & Validation**: MEOST, ALT — Arrhenius, Risk Matrix, Reliability Growth (Crow-AMSAA), Reliability Demo (Test Time / Binomial / SPRT)
-- **Field & Deployment**: FRACAS, Training hub (Process Map, Courses, ASQ CRE prep, Practice Questions)
-
-Phase banners in `dfr-dd-banner.tsx`; sidebar in `layout.tsx`.
-HALT and MEOST are client-side only tools (no DB backend).
-Calc tools (Reliability Growth, Prediction, Demo) use server-side endpoints in `calc.ts`.
-
-**Project Detail Page** (`/projects/:id`) shows a 4-phase DfR Lifecycle Roadmap at the top — every tool listed in its phase step with direct links, so an engineer can follow the full washing machine reliability workflow.
-
-**calc.ts endpoints** (all under `/api/calc/`):
-- `POST /calc/fta` — FTA top event probability + Birnbaum importance
-- `POST /calc/alt` — Arrhenius OR Inverse Power Law (IPL) acceleration factor + projected life with 90% chi-squared MTBF confidence bounds + curve points for chart
-- `POST /calc/stress-strength` — Normal/Lognormal interference relief probability + distribution points for Recharts AreaChart
-- `POST /calc/maintainability` — System MTBF, MTTR, inherent availability + per-component contribution %  + availability % details
-- `POST /calc/reliability-growth` — Crow-AMSAA MLE (β, λ, MTBF instantaneous, projection to goal)
-- `GET /calc/reliability-prediction/categories` — Part categories + env/quality factor tables
-- `POST /calc/reliability-prediction` — Parts count MTBF prediction (MIL-HDBK-217 style)
-- `POST /calc/reliability-demo` — Test planning: time-terminated (χ²), binomial sample size, sequential SPRT boundaries
-
-## ReliAgent — AI Orchestrator Architecture
-
-ReliAgent is a single-entry-point AI reliability engineering assistant. The engineer talks to ONE primary orchestrator — which internally consults specialist sub-agents and project-specific domain experts. Modeled after Replit's agent UX: user never routes themselves.
-
-### Architecture
-
-**Orchestrator Pattern (single Claude call):**
-- Engineer sends message → Orchestrator prompt includes ALL specialist knowledge + project context
-- Response starts with `<agents>discovery,analysis,domain:Motor</agents>` tag parsed by frontend
-- Frontend strips the tag, shows agent attribution as colored badge pills, renders markdown body
-- `agentType: "orchestrator"` for all new conversations
-
-**Internal Specialists (handled by orchestrator prompt):**
-- `discovery` — Identifies failure modes: FMEA coverage gaps, systemic FRACAS patterns, unmitigated S≥8 risks
-- `analysis` — Quantifies: Weibull β/η, RBD system reliability, physics-of-failure, B10 life vs. target
-- `resolution` — Removes: corrective actions, verification tests, closure tracking
-
-**Project-Specific Domain Experts:**
-- `getProjectSystems()` in `project-context.ts` extracts unique systems from FRACAS + FMEA components
-- Orchestrator prompt includes these as domain experts (e.g., `domain:Motor`, `domain:Pump`)
-- Auto-adapts per project — Cessna project gets Engine/Avionics experts, Washing Machine gets Motor/Pump experts
-
-**Replit-Style Chat UX:**
-- Panel opens directly to most recent conversation (no agent picker)
-- Only the LAST exchange is fully expanded; earlier exchanges collapse to preview + expand button
-- `≡` button slides in conversation list overlay; conversation title is click-to-edit
-- Conversation auto-titled from first 60 chars of first user message
-- `title_update` SSE event updates title in real-time after first message
-- Quick-start chips in empty state: "What are my top risks?", "Interpret the Weibull β", etc.
-- **Smart scroll**: auto-scrolls only when user is within 120px of the bottom (`isNearBottomRef`); if user scrolls up to read during streaming, scrolling stops and a "New content below" pill button appears — clicking it jumps back to the bottom and resumes following
-
-**SSE Event Protocol:**
-```
-{type: "status", text: "Analyzing your question…"}  — shown while waiting
-{type: "content", text: "..."}                       — streaming tokens (includes <agents> tag)
-{type: "title_update", title: "..."}                 — fires after first message
-{type: "done"}                                       — stream complete
-{type: "error", message: "..."}                      — error fallback
-```
-
-**Agent Skills (DB-backed, editable):**
-- Specialist skill definitions (Discovery/Analysis/Resolution mission text) stored in `agent_configs` table
-- Seeded with defaults on first access; editable from Settings → AI Prompts tab
-- `buildOrchestratorSystemPrompt()` accepts `SpecialistConfig[]` — reads from DB each request
-- `GET /api/agent-configs`, `PUT /api/agent-configs/:type`, `POST /api/agent-configs/reset`
-
-**Document Knowledge Base (Wiki Pattern — Karpathy-style):**
-- `knowledge_docs` table: global docs (projectId=null) apply to all agents/projects; project docs (projectId=N) scoped to that project
-- `knowledge_wiki_pages` table: compiled pages derived from docs (id, projectId, sourceDocId, slug, title, content markdown, tags, createdAt, updatedAt)
-- Upload flow: `POST /api/knowledge-docs/upload` — multer multipart (PDF/DOCX/TXT, max 25 MB) → text extraction → insert doc with `compilationStatus:"pending"` → **immediately triggers async background compilation via Claude**
-- Compilation: `runCompilation(docId)` calls `claude-sonnet-4-6` with extracted text → Claude returns JSON `{pages:[{title,slug,content,tags}]}` → deletes old wiki pages for doc → inserts fresh pages → updates `compilationStatus:"compiled"` + `wikiPageCount`
-- Manual recompile: `POST /api/knowledge-docs/:id/compile` — re-triggers background compilation (for failed or pending docs)
-- `compilationStatus` lifecycle: `pending` → `compiling` → `compiled` | `failed`
-- ReliAgent context: fetches compiled wiki pages (structured, dense) instead of raw text; falls back to raw text for docs still in `pending` state
-- Wiki pages in system prompt: `## Knowledge Base` block with title, tags, and markdown content per page — much higher signal:noise than raw text dumps
-- Toggle `isActive` to include/exclude docs from context; delete doc also removes its wiki pages
-- Project detail shows: compilation status badges on each doc, recompile button (wand icon) for failed/pending, Knowledge Wiki card listing all compiled pages with expandable content and tag chips
-- Polling: frontend polls every 3s while any doc is `compiling` or `pending`, then fetches wiki pages once all are settled
-- `GET /api/knowledge-wiki?projectId=` — list wiki pages (global + project)
-- `DELETE /api/knowledge-wiki/by-doc/:docId` — remove all pages for a doc (used internally by delete flow)
-- `GET /api/knowledge-docs?projectId=` — list docs without extractedText (includes new compilationStatus/wikiPageCount fields)
-- `PATCH /api/knowledge-docs/:id` — update title/isActive
-- `DELETE /api/knowledge-docs/:id` — cascade deletes wiki pages then doc
-
-**Memory Model:**
-- Conversation-scoped only — message history stored per conversation in `messages` table
-- No cross-conversation memory — each new conversation starts fresh
-- Project context (FMEA/FRACAS/Weibull/RBD) re-fetched from DB and injected on every request
-- `GET /api/anthropic/stats` — total conversations + messages + by-project breakdown
-- `DELETE /api/anthropic/conversations` — bulk-clear (optional `?projectId=` param)
-
-### Key Files
-- `artifacts/api-server/src/routes/anthropic/index.ts` — Router: CRUD + PATCH title + SSE + stats + bulk-clear
-- `artifacts/api-server/src/routes/anthropic/agent-prompts.ts` — `buildOrchestratorSystemPrompt(context, systems, configs)` reads dynamic skill text from DB
-- `artifacts/api-server/src/routes/anthropic/project-context.ts` — `buildProjectContext()` (markdown tables), `getProjectSystems()` (unique systems for domain experts)
-- `artifacts/api-server/src/routes/agent-configs.ts` — CRUD for editable specialist skill definitions
-- `lib/db/src/schema/agent_configs.ts` — `agentConfigsTable` + `DEFAULT_AGENT_CONFIGS` seed
-- `artifacts/reliability-suite/src/components/relii-agent-panel.tsx` — Full panel: orchestrator chat, exchange collapsing, conversation list overlay, agent badge parsing
-
-### API Endpoints
-- `GET /api/anthropic/conversations?projectId=` — list (newest first)
-- `POST /api/anthropic/conversations` — create `{title, projectId, agentType:"orchestrator"}`
-- `GET /api/anthropic/conversations/:id` — get with messages
-- `PATCH /api/anthropic/conversations/:id` — update title
-- `DELETE /api/anthropic/conversations/:id` — delete one
-- `DELETE /api/anthropic/conversations?projectId=` — bulk-clear (all or per project)
-- `GET /api/anthropic/stats` — `{totalConversations, totalMessages, byProject}`
-- `POST /api/anthropic/conversations/:id/messages` — SSE stream (saves user msg → streams Claude → saves assistant msg)
-- `GET /api/agent-configs` — list all specialist configs (auto-seeds defaults if empty)
-- `PUT /api/agent-configs/:type` — update missionText / isActive for discovery|analysis|resolution
-- `POST /api/agent-configs/reset` — reset all to factory defaults
-
-### Integration
-- `import { anthropic } from "@workspace/integrations-anthropic-ai"` — Replit AI proxy, no user API key needed
-- Model: `claude-sonnet-4-6`, max_tokens: 8192
-
-**Key UI improvements (latest)**:
-- **ALT page**: Arrhenius + IPL model selector; Recharts LineChart showing AF-vs-stress curve with test/use reference lines; 90% CI on MTBF; IPL presets (vibration n≈4, voltage n≈9)
-- **Stress-Strength page**: Recharts AreaChart with gradients (amber=stress, emerald=strength), dashed interference reference lines, tooltips, washing machine bearing example
-- **FMEA detail page**: `SodSlider` range-input component with color gradient (green→amber→red) for S/O/D in Add/Edit dialogs; live RPN preview; color-coded S/O/D badges in worksheet table; delete button per row
-- **Maintainability page**: Recharts BarChart (3-tab: Failure Contribution % / MTBF yr / Availability %) + component detail table; 5 washing machine parts pre-loaded
-
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
-
-### `lib/db` (`@workspace/db`)
-
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
-
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
-
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
-
-### `lib/api-spec` (`@workspace/api-spec`)
-
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
-
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
-
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
-
-### `lib/api-zod` (`@workspace/api-zod`)
-
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
-
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+- **PostgreSQL**: Primary database for the application.
+- **Claude (via Replit AI proxy)**: AI model for the ReliAgent orchestrator, document compilation, and specialist agent functions.
+- **pylife**: Python library used by `py-engine` for advanced statistical computations in reliability engineering.
+- **FastAPI**: Python web framework for the `py-engine`.
+- **uvicorn**: ASGI server for running FastAPI.
+- **scipy**: Python library for scientific computing, used in `py-engine` for statistical functions.
+- **numpy**: Python library for numerical operations.
+- **pandas**: Python library for data manipulation.
+- **React**: Frontend library for `reliability-suite`.
+- **Vite**: Build tool for the React frontend.
+- **Wouter**: Routing library for the React frontend.
+- **Recharts**: Charting library for data visualization in the frontend.
+- **Multer**: Node.js middleware for handling multipart/form-data, used for document uploads.

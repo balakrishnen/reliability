@@ -25,6 +25,7 @@ import pylife
 import pylife.materialdata.woehler as woehler
 from pylife.materialdata.woehler import FatigueData, MaxLikeFull, MaxLikeInf, Elementary
 from pylife.strength import FailureProbability
+from scipy.stats import beta as beta_dist
 
 app = FastAPI(title="ReliaSuite Python Engine", version="1.0.0")
 
@@ -346,6 +347,495 @@ def compute_failure_probability(req: FailureProbabilityRequest):
         "strengthStd": req.strength_std,
         "results": results,
         "safetyFactor": round(safety_factor, 4) if safety_factor else None,
+    }
+
+
+# ─── RBD Monte Carlo Simulation ──────────────────────────────────────────────
+#
+# Implements the simulation methodology described in "Mathematical Foundations
+# for Reliability Block Diagrams" (Relyence, 2026):
+#   - Inverse-transform sampling for Weibull / Exponential failure & repair times
+#   - Path-set evaluation of system state at every event time
+#   - Clopper-Pearson binomial confidence bounds on availability
+#   - Steady-state availability, MTBF, MTTR, hazard rate
+#   - Hot / Cold / Warm standby k-out-of-n configurations (perfect switching)
+# ─────────────────────────────────────────────────────────────────────────────
+
+class RbdBlock(BaseModel):
+    id: int
+    name: str
+    blockType: str  # 'component' | 'source' | 'sink'
+    mttf: Optional[float] = None
+    failureRate: Optional[float] = None
+    failureDistribution: Optional[str] = "exponential"  # 'exponential' | 'weibull'
+    weibullBeta: Optional[float] = None
+    weibullEta: Optional[float] = None
+    mttr: Optional[float] = None  # If set, block is repairable
+    repairDistribution: Optional[str] = "exponential"
+    repairBeta: Optional[float] = None
+    repairEta: Optional[float] = None
+    redundancyType: Optional[str] = "none"  # 'none' | 'k-out-of-n' | 'standby'
+    kValue: Optional[int] = None
+    nValue: Optional[int] = None
+    standbyType: Optional[str] = None  # 'hot' | 'cold' | 'warm'
+    standbyFailureRate: Optional[float] = None
+
+
+class RbdConnection(BaseModel):
+    fromBlockId: int
+    toBlockId: int
+
+
+class RbdMonteCarloRequest(BaseModel):
+    blocks: list[RbdBlock]
+    connections: list[RbdConnection]
+    timeHorizon: float = 1000.0
+    numIterations: int = 5000
+    confidenceLevel: float = 0.95
+    numTimePoints: int = 50
+    steadyStateFailures: int = 5  # Burn-in failures to skip per iteration before collecting steady-state cycles
+    seed: Optional[int] = None
+
+
+# ── Distribution sampling (inverse-transform) ─────────────────────────────────
+
+def _block_failure_dist(b: RbdBlock) -> tuple[str, dict]:
+    """Resolve a block's failure distribution to (type, params)."""
+    if b.failureDistribution == "weibull" and b.weibullBeta and b.weibullEta:
+        return "weibull", {"beta": float(b.weibullBeta), "eta": float(b.weibullEta)}
+    if b.mttf and b.mttf > 0:
+        return "exponential", {"rate": 1.0 / float(b.mttf)}
+    if b.failureRate and b.failureRate > 0:
+        return "exponential", {"rate": float(b.failureRate)}
+    return "exponential", {"rate": 1e-12}  # Effectively never fails
+
+
+def _block_repair_dist(b: RbdBlock) -> Optional[tuple[str, dict]]:
+    """Resolve a block's repair distribution. Returns None if non-repairable."""
+    if not b.mttr or b.mttr <= 0:
+        return None
+    if b.repairDistribution == "weibull" and b.repairBeta and b.repairEta:
+        return "weibull", {"beta": float(b.repairBeta), "eta": float(b.repairEta)}
+    return "exponential", {"rate": 1.0 / float(b.mttr)}
+
+
+def _sample_time(dist_type: str, params: dict, rng: np.random.Generator) -> float:
+    """Generate a time via inverse-transform sampling."""
+    u = rng.random()
+    # Avoid u = 0 → log(0)
+    if u <= 0.0:
+        u = 1e-12
+    if dist_type == "exponential":
+        rate = params["rate"]
+        if rate <= 0:
+            return float("inf")
+        return -math.log(u) / rate
+    if dist_type == "weibull":
+        beta_p = params["beta"]
+        eta = params["eta"]
+        if beta_p <= 0 or eta <= 0:
+            return float("inf")
+        return eta * ((-math.log(u)) ** (1.0 / beta_p))
+    return float("inf")
+
+
+def _simulate_simple_block(b: RbdBlock, t_max: float, rng: np.random.Generator) -> list[tuple[float, float]]:
+    """Simulate up/down cycles for a single (non-standby) block.
+    Returns a list of (start, end) tuples — the time periods when the block is UP."""
+    f_type, f_params = _block_failure_dist(b)
+    repair = _block_repair_dist(b)
+    ups: list[tuple[float, float]] = []
+    t = 0.0
+    while t < t_max:
+        ttf = _sample_time(f_type, f_params, rng)
+        end = min(t + ttf, t_max)
+        ups.append((t, end))
+        t = t + ttf
+        if t >= t_max or repair is None:
+            break
+        ttr = _sample_time(repair[0], repair[1], rng)
+        t = t + ttr
+    return ups
+
+
+def _simulate_standby_group(b: RbdBlock, t_max: float, rng: np.random.Generator) -> list[tuple[float, float]]:
+    """Simulate a k-out-of-n standby group with hot/cold/warm semantics.
+    Perfect switching (no delay, no switch failures) — schema fields reserved for future.
+    Returns up periods for the GROUP treated as a single super-block."""
+    n = max(int(b.nValue or 2), 1)
+    k = max(int(b.kValue or 1), 1)
+    standby_type = (b.standbyType or "hot").lower()
+    f_type, f_params = _block_failure_dist(b)
+    repair = _block_repair_dist(b)
+
+    # Standby distribution selection per the article (p. 21–24):
+    #   cold → cannot fail (rate ≈ 0)
+    #   hot  → fails at active rate
+    #   warm → fails at user-specified standbyFailureRate
+    if standby_type == "cold":
+        s_type, s_params = "exponential", {"rate": 1e-12}
+    elif standby_type == "warm":
+        rate = float(b.standbyFailureRate or 0.0)
+        s_type, s_params = "exponential", {"rate": rate if rate > 0 else 1e-12}
+    else:  # hot (default)
+        s_type, s_params = f_type, dict(f_params)
+
+    # Component pool: each entry is {"state", "next_event_t"}
+    # state ∈ {"active", "standby", "failed"}
+    pool: list[dict] = []
+    for i in range(n):
+        if i < k:
+            pool.append({"state": "active", "next": _sample_time(f_type, f_params, rng)})
+        else:
+            pool.append({"state": "standby", "next": _sample_time(s_type, s_params, rng)})
+
+    def active_count() -> int:
+        return sum(1 for c in pool if c["state"] == "active")
+
+    ups: list[tuple[float, float]] = []
+    t = 0.0
+    up_start = 0.0 if active_count() >= k else None
+
+    while t < t_max:
+        # Find next event across all components
+        next_t = float("inf")
+        next_idx = -1
+        for i, c in enumerate(pool):
+            if c["state"] != "failed" or repair is not None:
+                if c["next"] < next_t:
+                    next_t = c["next"]
+                    next_idx = i
+        if next_idx < 0 or next_t >= t_max:
+            break
+        t = next_t
+        c = pool[next_idx]
+
+        if c["state"] == "active":
+            # Active component fails — try to switch in a standby
+            c["state"] = "failed"
+            if repair is not None:
+                c["next"] = t + _sample_time(repair[0], repair[1], rng)
+            standby_idx = next((i for i, x in enumerate(pool) if x["state"] == "standby"), -1)
+            if standby_idx >= 0:
+                # Perfect, instantaneous switch.
+                # For exponential active distribution, the memoryless property means a freshly-switched
+                # standby effectively gets a new active TTF — correct for hot, cold, and warm cases.
+                # The article's age-projection (p. 25) matters only for non-exponential active dists,
+                # which is a future enhancement.
+                pool[standby_idx]["state"] = "active"
+                pool[standby_idx]["next"] = t + _sample_time(f_type, f_params, rng)
+        elif c["state"] == "standby":
+            c["state"] = "failed"
+            if repair is not None:
+                c["next"] = t + _sample_time(repair[0], repair[1], rng)
+        elif c["state"] == "failed" and repair is not None:
+            # Repaired → return to standby (as good as new)
+            c["state"] = "standby"
+            c["next"] = t + _sample_time(s_type, s_params, rng)
+
+        # Re-evaluate group state
+        is_up_now = active_count() >= k
+        if up_start is not None and not is_up_now:
+            ups.append((up_start, t))
+            up_start = None
+        elif up_start is None and is_up_now:
+            up_start = t
+
+    if up_start is not None:
+        ups.append((up_start, t_max))
+    return ups
+
+
+# ── Path-set evaluator ────────────────────────────────────────────────────────
+
+def _find_paths(blocks: list[RbdBlock], connections: list[RbdConnection]) -> list[list[int]]:
+    """Find all source→sink paths via DFS. Returns lists of component-block IDs (excluding source/sink)."""
+    adjacency: dict[int, list[int]] = {b.id: [] for b in blocks}
+    for c in connections:
+        adjacency[c.fromBlockId].append(c.toBlockId)
+
+    sources = [b.id for b in blocks if b.blockType == "source"]
+    sinks = set(b.id for b in blocks if b.blockType == "sink")
+    component_ids = set(b.id for b in blocks if b.blockType not in ("source", "sink"))
+
+    if not sources or not sinks:
+        # No source/sink — treat every component as in series
+        return [list(component_ids)] if component_ids else []
+
+    paths: list[list[int]] = []
+    def dfs(node: int, path: list[int], visited: set[int]):
+        if node in sinks:
+            paths.append([n for n in path if n in component_ids])
+            return
+        for nxt in adjacency.get(node, []):
+            if nxt not in visited:
+                visited.add(nxt)
+                path.append(nxt)
+                dfs(nxt, path, visited)
+                path.pop()
+                visited.remove(nxt)
+
+    for src in sources:
+        dfs(src, [], {src})
+    return paths
+
+
+def _is_system_up(component_states: dict[int, bool], paths: list[list[int]]) -> bool:
+    """System is up if any path has all of its components up."""
+    if not paths:
+        return all(component_states.values())
+    for path in paths:
+        if all(component_states.get(bid, False) for bid in path):
+            return True
+    return False
+
+
+def _state_at_time(ups: list[tuple[float, float]], t: float) -> bool:
+    """Check if a block was up at time t given its up-period list.
+    Inclusive at the endpoint so t == t_max is properly counted."""
+    for s, e in ups:
+        if s <= t <= e:
+            return True
+        if s > t:
+            return False
+    return False
+
+
+def _build_event_times(per_block_ups: dict[int, list[tuple[float, float]]], t_max: float) -> list[float]:
+    """Collect all distinct state-change times (sorted)."""
+    times = {0.0, t_max}
+    for ups in per_block_ups.values():
+        for s, e in ups:
+            times.add(s)
+            times.add(e)
+    return sorted(t for t in times if 0 <= t <= t_max)
+
+
+def _clopper_pearson(x: int, n: int, conf_level: float) -> tuple[float, float]:
+    """Clopper-Pearson binomial confidence bounds (Article p. 13).
+    x = number of successes, n = number of trials."""
+    if n <= 0:
+        return 0.0, 1.0
+    alpha = 1.0 - conf_level
+    if x == 0:
+        lower = 0.0
+    else:
+        lower = float(beta_dist.ppf(alpha / 2, x, n - x + 1))
+    if x == n:
+        upper = 1.0
+    else:
+        upper = float(beta_dist.ppf(1 - alpha / 2, x + 1, n - x))
+    return lower, upper
+
+
+@app.post("/compute/rbd-monte-carlo")
+def compute_rbd_monte_carlo(req: RbdMonteCarloRequest):
+    if not req.blocks:
+        raise HTTPException(status_code=422, detail="At least one block is required")
+    if req.numIterations < 10:
+        raise HTTPException(status_code=422, detail="numIterations must be at least 10")
+    if not (0.5 < req.confidenceLevel < 1.0):
+        raise HTTPException(status_code=422, detail="confidenceLevel must be in (0.5, 1.0)")
+
+    rng = np.random.default_rng(req.seed)
+    component_blocks = [b for b in req.blocks if b.blockType not in ("source", "sink")]
+    paths = _find_paths(req.blocks, req.connections)
+
+    t_max = float(req.timeHorizon)
+    grid = np.linspace(0.0, t_max, req.numTimePoints + 1)[1:]  # skip t=0
+    # Counters for availability
+    sys_up_at_grid = np.zeros(len(grid), dtype=np.int64)
+    # For hazard rate: count cumulative system failures up to each grid point
+    sys_failures_at_grid = np.zeros(len(grid), dtype=np.int64)
+    # For reliability (no-failures-yet): count iterations where system never failed up to t
+    sys_never_failed_at_grid = np.zeros(len(grid), dtype=np.int64)
+    # For steady-state metrics
+    ss_up_durations: list[float] = []
+    ss_down_durations: list[float] = []
+    # Per-block contribution to system failures (for repairable Birnbaum)
+    block_failure_contrib: dict[int, int] = {b.id: 0 for b in component_blocks}
+
+    is_repairable_system = any(b.mttr and b.mttr > 0 for b in component_blocks)
+
+    for _ in range(req.numIterations):
+        # 1. Simulate per-block timelines
+        per_block_ups: dict[int, list[tuple[float, float]]] = {}
+        for b in component_blocks:
+            if b.redundancyType == "standby" and b.standbyType:
+                per_block_ups[b.id] = _simulate_standby_group(b, t_max, rng)
+            else:
+                per_block_ups[b.id] = _simulate_simple_block(b, t_max, rng)
+
+        # 2. Walk all event times to compute system state transitions
+        event_times = _build_event_times(per_block_ups, t_max)
+        sys_failed_first_time: Optional[float] = None
+        prev_sys_state = True  # assume up at t=0
+        # Track up/down cycles for steady-state
+        cycle_starts: list[tuple[float, bool]] = [(0.0, True)]
+        sys_state_at_event: list[tuple[float, bool]] = []
+        sys_failure_count = 0
+        # Track previous system failure time for cycle bookkeeping
+        last_state_change = 0.0
+
+        # Initialize state at t=0+ε
+        state_t0 = {b.id: _state_at_time(per_block_ups[b.id], 0.0) for b in component_blocks}
+        prev_sys_state = _is_system_up(state_t0, paths)
+        sys_state_at_event.append((0.0, prev_sys_state))
+
+        # Track which block caused the most recent system failure (Birnbaum-style)
+        last_failed_block_id: Optional[int] = None
+        cycle_log: list[tuple[float, float, bool]] = []  # (start, end, is_up)
+
+        for t in event_times:
+            states = {b.id: _state_at_time(per_block_ups[b.id], t) for b in component_blocks}
+            sys_now = _is_system_up(states, paths)
+            if sys_now != prev_sys_state:
+                cycle_log.append((last_state_change, t, prev_sys_state))
+                last_state_change = t
+                if not sys_now:
+                    sys_failure_count += 1
+                    if sys_failed_first_time is None:
+                        sys_failed_first_time = t
+                    # Find the block that just went from up→down
+                    for b in component_blocks:
+                        prev_b = _state_at_time(per_block_ups[b.id], max(0.0, t - 1e-9))
+                        cur_b = states[b.id]
+                        if prev_b and not cur_b:
+                            block_failure_contrib[b.id] += 1
+                            last_failed_block_id = b.id
+                            break
+                prev_sys_state = sys_now
+        # Final cycle
+        cycle_log.append((last_state_change, t_max, prev_sys_state))
+
+        # 3. Sample at grid points
+        for gi, gt in enumerate(grid):
+            # System state at gt
+            states = {b.id: _state_at_time(per_block_ups[b.id], float(gt)) for b in component_blocks}
+            if _is_system_up(states, paths):
+                sys_up_at_grid[gi] += 1
+            # Reliability: system never failed up to gt
+            if sys_failed_first_time is None or sys_failed_first_time > gt:
+                sys_never_failed_at_grid[gi] += 1
+            # Cumulative failure count up to gt
+            n_fail = sum(1 for (s, _e, up) in cycle_log if not up and s <= gt)
+            sys_failures_at_grid[gi] += n_fail
+
+        # 4. Steady-state: collect cycles after the Nth failure
+        if is_repairable_system and sys_failure_count > req.steadyStateFailures:
+            # Find the time at which we crossed steadyStateFailures failures
+            failure_idx = 0
+            ss_start = 0.0
+            for s, _e, up in cycle_log:
+                if not up:
+                    failure_idx += 1
+                    if failure_idx == req.steadyStateFailures:
+                        ss_start = _e if False else s  # start collecting from this failure onward
+                        break
+            for s, e, up in cycle_log:
+                if e <= ss_start:
+                    continue
+                duration = e - max(s, ss_start)
+                if duration <= 0:
+                    continue
+                if up:
+                    ss_up_durations.append(duration)
+                else:
+                    ss_down_durations.append(duration)
+
+    # ── Aggregate results ─────────────────────────────────────────────────────
+    n = req.numIterations
+    availability_curve = []
+    reliability_curve = []
+    hazard_curve = []
+
+    for gi, gt in enumerate(grid):
+        x_up = int(sys_up_at_grid[gi])
+        x_alive = int(sys_never_failed_at_grid[gi])
+        a_est = x_up / n
+        a_lo, a_hi = _clopper_pearson(x_up, n, req.confidenceLevel)
+        r_est = x_alive / n
+        r_lo, r_hi = _clopper_pearson(x_alive, n, req.confidenceLevel)
+
+        # Hazard rate via finite difference: h(t) = w(t)/A(t)
+        if gi >= 1 and a_est > 0:
+            dt = float(grid[gi] - grid[gi - 1])
+            dW = (sys_failures_at_grid[gi] - sys_failures_at_grid[gi - 1]) / n
+            w = dW / dt if dt > 0 else 0.0
+            h = w / a_est if a_est > 0 else 0.0
+        else:
+            h = 0.0
+
+        availability_curve.append({
+            "time": round(float(gt), 4),
+            "availability": round(a_est, 6),
+            "availabilityLower": round(a_lo, 6),
+            "availabilityUpper": round(a_hi, 6),
+        })
+        reliability_curve.append({
+            "time": round(float(gt), 4),
+            "reliability": round(r_est, 6),
+            "reliabilityLower": round(r_lo, 6),
+            "reliabilityUpper": round(r_hi, 6),
+        })
+        hazard_curve.append({
+            "time": round(float(gt), 4),
+            "hazard": round(h, 8),
+        })
+
+    # Steady-state metrics from up/down cycle averages (article p. 17-19)
+    ss_avail = None
+    ss_mtbf = None
+    ss_mttr = None
+    if ss_up_durations and ss_down_durations:
+        mean_up = float(np.mean(ss_up_durations))
+        mean_down = float(np.mean(ss_down_durations))
+        ss_mttr = mean_down
+        ss_mtbf = mean_up + mean_down  # Time between consecutive failures
+        if ss_mtbf > 0:
+            ss_avail = (ss_mtbf - ss_mttr) / ss_mtbf
+    # MTTF (non-repairable): trapezoidal integral of reliability curve
+    # np.trapezoid replaces deprecated np.trapz in numpy 2.x
+    _trapz = getattr(np, "trapezoid", None) or getattr(np, "trapz")
+    mttf = float(_trapz([p["reliability"] for p in reliability_curve], [p["time"] for p in reliability_curve]))
+
+    # Importance: rank by per-block contribution to system failures
+    total_contrib = sum(block_failure_contrib.values()) or 1
+    importance = sorted(
+        [
+            {
+                "blockId": bid,
+                "blockName": next((b.name for b in component_blocks if b.id == bid), str(bid)),
+                "failureContribution": cnt,
+                "relativeImportance": round(cnt / total_contrib, 6),
+            }
+            for bid, cnt in block_failure_contrib.items()
+        ],
+        key=lambda x: x["failureContribution"],
+        reverse=True,
+    )
+
+    weakest = importance[0]["blockName"] if importance and importance[0]["failureContribution"] > 0 else None
+
+    return {
+        "method": "monte_carlo",
+        "numIterations": n,
+        "timeHorizon": t_max,
+        "confidenceLevel": req.confidenceLevel,
+        "isRepairable": is_repairable_system,
+        "numPaths": len(paths),
+        "availabilityCurve": availability_curve,
+        "reliabilityCurve": reliability_curve,
+        "hazardCurve": hazard_curve,
+        "systemMttf": round(mttf, 4),
+        "steadyStateAvailability": round(ss_avail, 6) if ss_avail is not None else None,
+        "systemMtbf": round(ss_mtbf, 4) if ss_mtbf is not None else None,
+        "systemMttr": round(ss_mttr, 4) if ss_mttr is not None else None,
+        "importanceRanking": importance,
+        "weakestBlock": weakest,
+        # Final-time summary (most useful single number for repairable systems)
+        "finalAvailability": availability_curve[-1] if availability_curve else None,
+        "finalReliability": reliability_curve[-1] if reliability_curve else None,
     }
 
 

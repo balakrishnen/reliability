@@ -2173,6 +2173,79 @@ function PromptsTab() {
         </Card>
       </div>
 
+      {/* Section 7 — RBD Math Pipeline */}
+      <div>
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-widest mb-3">7 · RBD Math Pipeline</h3>
+        <div className="space-y-2">
+          <PromptSection
+            id="rbd-math-pipeline"
+            label="Reliability Block Diagram — math foundations & solver pipeline"
+            type="static"
+            defaultOpen={false}
+            content={`# RBD Math Pipeline (per Relyence 2026 foundations)
+
+## Two solver paths
+
+ReliaSuite RBD has two complementary engines:
+
+1. **Analytical Compute** (TS, instant)
+   - Series:    Rs(t) = ∏ Ri(t)
+   - Parallel:  Rp(t) = 1 - ∏ (1 - Ri(t))
+   - k-out-of-n: Rk/n = Σ_{i=k..n} C(n,i) · R^i · (1-R)^(n-i)
+   - Block R(t): exponential R = exp(-t/MTTF), Weibull R = exp(-(t/η)^β)
+   - System MTTF: trapezoidal integration of Rs(t) over [0, 10·max_block_MTTF]
+   - Best for: non-repairable systems, quick design exploration.
+
+2. **Monte Carlo** (Python, ~5k iterations)
+   - Inverse-transform sampling: TTF = -MTTF·ln(U) (exp), η·(-ln U)^(1/β) (Weibull)
+   - Repairable blocks: alternating TTF/TTR cycles (TTR ~ exp(MTTR))
+   - Standby: cold (no failure during standby), hot (active rate), warm (custom rate)
+   - Path-set DFS finds all minimal source→sink paths; system up at t iff any path is fully up
+   - Estimators per time point:
+     · Reliability: P[T_first_failure > t]  → R(t) = (#never_failed_by_t)/N
+     · Availability: time-fraction up across all runs
+     · Hazard: h(t) = w(t) / A(t), w(t) from binned failures
+   - **Confidence Bounds (Clopper-Pearson)**: exact binomial via Beta quantiles
+     · Lower = Beta⁻¹(α/2; k, n-k+1)
+     · Upper = Beta⁻¹(1-α/2; k+1, n-k)
+   - Steady-state metrics:
+     · A∞ = mean(A(t)) over the last 25% of horizon
+     · MTBF = total_uptime / num_failures (system-level)
+     · MTTR = total_downtime / num_failures
+
+## When to use which
+
+| Scenario                          | Use Compute | Use Monte Carlo |
+|-----------------------------------|-------------|-----------------|
+| Non-repairable, exponential       | ✓           | optional (CB)   |
+| Non-repairable, Weibull           | ✓           | optional (CB)   |
+| Repairable (any MTTR set)         | ✗           | ✓ required      |
+| Standby redundancy (cold/warm)    | approx      | ✓ exact         |
+| Need confidence bounds            | ✗           | ✓               |
+| A∞, MTBF, MTTR system-level       | ✗           | ✓               |
+
+## Block configuration UI
+
+Each component block exposes:
+- **Failure Model**: distribution (exp/Weibull), MTTF, β, η
+- **Repair Model**: MTTR (blank = non-repairable)
+- **Redundancy**: none / k-out-of-n / standby (k,n + standby type)
+
+## API endpoints
+
+- POST /api/rbd/:id/compute        → analytical (instant)
+- POST /api/rbd/:id/monte-carlo    → proxies to py-engine, ~3-10s for 5000 runs
+  - body: { numIterations, confidenceLevel, numTimePoints }
+
+## References
+
+- Relyence (2026): "Mathematical Foundations for Reliability Block Diagrams" — uploaded to global knowledge base.
+- MIL-HDBK-217F (parts count); IEC 61078 (RBD method).
+`}
+          />
+        </div>
+      </div>
+
       {/* Section 6 — Knowledge Wiki Pipeline */}
       <div>
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-widest mb-3">6 · Knowledge Wiki Pipeline</h3>

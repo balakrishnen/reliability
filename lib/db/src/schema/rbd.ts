@@ -10,6 +10,12 @@ export const rbdDiagramsTable = pgTable("rbd_diagrams", {
   description: text("description"),
   systemReliability: real("system_reliability"),
   systemMttf: real("system_mttf"),
+  systemAvailability: real("system_availability"),
+  systemMtbf: real("system_mtbf"),
+  systemMttr: real("system_mttr"),
+  steadyStateAvailability: real("steady_state_availability"),
+  monteCarloRuns: integer("monte_carlo_runs"),
+  confidenceLevel: real("confidence_level").default(0.95),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -22,9 +28,24 @@ export const rbdBlocksTable = pgTable("rbd_blocks", {
   reliability: real("reliability").notNull().default(0.9),
   failureRate: real("failure_rate"),
   mttf: real("mttf"),
+  // Failure distribution (Weibull/Exponential). For exponential, use beta=1 with eta=mttf
+  failureDistribution: text("failure_distribution").default("exponential"),
+  weibullBeta: real("weibull_beta"),
+  weibullEta: real("weibull_eta"),
+  // Repair distribution — presence of mttr makes the block repairable
+  mttr: real("mttr"),
+  repairDistribution: text("repair_distribution").default("exponential"),
+  repairBeta: real("repair_beta"),
+  repairEta: real("repair_eta"),
+  // Redundancy and k-out-of-n
   redundancyType: text("redundancy_type").default("none"),
   kValue: integer("k_value"),
   nValue: integer("n_value"),
+  // Standby configuration: hot | cold | warm (only meaningful inside k-out-of-n)
+  standbyType: text("standby_type"),
+  standbyFailureRate: real("standby_failure_rate"),
+  switchDelay: real("switch_delay").default(0),
+  switchFailureProb: real("switch_failure_prob").default(0),
   positionX: real("position_x").notNull().default(0),
   positionY: real("position_y").notNull().default(0),
 });

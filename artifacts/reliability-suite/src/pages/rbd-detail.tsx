@@ -32,8 +32,16 @@ interface RbdBlock {
   reliability: number;
   failureRate?: number | null;
   mttf?: number | null;
+  failureDistribution?: string | null;
+  weibullBeta?: number | null;
+  weibullEta?: number | null;
+  mttr?: number | null;
+  repairDistribution?: string | null;
   redundancyType?: string | null;
   kValue?: number | null;
+  nValue?: number | null;
+  standbyType?: string | null;
+  standbyFailureRate?: number | null;
   positionX: number;
   positionY: number;
 }
@@ -46,18 +54,51 @@ interface RbdConnection {
 }
 
 interface ComputeResult {
+  method: "analytical";
   systemReliability: number;
   systemMttf: number;
   systemFailureRate: number;
+  systemAvailability: number;
   reliabilityCurve: { time: number; reliability: number }[];
   importanceRanking: { blockName: string; birnbaumImportance: number }[];
   weakestBlock: string | null;
+  isRepairable?: boolean;
+  suggestMonteCarlo?: boolean;
+}
+
+interface MonteCarloResult {
+  method: "monte_carlo";
+  numIterations: number;
+  timeHorizon: number;
+  confidenceLevel: number;
+  isRepairable: boolean;
+  numPaths: number;
+  availabilityCurve: { time: number; availability: number; availabilityLower: number; availabilityUpper: number }[];
+  reliabilityCurve: { time: number; reliability: number; reliabilityLower: number; reliabilityUpper: number }[];
+  hazardCurve: { time: number; hazard: number }[];
+  systemMttf: number;
+  steadyStateAvailability: number | null;
+  systemMtbf: number | null;
+  systemMttr: number | null;
+  importanceRanking: { blockId: number; blockName: string; failureContribution: number; relativeImportance: number }[];
+  weakestBlock: string | null;
+  finalAvailability: { time: number; availability: number; availabilityLower: number; availabilityUpper: number } | null;
+  finalReliability: { time: number; reliability: number; reliabilityLower: number; reliabilityUpper: number } | null;
 }
 
 type NodeData = {
   label: string;
   reliability: number;
   mttf?: number | null;
+  mttr?: number | null;
+  failureDistribution?: string | null;
+  weibullBeta?: number | null;
+  weibullEta?: number | null;
+  redundancyType?: string | null;
+  kValue?: number | null;
+  nValue?: number | null;
+  standbyType?: string | null;
+  standbyFailureRate?: number | null;
   blockType: string;
   dbId: number;
 };
@@ -85,7 +126,13 @@ function blocksToNodes(blocks: RbdBlock[]): Node<NodeData>[] {
     id: String(b.id),
     type: b.blockType === "source" ? "sourceNode" : b.blockType === "sink" ? "sinkNode" : "componentNode",
     position: { x: b.positionX ?? 100, y: b.positionY ?? 150 },
-    data: { label: b.name, reliability: b.reliability, mttf: b.mttf, blockType: b.blockType, dbId: b.id },
+    data: {
+      label: b.name, reliability: b.reliability, mttf: b.mttf, mttr: b.mttr,
+      failureDistribution: b.failureDistribution, weibullBeta: b.weibullBeta, weibullEta: b.weibullEta,
+      redundancyType: b.redundancyType, kValue: b.kValue, nValue: b.nValue,
+      standbyType: b.standbyType, standbyFailureRate: b.standbyFailureRate,
+      blockType: b.blockType, dbId: b.id,
+    },
     deletable: b.blockType === "component",
     selectable: b.blockType === "component",
   }));
@@ -172,106 +219,267 @@ const nodeTypes: NodeTypes = {
 
 // ─── Properties Panel ─────────────────────────────────────────────────────────
 
+type PanelChanges = Partial<NodeData> & {
+  reliability?: number;
+  mttf?: number | null;
+  mttr?: number | null;
+  failureDistribution?: string | null;
+  weibullBeta?: number | null;
+  weibullEta?: number | null;
+  redundancyType?: string | null;
+  kValue?: number | null;
+  nValue?: number | null;
+  standbyType?: string | null;
+  standbyFailureRate?: number | null;
+};
+
 function PropertiesPanel({
   node,
   onUpdate,
   onDelete,
 }: {
   node: Node<NodeData> | null;
-  onUpdate: (id: string, changes: Partial<NodeData & { reliability: number; mttf?: number | null }>) => void;
+  onUpdate: (id: string, changes: PanelChanges) => void;
   onDelete: (id: string) => void;
 }) {
-  const [localName, setLocalName] = useState("");
-  const [localR, setLocalR] = useState("0.99");
-  const [localMttf, setLocalMttf] = useState("");
+  const [name, setName] = useState("");
+  const [r, setR] = useState("0.99");
+  const [mttf, setMttf] = useState("");
+  const [mttr, setMttr] = useState("");
+  const [failureDist, setFailureDist] = useState("exponential");
+  const [beta, setBeta] = useState("");
+  const [eta, setEta] = useState("");
+  const [redundancy, setRedundancy] = useState("none");
+  const [kVal, setKVal] = useState("");
+  const [nVal, setNVal] = useState("");
+  const [standbyType, setStandbyType] = useState("hot");
+  const [standbyRate, setStandbyRate] = useState("");
 
   useEffect(() => {
     if (node?.data) {
-      setLocalName(String(node.data.label ?? ""));
-      setLocalR(String(node.data.reliability ?? 0.99));
-      setLocalMttf(node.data.mttf ? String(node.data.mttf) : "");
+      const d = node.data;
+      setName(String(d.label ?? ""));
+      setR(String(d.reliability ?? 0.99));
+      setMttf(d.mttf ? String(d.mttf) : "");
+      setMttr(d.mttr ? String(d.mttr) : "");
+      setFailureDist(String(d.failureDistribution ?? "exponential"));
+      setBeta(d.weibullBeta ? String(d.weibullBeta) : "");
+      setEta(d.weibullEta ? String(d.weibullEta) : "");
+      setRedundancy(String(d.redundancyType ?? "none"));
+      setKVal(d.kValue ? String(d.kValue) : "");
+      setNVal(d.nValue ? String(d.nValue) : "");
+      setStandbyType(String(d.standbyType ?? "hot"));
+      setStandbyRate(d.standbyFailureRate ? String(d.standbyFailureRate) : "");
     }
   }, [node?.id]);
 
   if (!node || (node.data as NodeData).blockType !== "component") return null;
 
-  const r = parseFloat(localR) || 0;
-  const color = getReliabilityColor(r);
+  const rNum = parseFloat(r) || 0;
+  const color = getReliabilityColor(rNum);
+  const isStandby = redundancy === "standby";
+  const isKofN = redundancy === "k-out-of-n" || redundancy === "standby";
 
-  const commitName = () => onUpdate(node.id, { label: localName });
   const commitR = () => {
-    const v = Math.max(0, Math.min(1, parseFloat(localR) || 0));
-    setLocalR(String(v));
+    const v = Math.max(0, Math.min(1, parseFloat(r) || 0));
+    setR(String(v));
     onUpdate(node.id, { reliability: v });
   };
-  const commitMttf = () => {
-    const v = localMttf.trim() ? parseFloat(localMttf) || null : null;
-    onUpdate(node.id, { mttf: v });
-  };
+  const numOrNull = (s: string) => (s.trim() ? (parseFloat(s) || null) : null);
+  const intOrNull = (s: string) => (s.trim() ? (parseInt(s) || null) : null);
+
+  const inputBase = "w-full text-xs px-2 py-1.5 rounded-md border border-border bg-muted/30 font-mono focus:outline-none focus:ring-1 focus:ring-blue-500";
+  const labelBase = "text-[10px] text-muted-foreground font-mono uppercase tracking-wider";
+  const sectionLabel = "text-[10px] font-semibold uppercase tracking-widest text-blue-500 border-b border-blue-500/20 pb-1 mb-2";
 
   return (
-    <div className="absolute top-4 right-4 z-10 w-64 rounded-xl border border-border bg-card/95 backdrop-blur shadow-xl p-4 space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="absolute top-4 right-4 z-10 w-72 rounded-xl border border-border bg-card/95 backdrop-blur shadow-xl flex flex-col" style={{ maxHeight: "calc(100% - 2rem)" }}>
+      <div className="flex items-center justify-between p-3 border-b border-border">
         <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Block Properties</p>
         <button onClick={() => onDelete(node.id)} className="p-1 rounded text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-colors" title="Delete block">
           <Trash2 className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      <div className="space-y-1.5">
-        <label className="text-[11px] text-muted-foreground font-mono">Name</label>
-        <input
-          className="w-full text-sm px-2 py-1.5 rounded-md border border-border bg-muted/30 font-mono focus:outline-none focus:ring-1 focus:ring-blue-500"
-          value={localName}
-          onChange={e => setLocalName(e.target.value)}
-          onBlur={commitName}
-          onKeyDown={e => e.key === "Enter" && commitName()}
-        />
-      </div>
-
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <label className="text-[11px] text-muted-foreground font-mono">Reliability (0 → 1)</label>
-          <span className="text-[11px] font-mono font-semibold" style={{ color }}>{(r * 100).toFixed(2)}%</span>
+      <div className="overflow-y-auto p-3 space-y-3">
+        {/* Identity */}
+        <div className="space-y-1.5">
+          <label className={labelBase}>Name</label>
+          <input
+            className={inputBase}
+            value={name}
+            onChange={e => setName(e.target.value)}
+            onBlur={() => onUpdate(node.id, { label: name })}
+            onKeyDown={e => e.key === "Enter" && onUpdate(node.id, { label: name })}
+          />
         </div>
-        <input
-          type="range" min={0} max={1} step={0.001}
-          className="w-full accent-blue-500"
-          value={localR}
-          onChange={e => { setLocalR(e.target.value); onUpdate(node.id, { reliability: parseFloat(e.target.value) }); }}
-          onMouseUp={commitR}
-        />
-        <input
-          className="w-full text-xs px-2 py-1 rounded border border-border bg-muted/30 font-mono focus:outline-none focus:ring-1 focus:ring-blue-500"
-          value={localR}
-          onChange={e => setLocalR(e.target.value)}
-          onBlur={commitR}
-          onKeyDown={e => e.key === "Enter" && commitR()}
-        />
-        <div className="flex items-center gap-1.5">
-          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
-          <span className="text-[10px] font-mono text-muted-foreground">
-            {r >= 0.99 ? "Excellent" : r >= 0.95 ? "Good" : r >= 0.90 ? "Marginal" : "Poor"}
-          </span>
+
+        {/* Reliability slider — point estimate */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <label className={labelBase}>Reliability R</label>
+            <span className="text-[11px] font-mono font-semibold" style={{ color }}>{(rNum * 100).toFixed(2)}%</span>
+          </div>
+          <input
+            type="range" min={0} max={1} step={0.001} className="w-full accent-blue-500"
+            value={r}
+            onChange={e => { setR(e.target.value); onUpdate(node.id, { reliability: parseFloat(e.target.value) }); }}
+            onMouseUp={commitR}
+          />
+          <input className={inputBase} value={r} onChange={e => setR(e.target.value)} onBlur={commitR} onKeyDown={e => e.key === "Enter" && commitR()} />
         </div>
-      </div>
 
-      <div className="space-y-1.5">
-        <label className="text-[11px] text-muted-foreground font-mono">MTTF (hours, optional)</label>
-        <input
-          type="number" min={0}
-          className="w-full text-sm px-2 py-1.5 rounded-md border border-border bg-muted/30 font-mono focus:outline-none focus:ring-1 focus:ring-blue-500"
-          value={localMttf}
-          onChange={e => setLocalMttf(e.target.value)}
-          onBlur={commitMttf}
-          onKeyDown={e => e.key === "Enter" && commitMttf()}
-          placeholder="e.g. 50000"
-        />
-      </div>
+        {/* Failure model */}
+        <div>
+          <p className={sectionLabel}>Failure Model</p>
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label className={labelBase}>Distribution</label>
+                <select
+                  className={inputBase}
+                  value={failureDist}
+                  onChange={e => { setFailureDist(e.target.value); onUpdate(node.id, { failureDistribution: e.target.value }); }}
+                >
+                  <option value="exponential">Exponential</option>
+                  <option value="weibull">Weibull</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className={labelBase}>MTTF (h)</label>
+                <input
+                  className={inputBase}
+                  value={mttf}
+                  onChange={e => setMttf(e.target.value)}
+                  onBlur={() => onUpdate(node.id, { mttf: numOrNull(mttf) })}
+                  placeholder="e.g. 50000"
+                />
+              </div>
+            </div>
+            {failureDist === "weibull" && (
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className={labelBase}>β (shape)</label>
+                  <input
+                    className={inputBase}
+                    value={beta}
+                    onChange={e => setBeta(e.target.value)}
+                    onBlur={() => onUpdate(node.id, { weibullBeta: numOrNull(beta) })}
+                    placeholder="e.g. 2.5"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className={labelBase}>η (scale, h)</label>
+                  <input
+                    className={inputBase}
+                    value={eta}
+                    onChange={e => setEta(e.target.value)}
+                    onBlur={() => onUpdate(node.id, { weibullEta: numOrNull(eta) })}
+                    placeholder="e.g. 60000"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
 
-      <p className="text-[10px] text-muted-foreground/60 font-mono leading-relaxed">
-        Tip: Draw connections by dragging from the right handle of one block to the left handle of another.
-      </p>
+        {/* Repair model — presence of MTTR makes block repairable */}
+        <div>
+          <p className={sectionLabel}>Repair Model</p>
+          <div className="space-y-1">
+            <label className={labelBase}>MTTR (h, blank = non-repairable)</label>
+            <input
+              className={inputBase}
+              value={mttr}
+              onChange={e => setMttr(e.target.value)}
+              onBlur={() => onUpdate(node.id, { mttr: numOrNull(mttr) })}
+              placeholder="e.g. 8"
+            />
+            {mttr.trim() && (
+              <p className="text-[9px] font-mono text-emerald-500 mt-1">
+                Repairable → run Monte Carlo for availability
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Redundancy */}
+        <div>
+          <p className={sectionLabel}>Redundancy</p>
+          <div className="space-y-2">
+            <div className="space-y-1">
+              <label className={labelBase}>Configuration</label>
+              <select
+                className={inputBase}
+                value={redundancy}
+                onChange={e => { setRedundancy(e.target.value); onUpdate(node.id, { redundancyType: e.target.value }); }}
+              >
+                <option value="none">None (single)</option>
+                <option value="k-out-of-n">k-out-of-n (active)</option>
+                <option value="standby">k-out-of-n with standby</option>
+              </select>
+            </div>
+            {isKofN && (
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className={labelBase}>k (required)</label>
+                  <input
+                    type="number" min={1}
+                    className={inputBase}
+                    value={kVal}
+                    onChange={e => setKVal(e.target.value)}
+                    onBlur={() => onUpdate(node.id, { kValue: intOrNull(kVal) })}
+                    placeholder="e.g. 2"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className={labelBase}>n (total)</label>
+                  <input
+                    type="number" min={1}
+                    className={inputBase}
+                    value={nVal}
+                    onChange={e => setNVal(e.target.value)}
+                    onBlur={() => onUpdate(node.id, { nValue: intOrNull(nVal) })}
+                    placeholder="e.g. 3"
+                  />
+                </div>
+              </div>
+            )}
+            {isStandby && (
+              <>
+                <div className="space-y-1">
+                  <label className={labelBase}>Standby Type</label>
+                  <select
+                    className={inputBase}
+                    value={standbyType}
+                    onChange={e => { setStandbyType(e.target.value); onUpdate(node.id, { standbyType: e.target.value }); }}
+                  >
+                    <option value="hot">Hot (fails at active rate)</option>
+                    <option value="cold">Cold (cannot fail in standby)</option>
+                    <option value="warm">Warm (custom standby rate)</option>
+                  </select>
+                </div>
+                {standbyType === "warm" && (
+                  <div className="space-y-1">
+                    <label className={labelBase}>Standby Failure Rate (1/h)</label>
+                    <input
+                      className={inputBase}
+                      value={standbyRate}
+                      onChange={e => setStandbyRate(e.target.value)}
+                      onBlur={() => onUpdate(node.id, { standbyFailureRate: numOrNull(standbyRate) })}
+                      placeholder="e.g. 1e-6"
+                    />
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        <p className="text-[10px] text-muted-foreground/60 font-mono leading-relaxed pt-1 border-t border-border">
+          Drag handles between blocks to connect. Adding MTTR enables repairable-system Monte Carlo.
+        </p>
+      </div>
     </div>
   );
 }
@@ -295,6 +503,8 @@ function RbdFlowEditor({
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [results, setResults] = useState<ComputeResult | null>(null);
   const [computing, setComputing] = useState(false);
+  const [mcResults, setMcResults] = useState<MonteCarloResult | null>(null);
+  const [mcRunning, setMcRunning] = useState(false);
   const dragSaveRef = useRef<ReturnType<typeof setTimeout>>();
   const initialized = useRef(false);
 
@@ -463,15 +673,22 @@ function RbdFlowEditor({
 
   // ── Update block properties ───────────────────────────────────────────────
 
-  const handleUpdateBlock = useCallback(async (nodeId: string, changes: Partial<NodeData & { mttf?: number | null }>) => {
+  const handleUpdateBlock = useCallback(async (nodeId: string, changes: PanelChanges) => {
     setNodes(prev => prev.map(n => n.id === nodeId
       ? { ...n, data: { ...n.data, ...changes } as NodeData }
       : n
     ));
     const payload: Record<string, unknown> = {};
     if (changes.label !== undefined) payload.name = changes.label;
-    if (changes.reliability !== undefined) payload.reliability = changes.reliability;
-    if (changes.mttf !== undefined) payload.mttf = changes.mttf;
+    const passthrough: (keyof PanelChanges)[] = [
+      "reliability", "mttf", "mttr",
+      "failureDistribution", "weibullBeta", "weibullEta",
+      "redundancyType", "kValue", "nValue",
+      "standbyType", "standbyFailureRate",
+    ];
+    for (const k of passthrough) {
+      if (changes[k] !== undefined) payload[k] = changes[k];
+    }
     if (Object.keys(payload).length > 0) {
       fetch(`${API_BASE}/rbd/${diagramId}/blocks/${nodeId}`, {
         method: "PATCH",
@@ -500,6 +717,7 @@ function RbdFlowEditor({
 
   const handleCompute = useCallback(async () => {
     setComputing(true);
+    setMcResults(null);
     try {
       const res = await fetch(`${API_BASE}/rbd/${diagramId}/compute`, { method: "POST" });
       const data: ComputeResult = await res.json();
@@ -511,29 +729,85 @@ function RbdFlowEditor({
     }
   }, [diagramId]);
 
+  const handleMonteCarlo = useCallback(async () => {
+    setMcRunning(true);
+    try {
+      const res = await fetch(`${API_BASE}/rbd/${diagramId}/monte-carlo`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ numIterations: 5000, confidenceLevel: 0.95, numTimePoints: 50 }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        console.error("Monte Carlo failed:", err);
+        return;
+      }
+      const data: MonteCarloResult = await res.json();
+      setMcResults(data);
+    } catch (e) {
+      console.error("Monte Carlo failed:", e);
+    } finally {
+      setMcRunning(false);
+    }
+  }, [diagramId]);
+
   const blockCount = nodes.filter(n => n.data.blockType === "component").length;
-  const sysR = results?.systemReliability;
-  const sysMttf = results?.systemMttf;
+  // MC results take precedence when present
+  const sysR = mcResults?.finalReliability?.reliability ?? results?.systemReliability;
+  const sysMttf = mcResults?.systemMttf ?? results?.systemMttf;
+  const sysAvail = mcResults?.finalAvailability?.availability ?? results?.systemAvailability;
+  const isRepairable = mcResults?.isRepairable ?? results?.isRepairable;
 
   return (
     <div className="flex flex-col gap-6 pb-20">
       {/* KPI bar */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-4">
-          <p className="text-xs text-muted-foreground font-mono mb-1">System Reliability</p>
+          <p className="text-xs text-muted-foreground font-mono mb-1">
+            System Reliability {mcResults ? <span className="text-[9px] text-emerald-500 ml-1">MC</span> : null}
+          </p>
           <p className={cn("text-2xl font-bold tabular-nums", sysR != null ? (sysR >= 0.99 ? "text-emerald-500" : sysR >= 0.95 ? "text-cyan-500" : sysR >= 0.90 ? "text-amber-500" : "text-red-500") : "text-muted-foreground/50")}>
             {sysR != null ? `${(sysR * 100).toFixed(3)}%` : "—"}
           </p>
+          {mcResults?.finalReliability && (
+            <p className="text-[10px] font-mono text-muted-foreground mt-1">
+              CB [{(mcResults.finalReliability.reliabilityLower * 100).toFixed(2)}%, {(mcResults.finalReliability.reliabilityUpper * 100).toFixed(2)}%]
+            </p>
+          )}
+        </Card>
+        <Card className="p-4">
+          <p className="text-xs text-muted-foreground font-mono mb-1">
+            {isRepairable ? "Availability A(t)" : "Availability"}
+            {mcResults ? <span className="text-[9px] text-emerald-500 ml-1">MC</span> : null}
+          </p>
+          <p className="text-2xl font-bold tabular-nums text-sky-500">
+            {sysAvail != null ? `${(sysAvail * 100).toFixed(3)}%` : "—"}
+          </p>
+          {mcResults?.steadyStateAvailability != null && (
+            <p className="text-[10px] font-mono text-emerald-500 mt-1">
+              A∞ = {(mcResults.steadyStateAvailability * 100).toFixed(3)}%
+            </p>
+          )}
         </Card>
         <Card className="p-4">
           <p className="text-xs text-muted-foreground font-mono mb-1">System MTTF</p>
           <p className="text-2xl font-bold tabular-nums text-blue-500">
             {sysMttf != null ? `${sysMttf.toLocaleString(undefined, { maximumFractionDigits: 0 })} h` : "—"}
           </p>
+          {mcResults?.systemMtbf != null && (
+            <p className="text-[10px] font-mono text-muted-foreground mt-1">
+              MTBF = {mcResults.systemMtbf.toFixed(0)}h · MTTR = {mcResults.systemMttr?.toFixed(1)}h
+            </p>
+          )}
         </Card>
         <Card className="p-4">
           <p className="text-xs text-muted-foreground font-mono mb-1">Component Blocks</p>
           <p className="text-2xl font-bold tabular-nums">{blockCount}</p>
+          {mcResults && (
+            <p className="text-[10px] font-mono text-muted-foreground mt-1">
+              {mcResults.numIterations.toLocaleString()} runs · {mcResults.numPaths} paths
+            </p>
+          )}
         </Card>
       </div>
 
@@ -587,17 +861,33 @@ function RbdFlowEditor({
               </button>
               <button
                 onClick={handleCompute}
-                disabled={computing}
+                disabled={computing || mcRunning}
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow transition-colors",
-                  computing
+                  computing || mcRunning
                     ? "bg-muted text-muted-foreground cursor-not-allowed"
                     : "bg-emerald-600 hover:bg-emerald-700 text-white"
                 )}
+                title="Analytical reliability — fast, exact for non-repairable systems"
               >
                 {computing
                   ? <><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Computing…</>
                   : <><Calculator className="w-3.5 h-3.5" /> Compute</>}
+              </button>
+              <button
+                onClick={handleMonteCarlo}
+                disabled={computing || mcRunning}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow transition-colors",
+                  computing || mcRunning
+                    ? "bg-muted text-muted-foreground cursor-not-allowed"
+                    : "bg-sky-600 hover:bg-sky-700 text-white"
+                )}
+                title="Monte Carlo — required for repairable systems, gives availability A(t), MTBF, A∞ with confidence bounds"
+              >
+                {mcRunning
+                  ? <><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Simulating…</>
+                  : <><Zap className="w-3.5 h-3.5" /> Run Monte Carlo</>}
               </button>
             </div>
           </Panel>
@@ -619,19 +909,60 @@ function RbdFlowEditor({
         />
       </div>
 
-      {/* Results */}
-      {results && (
+      {/* Monte Carlo: Availability + Hazard charts */}
+      {mcResults && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* R(t) Curve */}
           <Card className="p-4">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">System Reliability R(t)</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">
+              Availability A(t) <span className="text-emerald-500 ml-1">· {(mcResults.confidenceLevel * 100).toFixed(0)}% Clopper-Pearson CB</span>
+            </p>
             <ResponsiveContainer width="100%" height={220}>
-              <LineChart data={results.reliabilityCurve} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+              <LineChart data={mcResults.availabilityCurve} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis dataKey="time" tick={AXIS_STYLE} label={{ value: "Time (h)", position: "insideBottom", offset: -3, style: AXIS_STYLE }} />
                 <YAxis domain={[0, 1]} tick={AXIS_STYLE} tickFormatter={v => `${(v * 100).toFixed(0)}%`} />
-                <RechartsTooltip contentStyle={TOOLTIP_STYLE} formatter={(v: number) => [`${(v * 100).toFixed(2)}%`, "R(t)"]} />
-                <Line type="monotone" dataKey="reliability" stroke="#3b82f6" strokeWidth={2} dot={false} />
+                <RechartsTooltip contentStyle={TOOLTIP_STYLE} formatter={(v: number) => `${(v * 100).toFixed(3)}%`} />
+                <Line type="monotone" dataKey="availabilityUpper" stroke="#06b6d4" strokeWidth={1} strokeDasharray="3 3" dot={false} name="Upper CB" />
+                <Line type="monotone" dataKey="availability" stroke="#0ea5e9" strokeWidth={2} dot={false} name="A(t)" />
+                <Line type="monotone" dataKey="availabilityLower" stroke="#06b6d4" strokeWidth={1} strokeDasharray="3 3" dot={false} name="Lower CB" />
+              </LineChart>
+            </ResponsiveContainer>
+          </Card>
+          <Card className="p-4">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">Hazard Rate h(t)</p>
+            <ResponsiveContainer width="100%" height={220}>
+              <LineChart data={mcResults.hazardCurve} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis dataKey="time" tick={AXIS_STYLE} label={{ value: "Time (h)", position: "insideBottom", offset: -3, style: AXIS_STYLE }} />
+                <YAxis tick={AXIS_STYLE} tickFormatter={v => v.toExponential(1)} />
+                <RechartsTooltip contentStyle={TOOLTIP_STYLE} formatter={(v: number) => v.toExponential(3)} />
+                <Line type="monotone" dataKey="hazard" stroke="#f59e0b" strokeWidth={2} dot={false} name="h(t)" />
+              </LineChart>
+            </ResponsiveContainer>
+            <p className="text-[10px] font-mono text-muted-foreground mt-2">
+              h(t) = w(t) / A(t). Increasing → wear-out; flat → constant rate (exponential); decreasing → infant mortality.
+            </p>
+          </Card>
+        </div>
+      )}
+
+      {/* Results */}
+      {(results || mcResults) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* R(t) Curve */}
+          <Card className="p-4">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">
+              System Reliability R(t) {mcResults && <span className="text-emerald-500 ml-1">· Monte Carlo</span>}
+            </p>
+            <ResponsiveContainer width="100%" height={220}>
+              <LineChart data={mcResults?.reliabilityCurve ?? results.reliabilityCurve} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis dataKey="time" tick={AXIS_STYLE} label={{ value: "Time (h)", position: "insideBottom", offset: -3, style: AXIS_STYLE }} />
+                <YAxis domain={[0, 1]} tick={AXIS_STYLE} tickFormatter={v => `${(v * 100).toFixed(0)}%`} />
+                <RechartsTooltip contentStyle={TOOLTIP_STYLE} formatter={(v: number) => `${(v * 100).toFixed(2)}%`} />
+                {mcResults && <Line type="monotone" dataKey="reliabilityUpper" stroke="#60a5fa" strokeWidth={1} strokeDasharray="3 3" dot={false} name="Upper CB" />}
+                <Line type="monotone" dataKey="reliability" stroke="#3b82f6" strokeWidth={2} dot={false} name="R(t)" />
+                {mcResults && <Line type="monotone" dataKey="reliabilityLower" stroke="#60a5fa" strokeWidth={1} strokeDasharray="3 3" dot={false} name="Lower CB" />}
               </LineChart>
             </ResponsiveContainer>
           </Card>
