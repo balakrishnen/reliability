@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRoute, Link } from "wouter";
-import { ArrowLeft, Printer, FileText, AlertTriangle, GitMerge, ShieldAlert, LineChart as LineChartIcon, Activity, Layers, Loader2 } from "lucide-react";
+import { ArrowLeft, Printer, FileText, AlertTriangle, GitMerge, ShieldAlert, LineChart as LineChartIcon, Activity, Layers, Loader2, Target, Wrench, FlaskConical, CheckCircle2, Circle, MinusCircle } from "lucide-react";
 import { Layout } from "@/components/layout";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -148,25 +148,37 @@ function CoverPage({ project, counts }: { project: Project; counts: { life: numb
         </div>
       </div>
       <div>
-        <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-3">Report Contents</p>
-        <div className="grid grid-cols-2 gap-3">
-          {[
-            { label: "Life Data Analyses", count: counts.life, icon: LineChartIcon, color: "text-cyan-600" },
-            { label: "Reliability Block Diagrams", count: counts.rbd, icon: GitMerge, color: "text-blue-600" },
-            { label: "FMEA Studies", count: counts.fmea, icon: ShieldAlert, color: "text-amber-600" },
-            { label: "FRACAS Reports", count: counts.fracas, icon: AlertTriangle, color: "text-emerald-600" },
-          ].map(s => (
-            <div key={s.label} className="flex items-center gap-3 rounded-lg border border-border p-3 report-card">
-              <s.icon className={cn("w-5 h-5", s.color)} />
-              <div>
-                <p className="text-xs font-mono text-muted-foreground">{s.label}</p>
-                <p className="text-lg font-bold tabular-nums">{s.count}</p>
+        <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-3">Lifecycle Phase Coverage</p>
+        <div className="space-y-2">
+          {PHASES.map(p => {
+            const c = p.id === "planning" ? counts.rbd : p.id === "design" ? counts.fmea : p.id === "verification" ? counts.life : p.id === "field" ? counts.fracas : 0;
+            const done = c > 0;
+            const Icon = p.icon;
+            return (
+              <div key={p.id} className={cn("flex items-center gap-3 rounded-md border p-2.5 report-card", done ? p.accentBorder : "border-border")}>
+                <div className={cn("w-7 h-7 rounded-md flex items-center justify-center font-bold text-sm tabular-nums shrink-0", done ? p.accentClass : "bg-muted/50", done ? p.accentText : "text-muted-foreground")}>
+                  {p.num}
+                </div>
+                <Icon className={cn("w-4 h-4 shrink-0", done ? p.accentText : "text-muted-foreground/60")} />
+                <div className="flex-1 min-w-0">
+                  <p className={cn("text-sm font-semibold", done ? "" : "text-muted-foreground")}>{p.label}</p>
+                  <p className="text-[10px] font-mono text-muted-foreground">{p.sublabel}</p>
+                </div>
+                <div className="text-right shrink-0">
+                  {done ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-mono text-emerald-700 dark:text-emerald-400">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> {c} {c === 1 ? "artifact" : "artifacts"}
+                    </span>
+                  ) : (
+                    <span className="text-xs font-mono text-muted-foreground/60">— pending</span>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
-        <p className="mt-10 text-[10px] font-mono text-muted-foreground/70 leading-relaxed">
-          Generated {format(new Date(), "MMM d, yyyy 'at' HH:mm")} · This report consolidates all reliability engineering artifacts associated with the project. All metrics are computed from the underlying analyses; charts reflect parameter values at report-generation time.
+        <p className="mt-8 text-[10px] font-mono text-muted-foreground/70 leading-relaxed">
+          Generated {format(new Date(), "MMM d, yyyy 'at' HH:mm")} · This report walks through each Design-for-Reliability lifecycle phase and consolidates all work captured in that phase. Metrics are computed from the underlying analyses; charts reflect parameter values at report-generation time.
         </p>
       </div>
     </div>
@@ -245,30 +257,22 @@ function ExecutiveSummary({ project, life, rbds, fmeas, fracas }: { project: Pro
       )}
 
       <p className="text-xs text-muted-foreground italic">
-        Project "{project.name}" comprises {life.length + rbds.length + fmeas.length + fracas.length} reliability artifacts across the four DfR phases. Refer to subsequent sections for detailed analysis, parameter values, and reliability/availability charts.
+        Project "{project.name}" comprises {life.length + rbds.length + fmeas.length + fracas.length} reliability artifacts across the five Design-for-Reliability lifecycle phases. The following sections walk through each phase and the work captured in it.
       </p>
     </section>
   );
 }
 
-function LifeDataSection({ analyses }: { analyses: LifeData[] }) {
-  if (analyses.length === 0) return null;
-  return (
-    <section className="print-page space-y-6 pt-6">
-      <div>
-        <p className="text-xs font-mono uppercase tracking-widest text-blue-600 report-section-header">Section 2</p>
-        <h2 className="text-3xl font-bold mt-1">Life Data Analyses</h2>
-        <p className="text-sm text-muted-foreground mt-1">Distribution fitting, parameter estimation, and reliability projections.</p>
-      </div>
+// ─── Per-artifact card renderers ──────────────────────────────────────────────
 
-      {analyses.map(ld => {
-        const curve = buildReliabilityCurve(ld);
-        const params = ld.distributionType === "weibull" ? `β=${ld.beta?.toFixed(3) ?? "—"} · η=${ld.eta?.toFixed(0) ?? "—"} h`
-          : ld.distributionType === "exponential" ? `λ=${ld.lambda?.toExponential(3) ?? "—"} 1/h`
-          : ld.distributionType === "lognormal" ? `μ=${ld.mu?.toFixed(3) ?? "—"} · σ=${ld.sigma?.toFixed(3) ?? "—"}`
-          : "—";
-        return (
-          <Card key={ld.id} className="p-5 report-card avoid-break">
+function LifeDataCard({ ld }: { ld: LifeData }) {
+  const curve = buildReliabilityCurve(ld);
+  const params = ld.distributionType === "weibull" ? `β=${ld.beta?.toFixed(3) ?? "—"} · η=${ld.eta?.toFixed(0) ?? "—"} h`
+    : ld.distributionType === "exponential" ? `λ=${ld.lambda?.toExponential(3) ?? "—"} 1/h`
+    : ld.distributionType === "lognormal" ? `μ=${ld.mu?.toFixed(3) ?? "—"} · σ=${ld.sigma?.toFixed(3) ?? "—"}`
+    : "—";
+  return (
+    <Card className="p-5 report-card avoid-break">
             <div className="flex items-start justify-between mb-3">
               <div>
                 <h3 className="text-lg font-bold">{ld.name}</h3>
@@ -313,24 +317,12 @@ function LifeDataSection({ analyses }: { analyses: LifeData[] }) {
               </div>
             </div>
           </Card>
-        );
-      })}
-    </section>
   );
 }
 
-function RbdSection({ rbds }: { rbds: Rbd[] }) {
-  if (rbds.length === 0) return null;
+function RbdCard({ rbd }: { rbd: Rbd }) {
   return (
-    <section className="print-page space-y-6 pt-6">
-      <div>
-        <p className="text-xs font-mono uppercase tracking-widest text-blue-600 report-section-header">Section 3</p>
-        <h2 className="text-3xl font-bold mt-1">Reliability Block Diagrams</h2>
-        <p className="text-sm text-muted-foreground mt-1">System-level reliability and availability from block-level models.</p>
-      </div>
-
-      {rbds.map(rbd => (
-        <Card key={rbd.id} className="p-5 report-card report-card-flowing">
+        <Card className="p-5 report-card report-card-flowing">
           <div className="flex items-start justify-between mb-3">
             <div>
               <h3 className="text-lg font-bold">{rbd.name}</h3>
@@ -388,32 +380,20 @@ function RbdSection({ rbds }: { rbds: Rbd[] }) {
             </div>
           )}
         </Card>
-      ))}
-    </section>
   );
 }
 
-function FmeaSection({ fmeas }: { fmeas: Fmea[] }) {
-  if (fmeas.length === 0) return null;
+function FmeaCard({ study }: { study: Fmea }) {
+  const fms = (study.failureModes ?? []).slice().sort((a, b) => b.rpn - a.rpn);
+  // Use the same threshold as Executive Summary: RPN ≥ 100 is "high"
+  const localHighRpn = fms.filter(fm => fm.rpn >= 100).length;
+  const rpnChartData = fms.slice(0, 8).map(fm => ({
+    name: `${fm.component.slice(0, 14)}…`,
+    rpn: fm.rpn,
+    fill: fm.rpn >= 200 ? "#dc2626" : fm.rpn >= 100 ? "#f59e0b" : "#10b981",
+  }));
   return (
-    <section className="print-page space-y-6 pt-6">
-      <div>
-        <p className="text-xs font-mono uppercase tracking-widest text-blue-600 report-section-header">Section 4</p>
-        <h2 className="text-3xl font-bold mt-1">FMEA Studies</h2>
-        <p className="text-sm text-muted-foreground mt-1">Failure modes ranked by Risk Priority Number (RPN = S × O × D).</p>
-      </div>
-
-      {fmeas.map(study => {
-        const fms = (study.failureModes ?? []).slice().sort((a, b) => b.rpn - a.rpn);
-        // Use the same threshold as Executive Summary: RPN ≥ 100 is "high"
-        const localHighRpn = fms.filter(fm => fm.rpn >= 100).length;
-        const rpnChartData = fms.slice(0, 8).map(fm => ({
-          name: `${fm.component.slice(0, 14)}…`,
-          rpn: fm.rpn,
-          fill: fm.rpn >= 200 ? "#dc2626" : fm.rpn >= 100 ? "#f59e0b" : "#10b981",
-        }));
-        return (
-          <Card key={study.id} className="p-5 report-card report-card-flowing">
+          <Card className="p-5 report-card report-card-flowing">
             <div className="flex items-start justify-between mb-3">
               <div>
                 <h3 className="text-lg font-bold">{study.name}</h3>
@@ -474,35 +454,12 @@ function FmeaSection({ fmeas }: { fmeas: Fmea[] }) {
               <p className="text-xs text-muted-foreground italic">No failure modes captured for this study.</p>
             )}
           </Card>
-        );
-      })}
-    </section>
   );
 }
 
-function FracasSection({ reports }: { reports: Fracas[] }) {
-  if (reports.length === 0) return null;
-  const grouped = {
-    critical: reports.filter(r => r.severity === "critical"),
-    high: reports.filter(r => r.severity === "high"),
-    medium: reports.filter(r => r.severity === "medium"),
-    low: reports.filter(r => r.severity === "low"),
-  };
+function FracasCard({ r }: { r: Fracas }) {
   return (
-    <section className="print-page space-y-6 pt-6">
-      <div>
-        <p className="text-xs font-mono uppercase tracking-widest text-blue-600 report-section-header">Section 5</p>
-        <h2 className="text-3xl font-bold mt-1">FRACAS — Failure Reports</h2>
-        <p className="text-sm text-muted-foreground mt-1">Field failure incidents, root causes, and corrective actions.</p>
-      </div>
-
-      {Object.entries(grouped).map(([sev, list]) => list.length > 0 && (
-        <div key={sev} className="space-y-3">
-          <h3 className="text-sm font-bold uppercase tracking-widest" style={{ color: SEVERITY_COLORS[sev] }}>
-            {sev} severity ({list.length})
-          </h3>
-          {list.map(r => (
-            <Card key={r.id} className="p-4 report-card avoid-break">
+            <Card className="p-4 report-card avoid-break">
               <div className="flex items-start justify-between mb-2">
                 <div className="flex items-center gap-2">
                   <span className="font-mono font-bold text-sm">{r.reportNumber}</span>
@@ -521,9 +478,122 @@ function FracasSection({ reports }: { reports: Fracas[] }) {
               {r.rootCause && <p className="text-xs"><span className="font-mono font-semibold">Root cause:</span> {r.rootCause}</p>}
               {r.correctiveAction && <p className="text-xs mt-1"><span className="font-mono font-semibold">Action:</span> {r.correctiveAction}</p>}
             </Card>
-          ))}
+  );
+}
+
+// ─── Phase organization ───────────────────────────────────────────────────────
+
+type PhaseKind = "planning" | "design" | "verification" | "screening" | "field";
+
+const PHASES: {
+  id: PhaseKind;
+  num: number;
+  label: string;
+  sublabel: string;
+  intent: string;
+  artifacts: string;
+  accentClass: string;
+  accentText: string;
+  accentBorder: string;
+  icon: typeof Target;
+}[] = [
+  {
+    id: "planning", num: 1, label: "Product Planning", sublabel: "Define · Model · Allocate",
+    intent: "Set reliability targets and model the system architecture before hardware exists.",
+    artifacts: "Reliability Block Diagrams",
+    accentClass: "bg-blue-50 dark:bg-blue-950/20", accentText: "text-blue-700 dark:text-blue-300", accentBorder: "border-blue-200 dark:border-blue-900/60",
+    icon: Target,
+  },
+  {
+    id: "design", num: 2, label: "Design & Development", sublabel: "Identify · Understand · Remove",
+    intent: "Uncover failure modes, quantify their risk, and engineer them out of the design.",
+    artifacts: "FMEA Studies",
+    accentClass: "bg-amber-50 dark:bg-amber-950/20", accentText: "text-amber-700 dark:text-amber-300", accentBorder: "border-amber-200 dark:border-amber-900/60",
+    icon: ShieldAlert,
+  },
+  {
+    id: "verification", num: 3, label: "Verification & Validation", sublabel: "Plan · Test · Demonstrate",
+    intent: "Prove the design meets reliability targets through accelerated tests and life-data fits.",
+    artifacts: "Life Data Analyses",
+    accentClass: "bg-cyan-50 dark:bg-cyan-950/20", accentText: "text-cyan-700 dark:text-cyan-300", accentBorder: "border-cyan-200 dark:border-cyan-900/60",
+    icon: FlaskConical,
+  },
+  {
+    id: "screening", num: 4, label: "Production Screening", sublabel: "Stress · Detect · Reject",
+    intent: "Apply environmental stress screening (ESS / HASS) to weed out infant mortality before shipment.",
+    artifacts: "ESS / HASS Plans (no artifact captured yet)",
+    accentClass: "bg-teal-50 dark:bg-teal-950/20", accentText: "text-teal-700 dark:text-teal-300", accentBorder: "border-teal-200 dark:border-teal-900/60",
+    icon: Layers,
+  },
+  {
+    id: "field", num: 5, label: "Field & Deployment", sublabel: "Report · Analyze · Correct",
+    intent: "Capture field failures, analyze root cause, drive corrective actions back into the design.",
+    artifacts: "FRACAS Reports",
+    accentClass: "bg-emerald-50 dark:bg-emerald-950/20", accentText: "text-emerald-700 dark:text-emerald-300", accentBorder: "border-emerald-200 dark:border-emerald-900/60",
+    icon: Wrench,
+  },
+];
+
+function PhaseHeader({ phase, completed, count }: { phase: typeof PHASES[number]; completed: boolean; count: number }) {
+  const Icon = phase.icon;
+  return (
+    <div className={cn("rounded-lg border p-4 avoid-break", phase.accentBorder, phase.accentClass)}>
+      <div className="flex items-start gap-3">
+        <div className={cn("w-10 h-10 rounded-md bg-white dark:bg-black/30 flex items-center justify-center font-bold text-lg tabular-nums shrink-0", phase.accentText)}>
+          {phase.num}
         </div>
-      ))}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Icon className={cn("w-4 h-4", phase.accentText)} />
+            <h2 className={cn("text-xl font-bold", phase.accentText)}>{phase.label}</h2>
+            <span className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">Phase {phase.num} · {phase.sublabel}</span>
+          </div>
+          <p className="text-sm text-muted-foreground mt-1">{phase.intent}</p>
+          <div className="flex items-center gap-3 mt-2">
+            {completed ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-mono text-emerald-700 dark:text-emerald-400">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Work completed · {count} {count === 1 ? "artifact" : "artifacts"}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs font-mono text-muted-foreground">
+                <Circle className="w-3.5 h-3.5" />
+                No work captured yet
+              </span>
+            )}
+            <span className="text-[10px] font-mono text-muted-foreground/70">· Tracks: {phase.artifacts}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PhaseSection({ phase, children, count }: { phase: typeof PHASES[number]; children: React.ReactNode; count: number }) {
+  const completed = count > 0;
+  return (
+    <section className="print-page space-y-4 pt-4">
+      <p className="text-xs font-mono uppercase tracking-widest text-blue-600 report-section-header">
+        Section {phase.num + 1} · Lifecycle Phase {phase.num}
+      </p>
+      <PhaseHeader phase={phase} completed={completed} count={count} />
+      {completed ? (
+        <div className="space-y-4">{children}</div>
+      ) : (
+        <Card className="p-6 report-card avoid-break border-dashed">
+          <div className="flex items-start gap-3">
+            <MinusCircle className="w-5 h-5 text-muted-foreground/50 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-semibold text-muted-foreground">No artifacts captured for this phase yet.</p>
+              <p className="text-xs text-muted-foreground/80 mt-1">
+                {phase.id === "screening"
+                  ? "Production screening (ESS / HASS) is not yet tracked as a first-class artifact in ReliaSuite. Document any screening regimens in the project knowledge base for now."
+                  : `Add a ${phase.artifacts.toLowerCase()} artifact to populate this section of the report.`}
+              </p>
+            </div>
+          </div>
+        </Card>
+      )}
     </section>
   );
 }
@@ -623,10 +693,42 @@ function ReportContent({ projectId }: { projectId: number }) {
 
       <CoverPage project={project} counts={counts} />
       <ExecutiveSummary project={project} life={life} rbds={rbds} fmeas={fmeas} fracas={fracas} />
-      <LifeDataSection analyses={life} />
-      <RbdSection rbds={rbds} />
-      <FmeaSection fmeas={fmeas} />
-      <FracasSection reports={fracas} />
+
+      {/* Phase 1 — Product Planning (RBDs) */}
+      <PhaseSection phase={PHASES[0]} count={rbds.length}>
+        {rbds.map(rbd => <RbdCard key={rbd.id} rbd={rbd} />)}
+      </PhaseSection>
+
+      {/* Phase 2 — Design & Development (FMEAs) */}
+      <PhaseSection phase={PHASES[1]} count={fmeas.length}>
+        {fmeas.map(study => <FmeaCard key={study.id} study={study} />)}
+      </PhaseSection>
+
+      {/* Phase 3 — Verification & Validation (Life Data) */}
+      <PhaseSection phase={PHASES[2]} count={life.length}>
+        {life.map(ld => <LifeDataCard key={ld.id} ld={ld} />)}
+      </PhaseSection>
+
+      {/* Phase 4 — Production Screening (placeholder, no artifact type yet) */}
+      <PhaseSection phase={PHASES[3]} count={0}>
+        {null}
+      </PhaseSection>
+
+      {/* Phase 5 — Field & Deployment (FRACAS) */}
+      <PhaseSection phase={PHASES[4]} count={fracas.length}>
+        {(["critical", "high", "medium", "low"] as const).map(sev => {
+          const list = fracas.filter(r => r.severity === sev);
+          if (list.length === 0) return null;
+          return (
+            <div key={sev} className="space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-widest" style={{ color: SEVERITY_COLORS[sev] }}>
+                {sev} severity ({list.length})
+              </h3>
+              {list.map(r => <FracasCard key={r.id} r={r} />)}
+            </div>
+          );
+        })}
+      </PhaseSection>
 
       {counts.life + counts.rbd + counts.fmea + counts.fracas === 0 && (
         <Card className="p-12 text-center report-card avoid-break">
