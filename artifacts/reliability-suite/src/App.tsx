@@ -32,6 +32,14 @@ import ReliabilityPrediction from "@/pages/reliability-prediction";
 import ReliabilityDemo from "@/pages/reliability-demo";
 import TestPlanner from "@/pages/test-planner";
 import ProductionScreening from "@/pages/production-screening";
+import ReliabilityAllocation from "@/pages/reliability-allocation";
+import MonteCarlo from "@/pages/monte-carlo";
+import Derating from "@/pages/derating";
+import ToleranceAnalysis from "@/pages/tolerance-analysis";
+import SampleSize from "@/pages/sample-size";
+import BurnIn from "@/pages/burn-in";
+import WarrantyMcf from "@/pages/warranty-mcf";
+import Rcm from "@/pages/rcm";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -75,6 +83,14 @@ function Router() {
       <Route path="/reliability-demo" component={ReliabilityDemo} />
       <Route path="/test-planner" component={TestPlanner} />
       <Route path="/production-screening" component={ProductionScreening} />
+      <Route path="/reliability-allocation" component={ReliabilityAllocation} />
+      <Route path="/monte-carlo" component={MonteCarlo} />
+      <Route path="/derating" component={Derating} />
+      <Route path="/tolerance-analysis" component={ToleranceAnalysis} />
+      <Route path="/sample-size" component={SampleSize} />
+      <Route path="/burn-in" component={BurnIn} />
+      <Route path="/warranty-mcf" component={WarrantyMcf} />
+      <Route path="/rcm" component={Rcm} />
       <Route component={NotFound} />
     </Switch>
   );

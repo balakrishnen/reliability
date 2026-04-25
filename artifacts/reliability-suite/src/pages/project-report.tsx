@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRoute, Link } from "wouter";
-import { ArrowLeft, Printer, FileText, AlertTriangle, GitMerge, ShieldAlert, LineChart as LineChartIcon, Activity, Layers, Loader2, Target, Wrench, FlaskConical, CheckCircle2, Circle, MinusCircle, TrendingDown, BookOpen, GitFork, Thermometer, Zap, Gauge, BarChart3, TrendingUp, LayoutGrid, Shield, ClipboardList } from "lucide-react";
+import { ArrowLeft, Printer, FileText, AlertTriangle, GitMerge, ShieldAlert, LineChart as LineChartIcon, Activity, Layers, Loader2, Target, Wrench, FlaskConical, CheckCircle2, Circle, MinusCircle, TrendingDown, BookOpen, GitFork, Thermometer, Zap, Gauge, BarChart3, TrendingUp, LayoutGrid, Shield, ClipboardList, Dices, Battery, Ruler, Calculator, Flame, Receipt, ListChecks } from "lucide-react";
 import { ComposedChart, Scatter, ZAxis } from "recharts";
 import { Layout } from "@/components/layout";
 import { Card } from "@/components/ui/card";
@@ -759,6 +759,14 @@ const TOOL_META: Record<string, { label: string; icon: React.ComponentType<{ cla
   "reliability-demo":      { label: "Reliability Demonstration",  icon: FlaskConical,  color: "text-purple-600" },
   "test-planner":          { label: "Test Program Planner",       icon: ClipboardList, color: "text-teal-600" },
   "production-screening":  { label: "Production Screening (ESS/HASS)", icon: Shield,   color: "text-sky-600" },
+  "reliability-allocation":{ label: "Reliability Allocation",      icon: Target,        color: "text-blue-600" },
+  "monte-carlo":           { label: "Monte Carlo Simulation",      icon: Dices,         color: "text-sky-600" },
+  "derating":              { label: "Derating Analysis",           icon: Battery,       color: "text-emerald-600" },
+  "tolerance-analysis":    { label: "Tolerance Analysis",          icon: Ruler,         color: "text-amber-600" },
+  "sample-size":           { label: "Sample Size Calculator",      icon: Calculator,    color: "text-cyan-600" },
+  "burn-in":               { label: "Burn-in Optimizer",           icon: Flame,         color: "text-rose-600" },
+  "warranty-mcf":          { label: "Warranty MCF Analysis",       icon: Receipt,       color: "text-teal-600" },
+  "rcm":                   { label: "Reliability-Centered Maintenance", icon: ListChecks, color: "text-emerald-600" },
 };
 
 function fmt(v: unknown, digits = 3): string {
@@ -792,9 +800,15 @@ function ToolArtifactSummary({ art }: { art: ToolArtifact }) {
     }
     case "alt": {
       const model = c.model as string | undefined;
+      const modelLabel =
+        model === "ipl"           ? "Inverse Power Law" :
+        model === "coffin-manson" ? "Coffin-Manson" :
+        model === "peck"          ? "Peck (Humidity-Temp)" :
+        model === "eyring"        ? "Eyring" :
+                                    "Arrhenius";
       return (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Pair label="Model" value={model === "ipl" ? "Inverse Power Law" : "Arrhenius"} />
+          <Pair label="Model" value={modelLabel} />
           <Pair label="Acceleration Factor" value={fmt(r.accelerationFactor, 2)} />
           <Pair label="Use-Condition Life" value={fmt(r.lifeAtUse, 1)} />
           <Pair label="Test Failures" value={String((c.common as { failureCount?: string } | undefined)?.failureCount ?? "—")} />
@@ -907,6 +921,105 @@ function ToolArtifactSummary({ art }: { art: ToolArtifact }) {
         </div>
       );
     }
+    case "reliability-allocation": {
+      const subs = (c.subs as unknown[] | undefined) ?? [];
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="System Target R" value={String(c.systemR ?? "—")} />
+          <Pair label="Mission Time" value={String(c.missionT ?? "—")} />
+          <Pair label="Method" value={String(c.method ?? "—")} />
+          <Pair label="Subsystems" value={subs.length} />
+          <Pair label="System λ" value={fmt(r.sysLambda, 5)} />
+        </div>
+      );
+    }
+    case "monte-carlo": {
+      const comps = (c.comps as unknown[] | undefined) ?? [];
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Structure" value={String(c.structure ?? "—")} />
+          <Pair label="Components" value={comps.length} />
+          <Pair label="Trials" value={String(c.trials ?? "—")} />
+          <Pair label="Reliability" value={fmt(r.reliability, 4)} />
+          <Pair label="MTTF" value={fmt(r.mttf, 1)} />
+          <Pair label="B10 (P10)" value={fmt(r.p10, 1)} />
+        </div>
+      );
+    }
+    case "derating": {
+      const parts = (c.parts as unknown[] | undefined) ?? [];
+      const passCount = typeof r.passCount === "number" ? r.passCount : 0;
+      const failCount = typeof r.failCount === "number" ? r.failCount : 0;
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Standard" value={String(c.standard ?? "—")} />
+          <Pair label="Parts Reviewed" value={parts.length} />
+          <Pair label="Pass" value={<span className="text-emerald-600">{passCount}</span>} />
+          <Pair label="Fail" value={<span className="text-rose-600">{failCount}</span>} />
+        </div>
+      );
+    }
+    case "tolerance-analysis": {
+      const contribs = (c.contribs as unknown[] | undefined) ?? [];
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Target" value={String(c.target ?? "—")} />
+          <Pair label="Spec (LSL / USL)" value={`${c.lsl ?? "—"} / ${c.usl ?? "—"}`} />
+          <Pair label="Contributors" value={contribs.length} />
+          <Pair label="Cpk" value={fmt(r.cpk, 3)} />
+          <Pair label="Yield" value={r.yieldPct != null ? `${(r.yieldPct as number).toFixed(2)}%` : "—"} />
+          <Pair label="PPM Defective" value={fmt(r.ppmDefect, 0)} />
+        </div>
+      );
+    }
+    case "sample-size": {
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Mode" value={String(c.mode ?? "—")} />
+          <Pair label="Confidence" value={`${c.confidence ?? "—"}%`} />
+          <Pair label="Reliability" value={String(c.reliability ?? "—")} />
+          <Pair label={String(r.label ?? "Result")} value={fmt(r.primary, 2)} />
+        </div>
+      );
+    }
+    case "burn-in": {
+      const savings = typeof r.savings === "number" ? r.savings : 0;
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Initial DPU" value={String(c.dpu0 ?? "—")} />
+          <Pair label="Weibull β / η" value={`${c.beta ?? "—"} / ${c.eta ?? "—"}`} />
+          <Pair label="Optimal Burn-in (h)" value={fmt(r.bestT, 1)} />
+          <Pair label="Best Cost / Unit" value={fmt(r.bestCost, 2)} />
+          <Pair label="Survivors @ Optimum" value={r.survivingPctAtBest != null ? `${(r.survivingPctAtBest as number).toFixed(2)}%` : "—"} />
+          <Pair label="Savings vs. None" value={<span className={savings > 0 ? "text-emerald-600" : "text-rose-600"}>{fmt(savings, 2)}</span>} />
+        </div>
+      );
+    }
+    case "warranty-mcf": {
+      const units = (c.units as unknown[] | undefined) ?? [];
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Units Tracked" value={units.length} />
+          <Pair label="Units Shipped" value={String(c.unitsShipped ?? "—")} />
+          <Pair label="Total Events" value={String(r.totalEvents ?? "—")} />
+          <Pair label="Final MCF" value={fmt(r.finalMcf, 4)} />
+          <Pair label="NHPP β" value={fmt(r.beta, 3)} />
+          <Pair label="Expected Cost" value={fmt(r.expectedCost, 0)} />
+        </div>
+      );
+    }
+    case "rcm": {
+      return (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Pair label="Items" value={String(r.totalItems ?? "—")} />
+          <Pair label="On-Condition" value={<span className="text-emerald-600">{String(r.onCondition ?? 0)}</span>} />
+          <Pair label="Scheduled" value={<span className="text-blue-600">{String(r.scheduled ?? 0)}</span>} />
+          <Pair label="Failure-Finding" value={<span className="text-amber-600">{String(r.failureFinding ?? 0)}</span>} />
+          <Pair label="Run-to-Failure" value={String(r.runToFailure ?? 0)} />
+          <Pair label="Redesign" value={<span className="text-rose-600">{String(r.redesign ?? 0)}</span>} />
+        </div>
+      );
+    }
     default:
       return <p className="text-xs text-muted-foreground font-mono">No summary renderer for {art.toolType}</p>;
   }
@@ -936,11 +1049,11 @@ function ToolArtifactCard({ art }: { art: ToolArtifact }) {
 }
 
 const PHASE_TOOL_TYPES: Record<string, string[]> = {
-  planning:   ["reliability-prediction"],
-  design:     ["fta", "stress-strength", "maintainability", "risk-matrix"],
-  vv:         ["alt", "halt", "meost", "test-planner", "reliability-demo", "reliability-growth"],
-  screening:  ["production-screening"],
-  field:      [],
+  planning:   ["reliability-prediction", "reliability-allocation", "monte-carlo"],
+  design:     ["fta", "stress-strength", "maintainability", "risk-matrix", "derating", "tolerance-analysis"],
+  vv:         ["alt", "halt", "meost", "test-planner", "reliability-demo", "reliability-growth", "sample-size"],
+  screening:  ["production-screening", "burn-in"],
+  field:      ["warranty-mcf", "rcm"],
 };
 
 function PhaseSection({ phase, children, count }: { phase: typeof PHASES[number]; children: React.ReactNode; count: number }) {
@@ -1171,8 +1284,8 @@ function ReportContent({ projectId }: { projectId: number }) {
         )}
       </PhaseSection>
 
-      {/* Phase 5 — Field & Deployment (FRACAS) */}
-      <PhaseSection phase={PHASES[4]} count={fracas.length}>
+      {/* Phase 5 — Field & Deployment (FRACAS + field tools) */}
+      <PhaseSection phase={PHASES[4]} count={fracas.length + toolsByPhase.field.length}>
         {fracas.length > 0 && (
           <h3 className="text-xs font-mono uppercase tracking-widest text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
             <AlertTriangle className="w-3.5 h-3.5" /> FRACAS — Failure Reports & Corrective Actions
@@ -1190,6 +1303,14 @@ function ReportContent({ projectId }: { projectId: number }) {
             </div>
           );
         })}
+        {toolsByPhase.field.length > 0 && (
+          <>
+            <h3 className="text-xs font-mono uppercase tracking-widest text-blue-700 dark:text-blue-400 flex items-center gap-2 mt-4">
+              <FlaskConical className="w-3.5 h-3.5" /> Field Reliability Tools
+            </h3>
+            {toolsByPhase.field.map(a => <ToolArtifactCard key={a.id} art={a} />)}
+          </>
+        )}
       </PhaseSection>
 
       {/* Appendix — Knowledge Library */}

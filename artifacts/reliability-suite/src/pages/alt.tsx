@@ -10,7 +10,7 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip as RechartsTooltip, ResponsiveContainer, ReferenceLine, Legend,
 } from "recharts";
-import { Thermometer, Calculator, Info, FlaskConical, Zap } from "lucide-react";
+import { Thermometer, Calculator, Info, FlaskConical, Zap, Snowflake, Droplets, Activity } from "lucide-react";
 import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 import { cn } from "@/lib/utils";
 import { VVBanner } from "@/components/dfr-dd-banner";
@@ -24,8 +24,10 @@ const TOOLTIP_STYLE = {
 };
 const AXIS_STYLE = { fontSize: 11, fontFamily: "ui-monospace, monospace", fill: "hsl(var(--muted-foreground))" };
 
+type AltModel = "arrhenius" | "ipl" | "coffin-manson" | "peck" | "eyring";
+
 interface AltResult {
-  model: "arrhenius" | "ipl";
+  model: AltModel;
   accelerationFactor: number;
   lifeAtUse: number;
   mtbfAtUse: number | null;
@@ -38,6 +40,8 @@ interface AltResult {
   testX: number;
   useX: number;
 }
+
+const K_BOLTZMANN = 8.617333262145e-5; // eV/K
 
 function fmt(v: number | null | undefined, digits = 2): string {
   if (v === null || v === undefined || !isFinite(v)) return "—";
@@ -68,12 +72,35 @@ const IPL_PRESETS = [
   { label: "Humidity – corrosion (n ≈ 1–3)", n: 2 },
 ];
 
+const CM_PRESETS = [
+  { label: "Solder joint (SnPb)", q: 1.9 },
+  { label: "Solder joint (SnAgCu)", q: 2.5 },
+  { label: "Ceramic capacitor", q: 2.5 },
+  { label: "Plated through-hole / via", q: 3.0 },
+  { label: "Wire bond", q: 5.0 },
+];
+
+const PECK_PRESETS = [
+  { label: "Aluminum corrosion (Ea≈0.7, n≈2.66)", ea: 0.7,  n: 2.66 },
+  { label: "Plastic encap moisture (Ea≈0.9, n≈3.0)", ea: 0.9,  n: 3.0 },
+  { label: "Generic surface corrosion (Ea≈0.6, n≈2.5)", ea: 0.6,  n: 2.5 },
+];
+
+const EYRING_PRESETS = [
+  { label: "Voltage stress (B≈0.05/V)",   ea: 0.7, b: 0.05 },
+  { label: "Current density (B≈0.5/A)",   ea: 0.5, b: 0.50 },
+  { label: "Mechanical load (B≈0.1/MPa)", ea: 0.6, b: 0.10 },
+];
+
 export default function AltPage() {
   const { toast } = useToast();
-  const [model, setModel] = useState<"arrhenius" | "ipl">("arrhenius");
+  const [model, setModel] = useState<AltModel>("arrhenius");
 
   const [arrh, setArrh] = useState({ activationEnergy: "1.0", testTemp: "85", useTemp: "25", });
   const [ipl,  setIpl]  = useState({ stressExponent: "4", testStress: "10", useStress: "3", });
+  const [cm,   setCm]   = useState({ exponent: "1.9", testDeltaT: "100", useDeltaT: "30", });
+  const [peck, setPeck] = useState({ activationEnergy: "0.7", humidityExp: "2.66", testRH: "85", useRH: "40", testTemp: "85", useTemp: "30" });
+  const [eyring, setEyring] = useState({ activationEnergy: "0.7", coeffB: "0.05", testTemp: "85", useTemp: "25", testStress: "20", useStress: "5" });
   const [common, setCommon] = useState({ testLife: "1000", failureCount: "3", sampleSize: "10" });
 
   const [result, setResult] = useState<AltResult | null>(null);
@@ -81,11 +108,101 @@ export default function AltPage() {
 
   const setA = (k: string, v: string) => setArrh(p => ({ ...p, [k]: v }));
   const setI = (k: string, v: string) => setIpl(p => ({ ...p, [k]: v }));
+  const setCM = (k: string, v: string) => setCm(p => ({ ...p, [k]: v }));
+  const setP  = (k: string, v: string) => setPeck(p => ({ ...p, [k]: v }));
+  const setE  = (k: string, v: string) => setEyring(p => ({ ...p, [k]: v }));
   const setC = (k: string, v: string) => setCommon(p => ({ ...p, [k]: v }));
+
+  const computeClientSide = (): AltResult | null => {
+    const testLife = parseFloat(common.testLife);
+    const r = parseInt(common.failureCount);
+    const n = parseInt(common.sampleSize);
+    if (!isFinite(testLife) || testLife <= 0) return null;
+
+    let af = 0, xLabel = "", testX = 0, useX = 0;
+    let curvePoints: Array<{ x: number; af: number; life: number }> = [];
+
+    if (model === "coffin-manson") {
+      const q = parseFloat(cm.exponent);
+      const dT = parseFloat(cm.testDeltaT);
+      const dU = parseFloat(cm.useDeltaT);
+      if (!isFinite(q) || !isFinite(dT) || !isFinite(dU) || dU <= 0 || dT <= 0) return null;
+      af = Math.pow(dT / dU, q);
+      xLabel = "ΔT (°C)";
+      testX = dT; useX = dU;
+      const xMin = Math.max(1, dU * 0.5);
+      const xMax = Math.max(dT * 1.5, dU * 4);
+      for (let i = 0; i <= 50; i++) {
+        const x = xMin + (i * (xMax - xMin)) / 50;
+        const a = Math.pow(x / dU, q);
+        curvePoints.push({ x, af: a, life: testLife * a });
+      }
+    } else if (model === "peck") {
+      const ea = parseFloat(peck.activationEnergy);
+      const np = parseFloat(peck.humidityExp);
+      const rhT = parseFloat(peck.testRH);
+      const rhU = parseFloat(peck.useRH);
+      const tT = parseFloat(peck.testTemp) + 273.15;
+      const tU = parseFloat(peck.useTemp) + 273.15;
+      if (!isFinite(ea) || !isFinite(np) || !isFinite(rhT) || rhU <= 0 || rhT <= 0 || tU <= 0 || tT <= 0) return null;
+      af = Math.pow(rhT / rhU, np) * Math.exp((ea / K_BOLTZMANN) * (1 / tU - 1 / tT));
+      xLabel = "Test RH (%)";
+      testX = rhT; useX = rhU;
+      const xMin = Math.max(5, rhU * 0.5);
+      const xMax = 95;
+      for (let i = 0; i <= 50; i++) {
+        const x = xMin + (i * (xMax - xMin)) / 50;
+        const a = Math.pow(x / rhU, np) * Math.exp((ea / K_BOLTZMANN) * (1 / tU - 1 / tT));
+        curvePoints.push({ x, af: a, life: testLife * a });
+      }
+    } else if (model === "eyring") {
+      const ea = parseFloat(eyring.activationEnergy);
+      const b  = parseFloat(eyring.coeffB);
+      const tT = parseFloat(eyring.testTemp) + 273.15;
+      const tU = parseFloat(eyring.useTemp) + 273.15;
+      const sT = parseFloat(eyring.testStress);
+      const sU = parseFloat(eyring.useStress);
+      if (!isFinite(ea) || !isFinite(b) || !isFinite(sT) || !isFinite(sU) || tU <= 0 || tT <= 0) return null;
+      af = (tU / tT) * Math.exp((ea / K_BOLTZMANN) * (1 / tU - 1 / tT) + b * (sT - sU));
+      xLabel = "Test Temperature (°C)";
+      testX = tT - 273.15; useX = tU - 273.15;
+      const xMin = Math.max(-40, useX - 10);
+      const xMax = Math.max(testX * 1.3, useX + 100);
+      for (let i = 0; i <= 50; i++) {
+        const x = xMin + (i * (xMax - xMin)) / 50;
+        const tK = x + 273.15;
+        const a = (tU / tK) * Math.exp((ea / K_BOLTZMANN) * (1 / tU - 1 / tK) + b * (sT - sU));
+        curvePoints.push({ x, af: a, life: testLife * a });
+      }
+    } else {
+      return null;
+    }
+
+    const lifeAtUse = testLife * af;
+    const totalUnitHours = n * testLife;
+    const mtbfTest = r > 0 ? totalUnitHours / r : null;
+    const mtbfAtUse = mtbfTest !== null ? mtbfTest * af : null;
+    const b10AtUse = mtbfAtUse !== null ? -Math.log(0.9) * mtbfAtUse : null;
+    const reliability1000h = mtbfAtUse !== null && mtbfAtUse > 0 ? Math.exp(-1000 / mtbfAtUse) : null;
+
+    return {
+      model, accelerationFactor: af, lifeAtUse,
+      mtbfAtUse, b10AtUse, reliability1000h,
+      mtbfLower90: null, mtbfUpper90: null,
+      xLabel, curvePoints, testX, useX,
+    };
+  };
 
   const calculate = async () => {
     setLoading(true);
     try {
+      // New models: compute client-side (avoids backend touch)
+      if (model === "coffin-manson" || model === "peck" || model === "eyring") {
+        const res = computeClientSide();
+        if (!res) throw new Error("Invalid inputs — please check temperatures, exponents, and stress levels.");
+        setResult(res);
+        return;
+      }
       const body: any = {
         model,
         testLife: parseFloat(common.testLife),
@@ -118,8 +235,18 @@ export default function AltPage() {
     }
   };
 
-  const testX = model === "arrhenius" ? parseFloat(arrh.testTemp) : parseFloat(ipl.testStress);
-  const useX  = model === "arrhenius" ? parseFloat(arrh.useTemp)  : parseFloat(ipl.useStress);
+  const testX =
+    model === "arrhenius"     ? parseFloat(arrh.testTemp) :
+    model === "ipl"           ? parseFloat(ipl.testStress) :
+    model === "coffin-manson" ? parseFloat(cm.testDeltaT) :
+    model === "peck"          ? parseFloat(peck.testRH) :
+                                parseFloat(eyring.testTemp);
+  const useX =
+    model === "arrhenius"     ? parseFloat(arrh.useTemp) :
+    model === "ipl"           ? parseFloat(ipl.useStress) :
+    model === "coffin-manson" ? parseFloat(cm.useDeltaT) :
+    model === "peck"          ? parseFloat(peck.useRH) :
+                                parseFloat(eyring.useTemp);
 
   return (
     <Layout>
@@ -130,14 +257,17 @@ export default function AltPage() {
             toolType="alt"
             toolLabel="ALT"
             getCurrentSnapshot={() => ({
-              config: { model, arrh, ipl, common },
+              config: { model, arrh, ipl, cm, peck, eyring, common },
               results: result as unknown as Record<string, unknown> | null,
             })}
             onLoad={art => {
-              const c = art.config as { model?: typeof model; arrh?: typeof arrh; ipl?: typeof ipl; common?: typeof common };
+              const c = art.config as { model?: AltModel; arrh?: typeof arrh; ipl?: typeof ipl; cm?: typeof cm; peck?: typeof peck; eyring?: typeof eyring; common?: typeof common };
               if (c.model) setModel(c.model);
               if (c.arrh) setArrh(c.arrh);
               if (c.ipl) setIpl(c.ipl);
+              if (c.cm) setCm(c.cm);
+              if (c.peck) setPeck(c.peck);
+              if (c.eyring) setEyring(c.eyring);
               if (c.common) setCommon(c.common);
               setResult((art.results as unknown as AltResult | null) ?? null);
             }}
@@ -162,22 +292,29 @@ export default function AltPage() {
         </div>
 
         {/* Model selector */}
-        <div className="grid grid-cols-2 gap-3 max-w-md">
-          {(["arrhenius", "ipl"] as const).map(m => (
-            <button key={m} onClick={() => { setModel(m); setResult(null); }}
-              className={cn(
-                "p-3 rounded-lg border text-sm font-semibold transition-all text-left",
-                model === m ? "border-primary bg-primary/10 text-primary" : "border-border/50 text-muted-foreground hover:border-border",
-              )}>
-              <div className="flex items-center gap-2 mb-0.5">
-                {m === "arrhenius" ? <Thermometer className="w-3.5 h-3.5" /> : <Zap className="w-3.5 h-3.5" />}
-                {m === "arrhenius" ? "Arrhenius (Thermal)" : "Inverse Power Law"}
-              </div>
-              <div className="text-xs opacity-70 font-normal">
-                {m === "arrhenius" ? "Temperature-accelerated aging" : "Vibration / voltage / humidity"}
-              </div>
-            </button>
-          ))}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          {([
+            { id: "arrhenius",     label: "Arrhenius",      sub: "Thermal aging",         icon: Thermometer },
+            { id: "ipl",           label: "Inverse Power",  sub: "Voltage / vibration",   icon: Zap },
+            { id: "coffin-manson", label: "Coffin-Manson",  sub: "Thermal-cycle fatigue", icon: Snowflake },
+            { id: "peck",          label: "Peck",           sub: "Humidity + temp",       icon: Droplets },
+            { id: "eyring",        label: "Eyring",         sub: "Temp + non-thermal",    icon: Activity },
+          ] as const).map(m => {
+            const Icon = m.icon;
+            return (
+              <button key={m.id} onClick={() => { setModel(m.id); setResult(null); }}
+                className={cn(
+                  "p-3 rounded-lg border text-sm font-semibold transition-all text-left",
+                  model === m.id ? "border-primary bg-primary/10 text-primary" : "border-border/50 text-muted-foreground hover:border-border",
+                )}>
+                <div className="flex items-center gap-2 mb-0.5">
+                  <Icon className="w-3.5 h-3.5" />
+                  {m.label}
+                </div>
+                <div className="text-xs opacity-70 font-normal">{m.sub}</div>
+              </button>
+            );
+          })}
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
@@ -187,10 +324,14 @@ export default function AltPage() {
             <Card className="p-5 border-border/50">
               <h2 className="font-semibold mb-4 flex items-center gap-2">
                 <Info className="w-4 h-4 text-primary" />
-                {model === "arrhenius" ? "Arrhenius Parameters" : "Inverse Power Law Parameters"}
+                {model === "arrhenius"     ? "Arrhenius Parameters" :
+                 model === "ipl"           ? "Inverse Power Law Parameters" :
+                 model === "coffin-manson" ? "Coffin-Manson Parameters" :
+                 model === "peck"          ? "Peck (Humidity-Temperature) Parameters" :
+                                             "Eyring Parameters"}
               </h2>
 
-              {model === "arrhenius" ? (
+              {model === "arrhenius" && (
                 <div className="space-y-4">
                   <div>
                     <Label>Activation Energy E<sub>a</sub> (eV)</Label>
@@ -211,7 +352,9 @@ export default function AltPage() {
                     </div>
                   </div>
                 </div>
-              ) : (
+              )}
+
+              {model === "ipl" && (
                 <div className="space-y-4">
                   <div>
                     <Label>Power Law Exponent n</Label>
@@ -229,6 +372,101 @@ export default function AltPage() {
                       <Label>Use Stress S<sub>use</sub></Label>
                       <Input className="mt-1.5 font-mono" value={ipl.useStress}
                         onChange={e => setI("useStress", e.target.value)} placeholder="e.g. 3" />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {model === "coffin-manson" && (
+                <div className="space-y-4">
+                  <div>
+                    <Label>Fatigue Exponent q</Label>
+                    <Input className="mt-1.5 font-mono" value={cm.exponent}
+                      onChange={e => setCM("exponent", e.target.value)} placeholder="e.g. 1.9 (SnPb solder)" />
+                    <p className="text-xs text-muted-foreground mt-1">AF = (ΔT_test / ΔT_use)<sup>q</sup>. Click a preset.</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label>Test ΔT (°C)</Label>
+                      <Input className="mt-1.5 font-mono" value={cm.testDeltaT}
+                        onChange={e => setCM("testDeltaT", e.target.value)} placeholder="100" />
+                    </div>
+                    <div>
+                      <Label>Use ΔT (°C)</Label>
+                      <Input className="mt-1.5 font-mono" value={cm.useDeltaT}
+                        onChange={e => setCM("useDeltaT", e.target.value)} placeholder="30" />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {model === "peck" && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label>Activation Energy E<sub>a</sub> (eV)</Label>
+                      <Input className="mt-1.5 font-mono" value={peck.activationEnergy}
+                        onChange={e => setP("activationEnergy", e.target.value)} placeholder="0.7" />
+                    </div>
+                    <div>
+                      <Label>Humidity Exponent n</Label>
+                      <Input className="mt-1.5 font-mono" value={peck.humidityExp}
+                        onChange={e => setP("humidityExp", e.target.value)} placeholder="2.66" />
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground -mt-2">AF = (RH_test / RH_use)<sup>n</sup> · exp[(E<sub>a</sub>/k)(1/T_use − 1/T_test)]</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label>Test RH (%)</Label>
+                      <Input className="mt-1.5 font-mono" value={peck.testRH} onChange={e => setP("testRH", e.target.value)} placeholder="85" />
+                    </div>
+                    <div>
+                      <Label>Use RH (%)</Label>
+                      <Input className="mt-1.5 font-mono" value={peck.useRH} onChange={e => setP("useRH", e.target.value)} placeholder="40" />
+                    </div>
+                    <div>
+                      <Label>Test Temperature (°C)</Label>
+                      <Input className="mt-1.5 font-mono" value={peck.testTemp} onChange={e => setP("testTemp", e.target.value)} placeholder="85" />
+                    </div>
+                    <div>
+                      <Label>Use Temperature (°C)</Label>
+                      <Input className="mt-1.5 font-mono" value={peck.useTemp} onChange={e => setP("useTemp", e.target.value)} placeholder="30" />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {model === "eyring" && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label>Activation Energy E<sub>a</sub> (eV)</Label>
+                      <Input className="mt-1.5 font-mono" value={eyring.activationEnergy}
+                        onChange={e => setE("activationEnergy", e.target.value)} placeholder="0.7" />
+                    </div>
+                    <div>
+                      <Label>Stress Coefficient B</Label>
+                      <Input className="mt-1.5 font-mono" value={eyring.coeffB}
+                        onChange={e => setE("coeffB", e.target.value)} placeholder="0.05" />
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground -mt-2">AF = (T_use/T_test) · exp[(E<sub>a</sub>/k)(1/T_use − 1/T_test) + B(S_test − S_use)]</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <Label>Test Temperature (°C)</Label>
+                      <Input className="mt-1.5 font-mono" value={eyring.testTemp} onChange={e => setE("testTemp", e.target.value)} placeholder="85" />
+                    </div>
+                    <div>
+                      <Label>Use Temperature (°C)</Label>
+                      <Input className="mt-1.5 font-mono" value={eyring.useTemp} onChange={e => setE("useTemp", e.target.value)} placeholder="25" />
+                    </div>
+                    <div>
+                      <Label>Test Stress S<sub>test</sub></Label>
+                      <Input className="mt-1.5 font-mono" value={eyring.testStress} onChange={e => setE("testStress", e.target.value)} placeholder="20" />
+                    </div>
+                    <div>
+                      <Label>Use Stress S<sub>use</sub></Label>
+                      <Input className="mt-1.5 font-mono" value={eyring.useStress} onChange={e => setE("useStress", e.target.value)} placeholder="5" />
                     </div>
                   </div>
                 </div>
@@ -262,18 +500,36 @@ export default function AltPage() {
             {/* Presets */}
             <Card className="p-5 border-border/50">
               <h2 className="font-semibold mb-3 text-sm">
-                {model === "arrhenius" ? "Common Activation Energies (MIL-HDBK-217)" : "Common IPL Exponents"}
+                {model === "arrhenius"     ? "Common Activation Energies (MIL-HDBK-217)" :
+                 model === "ipl"           ? "Common IPL Exponents" :
+                 model === "coffin-manson" ? "Common Coffin-Manson Exponents" :
+                 model === "peck"          ? "Common Peck Coefficients" :
+                                             "Common Eyring Coefficients"}
               </h2>
               <div className="space-y-1">
-                {(model === "arrhenius" ? COMMON_EA : IPL_PRESETS).map((p: any) => (
+                {(
+                  model === "arrhenius"     ? COMMON_EA   :
+                  model === "ipl"           ? IPL_PRESETS :
+                  model === "coffin-manson" ? CM_PRESETS  :
+                  model === "peck"          ? PECK_PRESETS:
+                                              EYRING_PRESETS
+                ).map((p: any) => (
                   <button key={p.label}
-                    onClick={() => model === "arrhenius"
-                      ? setA("activationEnergy", String(p.ea))
-                      : setI("stressExponent", String(p.n))}
+                    onClick={() => {
+                      if (model === "arrhenius")     setA("activationEnergy", String(p.ea));
+                      else if (model === "ipl")      setI("stressExponent", String(p.n));
+                      else if (model === "coffin-manson") setCM("exponent", String(p.q));
+                      else if (model === "peck")     { setP("activationEnergy", String(p.ea)); setP("humidityExp", String(p.n)); }
+                      else if (model === "eyring")   { setE("activationEnergy", String(p.ea)); setE("coeffB", String(p.b)); }
+                    }}
                     className="w-full flex items-center justify-between p-2 rounded-lg hover:bg-secondary/40 transition-colors text-left group">
                     <span className="text-sm text-muted-foreground group-hover:text-foreground transition-colors">{p.label}</span>
                     <span className="font-mono text-sm font-bold text-primary shrink-0 ml-2">
-                      {model === "arrhenius" ? `${p.ea} eV` : `n = ${p.n}`}
+                      {model === "arrhenius"     ? `${p.ea} eV` :
+                       model === "ipl"           ? `n = ${p.n}` :
+                       model === "coffin-manson" ? `q = ${p.q}` :
+                       model === "peck"          ? `Ea ${p.ea} · n ${p.n}` :
+                                                   `Ea ${p.ea} · B ${p.b}`}
                     </span>
                   </button>
                 ))}
@@ -298,9 +554,11 @@ export default function AltPage() {
                       {result.accelerationFactor.toFixed(1)}×
                     </div>
                     <div className="text-sm text-muted-foreground mt-1">
-                      {model === "arrhenius"
-                        ? `At ${arrh.testTemp}°C vs ${arrh.useTemp}°C field condition`
-                        : `S_test = ${ipl.testStress} vs S_use = ${ipl.useStress}`}
+                      {model === "arrhenius"     ? `At ${arrh.testTemp}°C vs ${arrh.useTemp}°C field condition` :
+                       model === "ipl"           ? `S_test = ${ipl.testStress} vs S_use = ${ipl.useStress}` :
+                       model === "coffin-manson" ? `ΔT_test = ${cm.testDeltaT}°C vs ΔT_use = ${cm.useDeltaT}°C` :
+                       model === "peck"          ? `${peck.testRH}% RH @ ${peck.testTemp}°C vs ${peck.useRH}% RH @ ${peck.useTemp}°C` :
+                                                   `T ${eyring.testTemp}°C, S ${eyring.testStress} vs T ${eyring.useTemp}°C, S ${eyring.useStress}`}
                     </div>
                   </div>
 

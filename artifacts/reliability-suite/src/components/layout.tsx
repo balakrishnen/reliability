@@ -5,6 +5,7 @@ import {
   GitMerge, TrendingDown, Settings, ChevronDown, GraduationCap,
   GitFork, LayoutGrid, Thermometer, Sigma, Wrench, Zap, Layers,
   BarChart3, TrendingUp, FlaskConical, Shield,
+  Target, Dices, Battery, Ruler, Calculator, Flame, Receipt, ListChecks,
 } from "lucide-react";
 import {
   SidebarProvider, SidebarTrigger, Sidebar, SidebarContent,
@@ -23,6 +24,8 @@ const phases = [
     sublabel: "Model · Predict · Allocate",
     items: [
       { name: "RBD", href: "/rbd", icon: GitMerge },
+      { name: "Reliability Allocation", href: "/reliability-allocation", icon: Target },
+      { name: "Monte Carlo", href: "/monte-carlo", icon: Dices },
     ],
   },
   {
@@ -35,6 +38,8 @@ const phases = [
       { name: "S-N Curve Analysis", href: "/sn-analysis", icon: TrendingDown },
       { name: "HALT", href: "/halt", icon: Zap },
       { name: "Reliability Prediction", href: "/reliability-prediction", icon: BarChart3 },
+      { name: "Derating Analysis", href: "/derating", icon: Battery },
+      { name: "Tolerance Analysis", href: "/tolerance-analysis", icon: Ruler },
     ],
   },
   {
@@ -43,11 +48,12 @@ const phases = [
     items: [
       { name: "Test Planner", href: "/test-planner", icon: FlaskConical },
       { name: "MEOST", href: "/meost", icon: Layers },
-      { name: "ALT — Arrhenius", href: "/alt", icon: Thermometer },
+      { name: "ALT", href: "/alt", icon: Thermometer },
       { name: "Risk Matrix", href: "/risk-matrix", icon: LayoutGrid },
       { name: "Reliability Growth", href: "/reliability-growth", icon: TrendingUp },
       { name: "Life Data Analysis", href: "/life-data", icon: LineChart },
       { name: "Reliability Demo", href: "/reliability-demo", icon: FlaskConical },
+      { name: "Sample Size", href: "/sample-size", icon: Calculator },
     ],
   },
   {
@@ -55,6 +61,7 @@ const phases = [
     sublabel: "HASS · ESS · Burn-in",
     items: [
       { name: "Screening Planner", href: "/production-screening", icon: Shield },
+      { name: "Burn-in Optimizer", href: "/burn-in", icon: Flame },
     ],
   },
   {
@@ -63,6 +70,8 @@ const phases = [
     items: [
       { name: "FRACAS", href: "/fracas", icon: Activity },
       { name: "Maintainability", href: "/maintainability", icon: Wrench },
+      { name: "Warranty MCF", href: "/warranty-mcf", icon: Receipt },
+      { name: "RCM", href: "/rcm", icon: ListChecks },
     ],
   },
 ];

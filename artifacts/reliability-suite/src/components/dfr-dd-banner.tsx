@@ -5,6 +5,7 @@ import {
   GitMerge, LineChart, Thermometer, LayoutGrid,
   Activity, Target, FlaskConical, CheckCircle2, Zap, Layers,
   BarChart3, TrendingUp, Shield, Wind, Package,
+  Dices, Battery, Ruler, Calculator, Flame, Receipt, ListChecks,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -116,12 +117,15 @@ const PRODUCT_PLANNING_STEPS: PhaseStep[] = [
     tools: [{ label: "RBD", href: "/rbd", icon: GitMerge }],
   },
   {
-    num: "3", label: "Allocate & Validate",
+    num: "3", label: "Allocate & Simulate",
     color: "border-emerald-300/60 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800/50",
     labelColor: "text-emerald-700 dark:text-emerald-300", numBg: "bg-emerald-600 text-white",
     icon: LineChart,
-    desc: "Break system targets to component level; allocate MTBF budgets to subsystems using the RBD model.",
-    tools: [],
+    desc: "Break system targets to component level; budget MTBF to subsystems and stress-test the model with Monte Carlo simulation.",
+    tools: [
+      { label: "Reliability Allocation", href: "/reliability-allocation", icon: Target },
+      { label: "Monte Carlo", href: "/monte-carlo", icon: Dices },
+    ],
     note: "Use Weibull Life Data Analysis (V&V phase) to validate allocation feasibility with historical data.",
   },
 ];
@@ -144,11 +148,12 @@ const DESIGN_DEV_STEPS: PhaseStep[] = [
     color: "border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800/50",
     labelColor: "text-amber-700 dark:text-amber-300", numBg: "bg-amber-500 text-white",
     icon: Lightbulb,
-    desc: "Physics of failure, root cause analysis, stress/strength dynamics, and parts-count MTBF prediction.",
+    desc: "Physics of failure, root cause analysis, stress/strength dynamics, manufacturing tolerance stack-ups, and parts-count MTBF prediction.",
     tools: [
       { label: "Stress-Strength", href: "/stress-strength", icon: Sigma },
       { label: "S-N Curve", href: "/sn-analysis", icon: TrendingDown },
       { label: "Reliability Prediction", href: "/reliability-prediction", icon: BarChart3 },
+      { label: "Tolerance Analysis", href: "/tolerance-analysis", icon: Ruler },
     ],
   },
   {
@@ -156,8 +161,10 @@ const DESIGN_DEV_STEPS: PhaseStep[] = [
     color: "border-emerald-300/60 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800/50",
     labelColor: "text-emerald-700 dark:text-emerald-300", numBg: "bg-emerald-600 text-white",
     icon: Wrench,
-    desc: "Material selection, design guidelines, and engineering corrective actions.",
-    tools: [],
+    desc: "Material selection, design guidelines, electrical/thermal derating, and engineering corrective actions.",
+    tools: [
+      { label: "Derating Analysis", href: "/derating", icon: Battery },
+    ],
     note: "Corrective actions tracked in FRACAS (Field & Deployment phase).",
   },
 ];
@@ -173,6 +180,7 @@ const VV_STEPS: PhaseStep[] = [
       { label: "Test Planner", href: "/test-planner", icon: FlaskConical },
       { label: "Risk Matrix", href: "/risk-matrix", icon: LayoutGrid },
       { label: "Reliability Demo", href: "/reliability-demo", icon: FlaskConical },
+      { label: "Sample Size", href: "/sample-size", icon: Calculator },
     ],
   },
   {
@@ -215,16 +223,22 @@ const FIELD_STEPS: PhaseStep[] = [
     color: "border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800/50",
     labelColor: "text-amber-700 dark:text-amber-300", numBg: "bg-amber-500 text-white",
     icon: Lightbulb,
-    desc: "Root cause analysis, fleet MTTR/MTBF trending, and availability impact across the installed base.",
-    tools: [{ label: "Maintainability", href: "/maintainability", icon: Wrench }],
+    desc: "Root cause analysis, fleet MTTR/MTBF trending, repairable-system MCF growth, and availability impact across the installed base.",
+    tools: [
+      { label: "Maintainability", href: "/maintainability", icon: Wrench },
+      { label: "Warranty MCF", href: "/warranty-mcf", icon: Receipt },
+    ],
   },
   {
     num: "3", label: "Correct & Prevent",
     color: "border-emerald-300/60 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800/50",
     labelColor: "text-emerald-700 dark:text-emerald-300", numBg: "bg-emerald-600 text-white",
     icon: CheckCircle2,
-    desc: "Implement corrective actions, close the FRACAS loop, and feed lessons learned back into the next FMEA.",
-    tools: [{ label: "FRACAS", href: "/fracas", icon: Activity }],
+    desc: "Implement corrective actions, close the FRACAS loop, build an RCM-based maintenance program, and feed lessons learned back into the next FMEA.",
+    tools: [
+      { label: "FRACAS", href: "/fracas", icon: Activity },
+      { label: "RCM", href: "/rcm", icon: ListChecks },
+    ],
     note: "Lessons feed back into Product Planning for the next product generation.",
   },
 ];
@@ -283,8 +297,11 @@ const PRODUCTION_SCREENING_STEPS: PhaseStep[] = [
     color: "border-sky-300/60 bg-sky-50 dark:bg-sky-950/30 dark:border-sky-800/50",
     labelColor: "text-sky-700 dark:text-sky-300", numBg: "bg-sky-600 text-white",
     icon: Shield,
-    desc: "Choose HASS, ESS, or Burn-in based on your HALT data and available equipment. Calculate stress levels and cycle count.",
-    tools: [{ label: "Screening Planner", href: "/production-screening", icon: Shield }],
+    desc: "Choose HASS, ESS, or Burn-in based on your HALT data and available equipment. Calculate stress levels, cycle count, and cost-optimal burn-in time.",
+    tools: [
+      { label: "Screening Planner", href: "/production-screening", icon: Shield },
+      { label: "Burn-in Optimizer", href: "/burn-in", icon: Flame },
+    ],
   },
   {
     num: "2", label: "Screen 100% of Units",
