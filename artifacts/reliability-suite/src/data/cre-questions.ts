@@ -2,7 +2,7 @@ export type BokPart = "I" | "II" | "III" | "IV" | "V";
 
 export interface CREQuestion {
   id: string;
-  part: 27 | 28 | 29 | 30 | 31;
+  part: 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31;
   num: number;
   bokPart: BokPart;
   bokTitle: string;
@@ -14,9 +14,18 @@ export interface CREQuestion {
   topic: string;
   sourceUrl: string;
   hasImage?: boolean;
+  /** Path to the ReliaSuite tool that solves this exact problem (e.g. "/life-data"). */
+  toolHref?: string;
+  /** Display label for the tool link button (e.g. "Open in Life Data Analysis"). */
+  toolLabel?: string;
 }
 
 const SOURCE: Record<number, string> = {
+  22: "https://asqrrd.org/tech-spot-sample-cre-questions-part-22/",
+  23: "https://asqrrd.org/tech-spot-sample-cre-questions-part-23/",
+  24: "https://asqrrd.org/tech-spot-sample-cre-questions-part-24/",
+  25: "https://asqrrd.org/tech-spot-sample-cre-questions-part-25/",
+  26: "https://asqrrd.org/tech-spot-sample-cre-questions-part-26/",
   27: "https://asqrrd.org/tech-spot-sample-cre-questions-part-27/",
   28: "https://asqrrd.org/tech-spot-sample-cre-questions-part-28/",
   29: "https://asqrrd.org/tech-spot-sample-cre-questions-part-29/",
@@ -1057,6 +1066,661 @@ export const CRE_QUESTIONS: CREQuestion[] = [
       "Conclusion: The Eyring model is the only one of the four that naturally handles multiple stress types. It is the answer to 'EXCEPT for which?'",
     ],
     sourceUrl: SOURCE[27],
+  },
+
+  // ══════════════════════════════════════════════════════════════════════
+  //  ADDITIONAL — Tool-Linked Questions (Parts 22-31)
+  //  Each question's solution demonstrates a ReliaSuite calculator tool.
+  // ══════════════════════════════════════════════════════════════════════
+
+  // ── Part V — Design for Reliability / Tolerance Stack-up ──────────────
+  {
+    id: "p31-q7", part: 31, num: 7,
+    bokPart: "V", bokTitle: BOK["V"],
+    topic: "Tolerance Stack-up",
+    stem: "A building support column carries three independent normally-distributed loads — dead load d ~ N(11, 0.7²) kips, live load l ~ N(5.0, 0.6²) kips, and wind load w ~ N(3.8, 1.4²) kips. Determine the mean and standard deviation of the total load.",
+    choices: [
+      { key: "A", text: "μ = 19.8 kips, σ = 1.6 kips" },
+      { key: "B", text: "μ = 19.8 kips, σ = 2.724 kips" },
+      { key: "C", text: "μ = 19.8 kips, σ = 1.676 kips" },
+      { key: "D", text: "μ = 19.8 kips, σ = 7.291 kips" },
+    ],
+    correct: "C",
+    explanation: "For a sum of independent normals, means add and variances add (RSS for σ).",
+    steps: [
+      "Sum of independent normals is itself normal: Total ~ N(μ_total, σ_total²).",
+      "Means add directly: μ_total = 11 + 5.0 + 3.8 = 19.8 kips.",
+      "Variances add: σ_total² = 0.7² + 0.6² + 1.4² = 0.49 + 0.36 + 1.96 = 2.81 kips².",
+      "Standard deviation: σ_total = √2.81 = 1.676 kips (NOT a simple sum of σ's).",
+      "Open Tolerance Analysis, enter three contributors with σ = 0.7, 0.6, 1.4 — the RSS panel returns σ_total = 1.676 kips, identical to this calculation.",
+    ],
+    sourceUrl: SOURCE[31],
+    toolHref: "/tolerance-analysis",
+    toolLabel: "Open in Tolerance Analysis",
+  },
+
+  // ── Part II — Reliability Allocation ──────────────────────────────────
+  {
+    id: "p26-q9", part: 26, num: 9,
+    bokPart: "II", bokTitle: BOK["II"],
+    topic: "Reliability Allocation",
+    stem: "A 4-subsystem series system must achieve R = 0.99 over a 50-hour mission. Current subsystem failure rates (failures/hour) are λ₁ = 0.004, λ₂ = 0.007, λ₃ = 0.008, λ₄ = 0.005. Allocate using weighted apportionment (weights ∝ current λ). What are the four allocated rates λᵢ* (× 10⁻⁴ /hr)?",
+    choices: [
+      { key: "A", text: "(0.335, 0.586, 0.669, 0.418)" },
+      { key: "B", text: "(0.235, 0.486, 0.569, 0.418)" },
+      { key: "C", text: "(0.135, 0.386, 0.469, 0.418)" },
+      { key: "D", text: "(0.135, 0.486, 0.569, 0.418)" },
+    ],
+    correct: "A",
+    explanation: "Allocate the system failure budget proportionally to each subsystem's current failure rate (ARINC method).",
+    steps: [
+      "From R = 0.99 = e^(−λ_sys × 50), solve λ_sys = −ln(0.99)/50 = 2.01 × 10⁻⁴ /hr.",
+      "Sum of current rates: Σλ = 0.004 + 0.007 + 0.008 + 0.005 = 0.024 /hr.",
+      "Weights wᵢ = λᵢ_current / Σλ → w = (0.167, 0.292, 0.333, 0.208).",
+      "Allocated λᵢ* = wᵢ × λ_sys → (0.335, 0.586, 0.669, 0.418) × 10⁻⁴ /hr.",
+      "Open Reliability Allocation, choose the ARINC method, enter system R = 0.99, mission = 50 hr, and the four current λ values. The tool returns each subsystem's required MTBF target alongside the allocated λᵢ*.",
+    ],
+    sourceUrl: SOURCE[26],
+    toolHref: "/reliability-allocation",
+    toolLabel: "Open in Reliability Allocation",
+  },
+
+  // ── Part IV — Sample Size (Zero-Failure Weibull) ──────────────────────
+  {
+    id: "p26-q3", part: 26, num: 3,
+    bokPart: "IV", bokTitle: BOK["IV"],
+    topic: "Sample Size — Weibull",
+    stem: "You must run a zero-failure test on a redesigned ball bearing with Weibull shape β = 2.5. The design predicts characteristic life η = 1,000 hr. Program management constrains you to 5 samples. How long must you test each unit to be 90% confident that η ≥ 1,000 hr?",
+    choices: [
+      { key: "A", text: "733 hr" },
+      { key: "B", text: "851 hr" },
+      { key: "C", text: "975 hr" },
+      { key: "D", text: "1,500 hr" },
+    ],
+    correct: "A",
+    explanation: "For a zero-failure Weibull test, t = η × [−ln(1−C)/n]^(1/β).",
+    steps: [
+      "Zero-failure Weibull formula: t = η × [−ln(1−C)/n]^(1/β).",
+      "Inputs: C = 0.90, n = 5, β = 2.5, η = 1,000 hr.",
+      "Compute the bracket: −ln(1−0.90)/5 = −ln(0.10)/5 = 2.303/5 = 0.4605.",
+      "Raise to 1/β = 1/2.5 = 0.4: 0.4605^0.4 ≈ 0.733.",
+      "t = 1,000 × 0.733 = 733 hr per unit. Open the Sample Size tool's Weibull mode with the same inputs to verify.",
+    ],
+    sourceUrl: SOURCE[26],
+    toolHref: "/sample-size",
+    toolLabel: "Open in Sample Size",
+  },
+
+  // ── Part IV — Sample Size (Zero-Failure Binomial) ─────────────────────
+  {
+    id: "p25-q11", part: 25, num: 11,
+    bokPart: "IV", bokTitle: BOK["IV"],
+    topic: "Sample Size — Binomial",
+    stem: "An engineer runs 50 compressor start tests with zero failures. The customer requires 80% confidence that reliability ≥ 0.90. Did the test meet the goal?",
+    choices: [
+      { key: "A", text: "Yes — demonstrated R ≈ 0.968 at 80% confidence" },
+      { key: "B", text: "No — 50 tests is insufficient at 80% confidence" },
+      { key: "C", text: "Inconclusive — the question is missing the failure threshold" },
+      { key: "D", text: "Cannot tell without knowing the underlying distribution" },
+    ],
+    correct: "A",
+    explanation: "Zero-failure binomial test: 1 − C = R^n, so the demonstrated reliability R = (1 − C)^(1/n).",
+    steps: [
+      "Binomial zero-failure relation: P(zero failures | true reliability R) = R^n. Set this equal to 1 − C.",
+      "Solve for the demonstrated R: R = (1 − C)^(1/n) = (1 − 0.80)^(1/50) = 0.2^0.02.",
+      "0.2^0.02 = exp(0.02 × ln 0.2) = exp(−0.0322) = 0.968.",
+      "Demonstrated R = 0.968 ≥ 0.90 target → goal met with margin.",
+      "Inverse check in the Sample Size tool (zero-failure binomial mode): for R = 0.90 at C = 0.80, required n = ln(0.20)/ln(0.90) ≈ 16. Running 50 tests is far more than required.",
+    ],
+    sourceUrl: SOURCE[25],
+    toolHref: "/sample-size",
+    toolLabel: "Open in Sample Size",
+  },
+
+  // ── Part V — Warranty / Fleet MCF Forecast ────────────────────────────
+  {
+    id: "p26-q8", part: 26, num: 8,
+    bokPart: "V", bokTitle: BOK["V"],
+    topic: "Warranty / MCF",
+    stem: "A fleet of 100 engines follows a Weibull failure mode with β = 3 and η = 1,000 hr. Five subsets of 20 engines each currently have ages 150, 200, 250, 300, and 350 hr. Utilisation is 25 hr/month. How many additional failures are expected in the next 6 months (≈ 150 additional hours)?",
+    choices: [
+      { key: "A", text: "1.9" },
+      { key: "B", text: "2.4" },
+      { key: "C", text: "4.9" },
+      { key: "D", text: "8.6" },
+    ],
+    correct: "C",
+    explanation: "Use the conditional Weibull failure probability ΔF = [F(t+150) − F(t)] / [1 − F(t)] for each age band, then sum.",
+    steps: [
+      "Weibull CDF: F(t) = 1 − exp(−(t/1000)³).",
+      "For each subset, compute conditional failure probability over the next 150 hr: ΔF = [F(t+150) − F(t)] / [1 − F(t)].",
+      "Subset (t=150): F(150)=0.0034, F(300)=0.0266 → ΔF=0.0233; expected failures = 20 × 0.0233 ≈ 0.47.",
+      "Repeat for t = 200, 250, 300, 350 → expected failures ≈ 0.69, 0.94, 1.24, 1.58.",
+      "Sum: 0.47 + 0.69 + 0.94 + 1.24 + 1.58 ≈ 4.92 ≈ 4.9 expected failures over 6 months. Open Warranty MCF, enter β = 3, η = 1,000, 100 units with the age stratification — the projection panel returns the same forecast plus warranty cost.",
+    ],
+    sourceUrl: SOURCE[26],
+    toolHref: "/warranty-mcf",
+    toolLabel: "Open in Warranty MCF",
+  },
+
+  // ── Part V — Production Screening (ESS) ───────────────────────────────
+  {
+    id: "p25-q9", part: 25, num: 9,
+    bokPart: "V", bokTitle: BOK["V"],
+    topic: "Production Screening",
+    stem: "Which of the following statements about Environmental Stress Screening (ESS) are TRUE? I. ESS is a screening process — not a sample test. II. ESS is not Burn-in; it stresses the product to operational extremes. III. ESS is used in manufacturing/production to catch latent defects. IV. All items in a product line should be exposed to ESS.",
+    choices: [
+      { key: "A", text: "I, II, IV only" },
+      { key: "B", text: "I, III, IV only" },
+      { key: "C", text: "II, III, IV only" },
+      { key: "D", text: "I, II, III, and IV — all are true" },
+    ],
+    correct: "D",
+    explanation: "All four statements describe core ESS principles per IEST RP-DTE-031 and MIL-HDBK-344.",
+    steps: [
+      "I — ESS is a 100%-units process screen, not a sampling-based qualification test → TRUE.",
+      "II — Burn-in applies a single benign stress (typically temperature) for many hours; ESS combines temperature cycling + vibration to operational extremes for short duration → TRUE.",
+      "III — ESS targets latent manufacturing defects (cold solder, marginal die attach, contamination) that survived inspection → TRUE.",
+      "IV — Sampling defeats the purpose; every unit must be screened to weed out the defectives → TRUE.",
+      "Open the Burn-In Optimizer to plan ESS dwell times and cost trade-offs from your HALT-derived stress limits.",
+    ],
+    sourceUrl: SOURCE[25],
+    toolHref: "/burn-in",
+    toolLabel: "Open in Burn-In Optimizer",
+  },
+
+  // ── Part IV — Reliability Growth (Crow-AMSAA β) ───────────────────────
+  {
+    id: "p25-q6", part: 25, num: 6,
+    bokPart: "IV", bokTitle: BOK["IV"],
+    topic: "Reliability Growth",
+    stem: "A first-prototype laser-powered sausage slicer fails at the following times (minutes) during a failure-truncated test-fix-test program: 1.1, 3.9, 6.2, 17.8, 79.7, 113.1, 206.4, 239.1. Determine the Crow-AMSAA growth shape parameter β.",
+    choices: [
+      { key: "A", text: "β ≈ 0.40 — strong reliability growth" },
+      { key: "B", text: "β ≈ 0.93 — modest growth" },
+      { key: "C", text: "β ≈ 1.31 — degradation" },
+      { key: "D", text: "β ≈ 1.15 — degradation" },
+    ],
+    correct: "A",
+    explanation: "Crow-AMSAA: N(t) = λ·t^β. β < 1 means failure intensity is decreasing → reliability growth.",
+    steps: [
+      "Crow-AMSAA cumulative model: N(t) = λ·t^β. Failure intensity ρ(t) = λ·β·t^(β−1).",
+      "Failure-truncated MLE for β with n failures (the last failure marks T): β̂ = (n − 1) / Σᵢ₌₁ⁿ⁻¹ ln(T / tᵢ).",
+      "T = 239.1. For i = 1..7: ln(239.1/tᵢ) = 5.382 + 4.116 + 3.652 + 2.598 + 1.099 + 0.749 + 0.147 = 17.743.",
+      "β̂ = (8 − 1) / 17.743 = 7 / 17.743 ≈ 0.395 ≈ 0.40.",
+      "β < 1 confirms strong reliability growth — failure intensity is decreasing as fixes accumulate. Open Reliability Growth with these eight failure times to fit the model and project when MTBF reaches your goal.",
+    ],
+    sourceUrl: SOURCE[25],
+    toolHref: "/reliability-growth",
+    toolLabel: "Open in Reliability Growth",
+  },
+
+  // ── Part IV — Reliability Growth (Project test time to MTBF goal) ─────
+  {
+    id: "p24-q5", part: 24, num: 5,
+    bokPart: "IV", bokTitle: BOK["IV"],
+    topic: "Reliability Growth",
+    stem: "A reliability-growth program has logged failures at 30, 600, 1,400, and 2,500 hr (failure-truncated). Using a Crow-AMSAA fit to project forward, what is the instantaneous MTBF achieved at the end of the test (t = 2,500 hr)?",
+    choices: [
+      { key: "A", text: "≈ 1,340 hr" },
+      { key: "B", text: "≈ 625 hr" },
+      { key: "C", text: "≈ 100 hr" },
+      { key: "D", text: "≈ 5,000 hr" },
+    ],
+    correct: "A",
+    explanation: "Use the failure-truncated Crow-AMSAA MLE for β, then compute instantaneous failure rate ρ(T) = nβ/T.",
+    steps: [
+      "Failure-truncated MLE for β: β̂ = (n − 1) / Σᵢ₌₁ⁿ⁻¹ ln(T/tᵢ). With T = 2,500: ln(2500/30) + ln(2500/600) + ln(2500/1400) = 4.423 + 1.427 + 0.580 = 6.430.",
+      "β̂ = 3 / 6.430 ≈ 0.467 — strong growth (β < 1).",
+      "Instantaneous failure rate at the end of test: ρ(T) = n·β / T = 4 × 0.467 / 2,500 ≈ 7.47 × 10⁻⁴ /hr.",
+      "Instantaneous MTBF = 1 / ρ(T) ≈ 1,340 hr — already above the common 1,000-hr goal, so the program can transition out of growth testing.",
+      "Open Reliability Growth — enter the four failure times to confirm the fitted β, λ, and instantaneous MTBF; the projection panel also tells you when the next MTBF milestone is reached if growth continues.",
+    ],
+    sourceUrl: SOURCE[24],
+    toolHref: "/reliability-growth",
+    toolLabel: "Open in Reliability Growth",
+  },
+
+  // ── Part IV — ALT (Inverse Power Law) ─────────────────────────────────
+  {
+    id: "p24-q10", part: 24, num: 10,
+    bokPart: "IV", bokTitle: BOK["IV"],
+    topic: "Accelerated Life Testing",
+    stem: "An electric motor was life-tested at multiple speeds at constant load. The data fit an Inverse Power Law life model L(S) ∝ S^(−n) with the log-log slope giving n = 4. Use stress is 1,800 rpm; test stress is 4,800 rpm. What is the acceleration factor (AF)?",
+    choices: [
+      { key: "A", text: "30.6" },
+      { key: "B", text: "44.6" },
+      { key: "C", text: "50.6" },
+      { key: "D", text: "42.9" },
+    ],
+    correct: "C",
+    explanation: "Inverse Power Law: AF = (S_test / S_use)^n.",
+    steps: [
+      "Inverse Power Law life model: L(S) = A · S^(−n). Acceleration factor between two stresses: AF = L(S_use)/L(S_test) = (S_test/S_use)^n.",
+      "Compute the stress ratio: S_test / S_use = 4,800 / 1,800 = 2.667.",
+      "Raise to n = 4: 2.667^4 = (2.667²)² = 7.111² = 50.6.",
+      "Therefore AF ≈ 50.6 — one hour at 4,800 rpm represents ~50.6 hr at 1,800 rpm use.",
+      "Open ALT, choose Inverse Power Law, enter use stress 1,800, test stress 4,800, exponent n = 4 — the tool returns AF ≈ 50.6 and projects the use-condition life curve.",
+    ],
+    sourceUrl: SOURCE[24],
+    toolHref: "/alt",
+    toolLabel: "Open in ALT",
+  },
+
+  // ── Part V — Maintainability / Achieved Availability ──────────────────
+  {
+    id: "p24-q8", part: 24, num: 8,
+    bokPart: "V", bokTitle: BOK["V"],
+    topic: "Availability",
+    stem: "A piece of equipment has MTBF = 527 hr, MTBMA (mean time between maintenance actions) = 144 hr, MTTR = 5 hr, MMAT (mean maintenance action time) = 3 hr, MAMT (mean active maintenance time) = 6 hr. What is the achieved availability A_a?",
+    choices: [
+      { key: "A", text: "0.98" },
+      { key: "B", text: "0.273" },
+      { key: "C", text: "0.966" },
+      { key: "D", text: "0.820" },
+    ],
+    correct: "A",
+    explanation: "Achieved availability accounts for both corrective and preventive maintenance: A_a = MTBMA / (MTBMA + MMAT).",
+    steps: [
+      "Three availability variants are commonly used: Inherent A_i = MTBF/(MTBF+MTTR); Achieved A_a = MTBMA/(MTBMA+MMAT); Operational A_o = MTBM/(MTBM+MDT).",
+      "Achieved availability uses scheduled + unscheduled maintenance actions (MTBMA) and the mean maintenance action time (MMAT).",
+      "A_a = 144 / (144 + 3) = 144 / 147 = 0.9796 ≈ 0.98.",
+      "For comparison: A_i = 527/(527+5) = 0.991 — slightly higher because it ignores preventive maintenance.",
+      "Open Maintainability, enter the three intervals, and the tool computes A_i, A_a, and A_o side-by-side with their full formulas displayed.",
+    ],
+    sourceUrl: SOURCE[24],
+    toolHref: "/maintainability",
+    toolLabel: "Open in Maintainability",
+  },
+
+  // ── Part IV — Monte Carlo (Two disk drives parallel) ──────────────────
+  {
+    id: "p23-q3", part: 23, num: 3,
+    bokPart: "IV", bokTitle: BOK["IV"],
+    topic: "System Reliability — Parallel",
+    stem: "A home computer has two identical 3.5\" disk drives in active parallel — operation requires at least one drive working. Each drive has reliability R(t) = exp(−λt) with λ = 8 × 10⁻⁵ /hr. What is the probability of successful operation for 1,000 hr?",
+    choices: [
+      { key: "A", text: "0.9426" },
+      { key: "B", text: "0.9941" },
+      { key: "C", text: "0.9373" },
+      { key: "D", text: "0.9833" },
+    ],
+    correct: "B",
+    explanation: "For two identical units in active parallel, R_sys = 1 − (1 − R)².",
+    steps: [
+      "Compute single-drive reliability at t = 1,000 hr: R = exp(−λt) = exp(−8×10⁻⁵ × 1000) = exp(−0.08) = 0.9231.",
+      "Compute single-drive unreliability: Q = 1 − R = 0.0769.",
+      "Both drives must fail for the system to fail (parallel logic, independent failures): Q_sys = Q² = 0.0769² = 0.00591.",
+      "System reliability: R_sys = 1 − Q_sys = 0.9941.",
+      "Open Monte Carlo with two parallel components, each Weibull(β = 1, η = 1/λ = 12,500 hr), 10,000 trials — the tool returns the same R_sys plus the failure-time distribution rather than a single point estimate.",
+    ],
+    sourceUrl: SOURCE[23],
+    toolHref: "/monte-carlo",
+    toolLabel: "Open in Monte Carlo",
+  },
+
+  // ── Part IV — Monte Carlo (Weibull active parallel formula) ───────────
+  {
+    id: "p31-q4", part: 31, num: 4,
+    bokPart: "IV", bokTitle: BOK["IV"],
+    topic: "System Reliability — Parallel",
+    stem: "Two identical units in active parallel each follow a Weibull(η, β) life distribution with β > 1. Which expression gives the system reliability function?",
+    choices: [
+      { key: "A", text: "R_sys(t) = 1 − [1 − exp(−(t/η)^β)]²" },
+      { key: "B", text: "R_sys(t) = exp(−2(t/η)^β)" },
+      { key: "C", text: "R_sys(t) = 2·exp(−(t/η)^β)" },
+      { key: "D", text: "R_sys(t) = exp(−(t/η)^β) / 2" },
+    ],
+    correct: "A",
+    explanation: "Both independent units must fail for an active-parallel system to fail.",
+    steps: [
+      "Single-unit reliability for Weibull: R_i(t) = exp(−(t/η)^β).",
+      "Single-unit unreliability: Q_i(t) = 1 − exp(−(t/η)^β).",
+      "Both must fail (independent): Q_sys(t) = Q_i(t)² = [1 − exp(−(t/η)^β)]².",
+      "R_sys(t) = 1 − Q_sys(t) = 1 − [1 − exp(−(t/η)^β)]².",
+      "The closed form gives a point estimate; Monte Carlo also returns the system failure-time distribution and B-life percentiles for arbitrary η and β values.",
+    ],
+    sourceUrl: SOURCE[31],
+    toolHref: "/monte-carlo",
+    toolLabel: "Open in Monte Carlo",
+  },
+
+  // ── Part III — Binomial Sampling ──────────────────────────────────────
+  {
+    id: "p23-q5", part: 23, num: 5,
+    bokPart: "III", bokTitle: BOK["III"],
+    topic: "Probability",
+    stem: "A supplier claims its process is 90% defect-free (defective rate p = 0.10). A customer samples n = 25 parts and finds 7 defective. If the supplier's claim is true, what is P(X ≥ 7)?",
+    choices: [
+      { key: "A", text: "0.9977" },
+      { key: "B", text: "0.9905" },
+      { key: "C", text: "0.0095" },
+      { key: "D", text: "0.0023" },
+    ],
+    correct: "C",
+    explanation: "X ~ Binomial(n=25, p=0.10). The right-tail probability quantifies how unlikely 7+ defects would be if the claim held.",
+    steps: [
+      "Model: X ~ Binomial(n = 25, p = 0.10). Expected defects = np = 2.5.",
+      "Compute P(X ≥ 7) = 1 − P(X ≤ 6) = 1 − Σ_{k=0..6} C(25,k)·0.10^k·0.90^(25−k).",
+      "Cumulative through k = 6: P(X ≤ 6) ≈ 0.9905.",
+      "P(X ≥ 7) ≈ 1 − 0.9905 = 0.0095 — under 1% chance, strong evidence the supplier's claim is false.",
+      "The Sample Size tool also handles the inverse: 'how many parts must I sample to detect p ≥ 0.20 with 95% confidence?' — switch it into acceptance-sampling mode.",
+    ],
+    sourceUrl: SOURCE[23],
+    toolHref: "/sample-size",
+    toolLabel: "Open in Sample Size",
+  },
+
+  // ── Part II — FMEA Action Priority ────────────────────────────────────
+  {
+    id: "p23-q9", part: 23, num: 9,
+    bokPart: "II", bokTitle: BOK["II"],
+    topic: "FMEA",
+    stem: "When prioritising FMEA corrective actions, which ranking should be considered FIRST?",
+    choices: [
+      { key: "A", text: "Overall RPN (Risk Priority Number)" },
+      { key: "B", text: "Highest severity ranking" },
+      { key: "C", text: "Highest occurrence ranking" },
+      { key: "D", text: "Highest severity × occurrence" },
+    ],
+    correct: "B",
+    explanation: "Per AIAG/VDA FMEA Handbook (4th ed.), severity is addressed first regardless of RPN.",
+    steps: [
+      "AIAG/VDA FMEA Handbook (4th edition) explicitly directs teams to address Severity first — safety/regulatory failure modes (S = 9 or 10) must be designed out before lower-severity items, regardless of RPN.",
+      "RPN can mislead: a failure with S = 10, O = 1, D = 1 has RPN = 10 (low) but is unacceptable on its own.",
+      "The new Action Priority (AP) matrix has replaced RPN — it weights Severity strongest, Occurrence second, Detection last.",
+      "Occurrence-first or RPN-first prioritisation can leave catastrophic failure modes unaddressed.",
+      "Open the FMEA tool — line items sort by Severity by default and any S ≥ 9 row is flagged red regardless of RPN.",
+    ],
+    sourceUrl: SOURCE[23],
+    toolHref: "/fmea",
+    toolLabel: "Open in FMEA",
+  },
+
+  // ── Part V — FRACAS ───────────────────────────────────────────────────
+  {
+    id: "p23-q7", part: 23, num: 7,
+    bokPart: "V", bokTitle: BOK["V"],
+    topic: "FRACAS",
+    stem: "For an effective FRACAS (Failure Reporting, Analysis, and Corrective Action System), how many failures of a given mode should be allowed before corrective action is undertaken?",
+    choices: [
+      { key: "A", text: "First occurrence" },
+      { key: "B", text: "Second occurrence" },
+      { key: "C", text: "Third occurrence" },
+      { key: "D", text: "Fourth occurrence" },
+    ],
+    correct: "A",
+    explanation: "The 'C' in FRACAS is 'Corrective' — every new failure mode triggers an investigation on first occurrence.",
+    steps: [
+      "FRACAS = Failure Reporting, Analysis, and Corrective Action System. The Corrective leg activates on every new failure mode.",
+      "Waiting for repeats lets a systemic problem propagate through the field, accumulate field returns, and erode customer trust.",
+      "The 8D problem-solving process (D3-D6) explicitly requires action on the first occurrence: contain, root-cause, fix, verify.",
+      "Repeat occurrences indicate a FAILED corrective action — they should never be the trigger.",
+      "Open the FRACAS tool to log a failure — the workflow requires a documented root cause and corrective action before the record can be closed.",
+    ],
+    sourceUrl: SOURCE[23],
+    toolHref: "/fracas",
+    toolLabel: "Open in FRACAS",
+  },
+
+  // ── Part III — Normal Distribution (Battery B10) ──────────────────────
+  {
+    id: "p22-q1", part: 22, num: 1,
+    bokPart: "III", bokTitle: BOK["III"],
+    topic: "Normal Distribution",
+    stem: "Battery life is normally distributed with mean μ = 150 hr and variance σ² = 400 hr². Find the B10 life (10th percentile of the failure-time distribution).",
+    choices: [
+      { key: "A", text: "128.1 hr" },
+      { key: "B", text: "124.4 hr" },
+      { key: "C", text: "122.6 hr" },
+      { key: "D", text: "110.0 hr" },
+    ],
+    correct: "B",
+    explanation: "B10 is the time by which 10% of units have failed: B10 = μ + Z₀.₁₀ · σ.",
+    steps: [
+      "Convert variance to standard deviation: σ = √400 = 20 hr.",
+      "B10 corresponds to the 10th percentile: P(T ≤ B10) = 0.10.",
+      "Look up the standard-normal Z-value for the 10th percentile: Z₀.₁₀ = −1.282.",
+      "Apply B10 = μ + Z·σ = 150 + (−1.282)(20) = 150 − 25.64 = 124.36 hr ≈ 124.4 hr.",
+      "Open Life Data Analysis, choose the Normal distribution, enter μ = 150 and σ = 20 — the tool reports B10 directly off the cumulative plot.",
+    ],
+    sourceUrl: SOURCE[22],
+    toolHref: "/life-data",
+    toolLabel: "Open in Life Data Analysis",
+  },
+
+  // ── Part IV — RBD (2-of-3 voting) ─────────────────────────────────────
+  {
+    id: "p22-q8", part: 22, num: 8,
+    bokPart: "IV", bokTitle: BOK["IV"],
+    topic: "System Reliability — RBD",
+    stem: "A system has three subsystems each with reliability R; the system requires at least 2 of 3 to operate. Express the system reliability.",
+    choices: [
+      { key: "A", text: "R_sys = 3R³ − 2R²" },
+      { key: "B", text: "R_sys = 3R² − 2R³" },
+      { key: "C", text: "R_sys = R²" },
+      { key: "D", text: "R_sys = 2R² − 3R³" },
+    ],
+    correct: "B",
+    explanation: "k-of-n reliability with k=2, n=3 gives R_sys = 3R² − 2R³.",
+    steps: [
+      "Probability of exactly 2 working: C(3,2)·R²·(1−R) = 3R²(1−R) = 3R² − 3R³.",
+      "Probability of all 3 working: R³.",
+      "Sum (since 'at least 2' means exactly 2 or all 3): R_sys = 3R² − 3R³ + R³ = 3R² − 2R³.",
+      "Sanity check: at R=1 → 3 − 2 = 1 ✓. At R=0 → 0 ✓.",
+      "Open RBD, drag a k-of-n block (k=2, n=3) with component R as input — the closed-form expression and numerical value match exactly.",
+    ],
+    sourceUrl: SOURCE[22],
+    toolHref: "/rbd",
+    toolLabel: "Open in RBD",
+  },
+
+  // ── Part IV — Reliability Prediction (FITS sum) ───────────────────────
+  {
+    id: "p22-q10", part: 22, num: 10,
+    bokPart: "IV", bokTitle: BOK["IV"],
+    topic: "Reliability Prediction",
+    stem: "An electronic system has three subsystems in series with constant failure rates 1,500, 1,500, and 2,000 FIT (failures per 10⁹ hr). What is the total system failure rate?",
+    choices: [
+      { key: "A", text: "1,500 FIT" },
+      { key: "B", text: "3,000 FIT" },
+      { key: "C", text: "4,000 FIT" },
+      { key: "D", text: "5,000 FIT" },
+    ],
+    correct: "D",
+    explanation: "For series systems with exponential subsystems, λ_sys = Σ λᵢ.",
+    steps: [
+      "Series reliability with constant failure rates: R_sys(t) = Π exp(−λᵢ·t) = exp(−Σλᵢ·t). Therefore λ_sys = Σ λᵢ.",
+      "Sum: 1,500 + 1,500 + 2,000 = 5,000 FIT.",
+      "Convert to MTBF: 1 FIT = 10⁻⁹ failures/hr → λ_sys = 5 × 10⁻⁶ /hr → MTBF = 200,000 hr.",
+      "FIT is the standard unit used by MIL-HDBK-217, Telcordia SR-332, and IEC 62380.",
+      "Open Reliability Prediction, enter your bill of materials with each part's stress factors, and the tool computes the system FIT, MTBF, and a part-level Pareto.",
+    ],
+    sourceUrl: SOURCE[22],
+    toolHref: "/reliability-prediction",
+    toolLabel: "Open in Reliability Prediction",
+  },
+
+  // ── Part IV — RBD (Water pump) ────────────────────────────────────────
+  {
+    id: "p27-q5", part: 27, num: 5,
+    bokPart: "IV", bokTitle: BOK["IV"],
+    topic: "System Reliability — RBD",
+    stem: "A water pump has subsystem A (R = 0.95), subsystem B (constant λ = 3 × 10⁻⁵ /hr), and subsystem C (R = 0.98), all in series. Assuming exponential life for B, what is the system reliability at 1,000 hr?",
+    choices: [
+      { key: "A", text: "0.9034" },
+      { key: "B", text: "0.6897" },
+      { key: "C", text: "0.7986" },
+      { key: "D", text: "0.9546" },
+    ],
+    correct: "A",
+    explanation: "Series system: multiply each subsystem's reliability at the mission time.",
+    steps: [
+      "Subsystem B is exponential: R_B(1000) = exp(−λt) = exp(−0.00003 × 1000) = exp(−0.03) = 0.9704.",
+      "Series multiplication: R_sys = R_A × R_B × R_C.",
+      "= 0.95 × 0.9704 × 0.98.",
+      "= 0.9034.",
+      "Open RBD, drag three blocks in series and set their R values — the tool returns 0.9034 and identifies the weakest link (subsystem A in this case).",
+    ],
+    sourceUrl: SOURCE[27],
+    toolHref: "/rbd",
+    toolLabel: "Open in RBD",
+  },
+
+  // ── Part IV — Reliability Growth (Rocket instantaneous failure rate) ──
+  {
+    id: "p29-q6", part: 29, num: 6,
+    bokPart: "IV", bokTitle: BOK["IV"],
+    topic: "Reliability Growth",
+    stem: "A rocket programme's Crow-AMSAA fit gives N(t) = 1.333 × 10⁻² · t^0.527. What is the projected instantaneous failure rate at t = 1,000,000 sec of test maturity?",
+    choices: [
+      { key: "A", text: "1.02 / 100,000 sec" },
+      { key: "B", text: "0.85 / 100,000 sec" },
+      { key: "C", text: "0.75 / 100,000 sec" },
+      { key: "D", text: "1.32 / 100,000 sec" },
+    ],
+    correct: "A",
+    explanation: "Instantaneous failure rate is the derivative of N(t): ρ(t) = λ·β·t^(β−1).",
+    steps: [
+      "Crow-AMSAA cumulative failures: N(t) = λ·t^β with λ = 1.333 × 10⁻² and β = 0.527.",
+      "Instantaneous failure rate: ρ(t) = dN/dt = λ·β·t^(β−1) = 0.01333 × 0.527 × t^(−0.473).",
+      "Evaluate t^(−0.473) at t = 10⁶: t^(−0.473) = 10^(6 × −0.473) = 10^(−2.838) = 1.452 × 10⁻³.",
+      "Multiply: ρ(10⁶) = 0.01333 × 0.527 × 1.452 × 10⁻³ = 1.02 × 10⁻⁵ /sec = 1.02 / 100,000 sec.",
+      "Open Reliability Growth — enter your test failures and the tool fits λ and β automatically and overlays the instantaneous-rate trace on the cumulative plot.",
+    ],
+    sourceUrl: SOURCE[29],
+    toolHref: "/reliability-growth",
+    toolLabel: "Open in Reliability Growth",
+  },
+
+  // ── Part III — Bayesian Inference ─────────────────────────────────────
+  {
+    id: "p25-q10", part: 25, num: 10,
+    bokPart: "III", bokTitle: BOK["III"],
+    topic: "Probability",
+    stem: "An ultrasonic crack-detection kit returns a true positive 98% of the time and a false positive 3% of the time. 5% of all parts truly have a crack. If a part tests positive, what is the probability it really has a crack?",
+    choices: [
+      { key: "A", text: "0.9215" },
+      { key: "B", text: "0.9225" },
+      { key: "C", text: "0.6322" },
+      { key: "D", text: "0.7533" },
+    ],
+    correct: "C",
+    explanation: "Bayes' theorem: P(crack | +) = P(+ | crack) · P(crack) / P(+).",
+    steps: [
+      "Define: P(crack) = 0.05; P(+ | crack) = 0.98; P(+ | no crack) = 0.03; P(no crack) = 0.95.",
+      "Compute the marginal P(+): P(+) = P(+|crack)·P(crack) + P(+|no crack)·P(no crack) = 0.98(0.05) + 0.03(0.95) = 0.049 + 0.0285 = 0.0775.",
+      "Apply Bayes: P(crack | +) = 0.049 / 0.0775 = 0.6322.",
+      "Lesson: even with 98% sensitivity, the low base rate (5%) yields ~37% false-positive rate among positives. Always factor in prior probability.",
+      "Open Life Data Analysis — its diagnostics module applies the same Bayesian update when reconciling field-failure evidence against test-bench priors.",
+    ],
+    sourceUrl: SOURCE[25],
+    toolHref: "/life-data",
+    toolLabel: "Open in Life Data Analysis",
+  },
+
+  // ── Part IV — RBD (3-engine 2-of-3 voting) ────────────────────────────
+  {
+    id: "p26-q7", part: 26, num: 7,
+    bokPart: "IV", bokTitle: BOK["IV"],
+    topic: "System Reliability — RBD",
+    stem: "A 3-engine aircraft requires at least 2 of 3 engines functional to fly. Each engine reliability is 0.995. What is the success probability for a flight?",
+    choices: [
+      { key: "A", text: "0.9998" },
+      { key: "B", text: "0.985" },
+      { key: "C", text: "0.99945" },
+      { key: "D", text: "0.999925" },
+    ],
+    correct: "D",
+    explanation: "Apply the 2-of-3 voting formula: R_sys = 3R²(1−R) + R³.",
+    steps: [
+      "k-of-n voting (k=2, n=3): R_sys = 3R²(1−R) + R³.",
+      "Compute R² = 0.995² = 0.990025; (1−R) = 0.005.",
+      "Term 1: 3 × 0.990025 × 0.005 = 0.014850.",
+      "Term 2: R³ = 0.995³ = 0.985075.",
+      "R_sys = 0.014850 + 0.985075 = 0.999925. Open RBD with a 2-of-3 voting block (R = 0.995) — the tool confirms the result and lets you sweep R to set engine-supplier reliability targets.",
+    ],
+    sourceUrl: SOURCE[26],
+    toolHref: "/rbd",
+    toolLabel: "Open in RBD",
+  },
+
+  // ── Part IV — RBD (12 O-rings in series) ──────────────────────────────
+  {
+    id: "p23-q4", part: 23, num: 4,
+    bokPart: "IV", bokTitle: BOK["IV"],
+    topic: "System Reliability — RBD",
+    stem: "The Space Shuttle had 12 critical O-rings; if any one fails, the vehicle is lost. Each O-ring failure probability is 0.01 (independent failures). What is the probability of an explosion?",
+    choices: [
+      { key: "A", text: "0.1047" },
+      { key: "B", text: "0.1136" },
+      { key: "C", text: "0.0135" },
+      { key: "D", text: "Less than 0.001" },
+    ],
+    correct: "B",
+    explanation: "Series system: all 12 O-rings must survive. Q_sys = 1 − R^12.",
+    steps: [
+      "Each O-ring survival probability: R_i = 1 − 0.01 = 0.99.",
+      "All 12 must survive (series): R_sys = 0.99^12.",
+      "0.99^12 = 0.8864.",
+      "Catastrophic failure probability = 1 − 0.8864 = 0.1136 (over 11%).",
+      "Lesson: stacking high-reliability items in series quickly erodes overall reliability. Open RBD — a 12-block series chain at R=0.99 each returns Q_sys = 0.114 and ranks the contribution of each block.",
+    ],
+    sourceUrl: SOURCE[23],
+    toolHref: "/rbd",
+    toolLabel: "Open in RBD",
+  },
+
+  // ── Part IV — RBD (4-of-5 voting) ─────────────────────────────────────
+  {
+    id: "p23-q6", part: 23, num: 6,
+    bokPart: "IV", bokTitle: BOK["IV"],
+    topic: "System Reliability — RBD",
+    stem: "An interplanetary probe has 5 synchronous flight computers. Launch occurs only if at least 4 agree. Each computer has reliability 0.995. What is P(successful launch)?",
+    choices: [
+      { key: "A", text: "0.9985" },
+      { key: "B", text: "0.9975" },
+      { key: "C", text: "0.99975" },
+      { key: "D", text: "0.991" },
+    ],
+    correct: "C",
+    explanation: "k-of-n voting: R_sys = R⁵ + 5·R⁴·(1−R) for k=4, n=5.",
+    steps: [
+      "Need at least 4 of 5 working: R_sys = P(exactly 4) + P(all 5).",
+      "P(all 5) = R⁵ = 0.995⁵ = 0.9752.",
+      "P(exactly 4) = C(5,4)·R⁴·(1−R) = 5 × 0.9801 × 0.005 = 0.024503.",
+      "R_sys = 0.9752 + 0.02450 = 0.99975.",
+      "Lesson: k-of-n voting with n−k+1 ≥ 2 dramatically reduces single-string risk. Open RBD with a k-of-n block (k=4, n=5, R=0.995) to confirm.",
+    ],
+    sourceUrl: SOURCE[23],
+    toolHref: "/rbd",
+    toolLabel: "Open in RBD",
+  },
+
+  // ── Part IV — RBD (Parallel + common-cause human error) ───────────────
+  {
+    id: "p24-q3", part: 24, num: 3,
+    bokPart: "IV", bokTitle: BOK["IV"],
+    topic: "System Reliability — Parallel",
+    stem: "Two identical units run in active parallel. Each may fail by hardware (F = 0.05) or non-critical human error (f_nc = 0.02). The system additionally suffers a critical (common-cause) human error with probability f_c = 0.01 regardless of unit state. What is the system reliability?",
+    choices: [
+      { key: "A", text: "0.9853" },
+      { key: "B", text: "0.8667" },
+      { key: "C", text: "0.8581" },
+      { key: "D", text: "0.9952" },
+    ],
+    correct: "A",
+    explanation: "Combine within-unit failure modes, parallel both units, then apply the common-cause human-error term in series.",
+    steps: [
+      "Within a single unit, hardware and non-critical human error are independent: R_unit = (1 − F)(1 − f_nc) = 0.95 × 0.98 = 0.931.",
+      "Two units in active parallel (independent): R_par = 1 − (1 − R_unit)² = 1 − 0.069² = 1 − 0.00476 = 0.9952.",
+      "Critical human error is COMMON-CAUSE — it bypasses redundancy and acts in series with the parallel block: R_sys = R_par × (1 − f_c) = 0.9952 × 0.99 = 0.9853.",
+      "Insight: common-cause events MUST be modelled outside the parallel block; otherwise you over-credit redundancy.",
+      "Open RBD — model two parallel units (R=0.931 each) followed by a common-cause series block (R=0.99) to get the same 0.9853.",
+    ],
+    sourceUrl: SOURCE[24],
+    toolHref: "/rbd",
+    toolLabel: "Open in RBD",
   },
 
 ];

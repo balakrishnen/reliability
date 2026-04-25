@@ -6,10 +6,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { Link } from "wouter";
 import {
   CheckCircle2, XCircle, Shuffle, RotateCcw, ExternalLink,
   BookOpen, Target, ImageIcon, ChevronDown, ChevronUp,
-  ArrowLeft, Play, Trophy, Layers,
+  ArrowLeft, Play, Trophy, Layers, Wrench,
 } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -231,7 +232,7 @@ function TopicSelectionView({
       </div>
 
       <p className="text-[10px] text-muted-foreground text-center leading-relaxed">
-        Questions sourced from <strong>ASQ Reliability & Risk Division</strong> Tech Spot, Parts 27–31 by Tim Gaens.{" "}
+        Questions sourced from <strong>ASQ Reliability & Risk Division</strong> Tech Spot, Parts 22–31 by Tim Gaens.{" "}
         <a href="https://asqrrd.org/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">asqrrd.org</a>
       </p>
     </div>
@@ -273,11 +274,24 @@ function ExplanationPanel({ question }: { question: CREQuestion }) {
               </li>
             ))}
           </ol>
+          {question.toolHref && (
+            <Link
+              href={question.toolHref}
+              className={cn(
+                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors",
+                colors.stepNum,
+                "hover:opacity-80",
+              )}
+            >
+              <Wrench className="w-3 h-3" />
+              {question.toolLabel || "Open in tool"}
+            </Link>
+          )}
           <a
             href={question.sourceUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+            className="ml-2 inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
           >
             <ExternalLink className="w-3 h-3" />
             View original question (Part {question.part})

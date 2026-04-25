@@ -2357,11 +2357,11 @@ export default function Training() {
               <div className="flex gap-3 items-start">
                 <PenLine className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-sm font-semibold text-sky-800 dark:text-sky-300">ASQ CRE Sample Practice Questions — Parts 27–31</p>
+                  <p className="text-sm font-semibold text-sky-800 dark:text-sky-300">ASQ CRE Sample Practice Questions — Parts 22–31</p>
                   <p className="text-xs text-sky-700 dark:text-sky-400 mt-1">
-                    50 multiple-choice questions sourced from the ASQ Reliability & Risk Division Tech Spot series.
-                    Covers Weibull analysis, exponential distribution, system reliability, ALT, statistics, FTA, and more.
-                    Select an answer to see immediate feedback and a full solution explanation.
+                    Multiple-choice questions sourced from the ASQ Reliability &amp; Risk Division Tech Spot series.
+                    Covers Weibull analysis, exponential distribution, system reliability, ALT, statistics, FTA, FMEA, FRACAS, reliability allocation, tolerance stack-up and more.
+                    Select an answer for immediate feedback and a full step-by-step solution. Many solutions include an "Open in tool" link that launches the matching ReliaSuite calculator pre-loaded with the problem.
                   </p>
                 </div>
               </div>
