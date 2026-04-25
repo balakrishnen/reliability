@@ -131,7 +131,12 @@ const STATUS_COLORS: Record<string, string> = {
 const PRINT_CSS = `
 @media print {
   @page { size: letter; margin: 0.6in 0.5in; }
-  html, body { background: white !important; color: black !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { background: white !important; color: black !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; height: auto !important; overflow: visible !important; }
+  /* The app Layout uses h-screen + overflow-hidden + an inner overflow-y-auto <main>.
+     For print we must release every height/overflow constraint so all pages flow. */
+  #root, body > div, .h-screen, [class*="h-screen"] { height: auto !important; min-height: 0 !important; overflow: visible !important; }
+  main, .custom-scrollbar { height: auto !important; max-height: none !important; overflow: visible !important; flex: none !important; }
+  .overflow-hidden, .overflow-y-auto, .overflow-x-auto, .overflow-auto { overflow: visible !important; }
   /* Hide all app shell chrome */
   .no-print, nav, aside, header, [data-sidebar], [role="navigation"], button { display: none !important; }
   /* Page-break primitives */
