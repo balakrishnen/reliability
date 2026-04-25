@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Battery, Plus, Trash2, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Battery, Plus, Trash2, AlertTriangle, CheckCircle2, Info } from "lucide-react";
 import { DfrDdBanner } from "@/components/dfr-dd-banner";
 import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -115,6 +115,19 @@ export default function DeratingPage() {
             <Badge variant="outline" className="font-mono text-xs">Component stress margin</Badge>
           </div>
           <p className="text-sm text-muted-foreground">Verify that every part is operated below its rated stress &amp; temperature per a derating standard (NAVSEA SD-18, GMW3172, or generic).</p>
+        </div>
+
+        <div className="rounded-lg border border-amber-200/60 dark:border-amber-900/40 bg-amber-50/40 dark:bg-amber-950/20 p-4">
+          <div className="flex items-start gap-2">
+            <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
+              <strong>Worked example — washing-machine inverter board:</strong> An 25 V electrolytic capacitor running at 18 V (72%
+              of rated) and a junction temperature of 95 °C against a 105 °C-rated part. NAVSEA SD-18 caps electrolytic voltage
+              at 60% and temp at T<sub>max</sub> − 10 °C → both rules <em>fail</em>. The traffic-light table calls it out
+              immediately and the recommended part is a 35 V / 125 °C capacitor. Run this for every electrical and mechanical
+              part before design freeze.
+            </div>
+          </div>
         </div>
 
         <Card className="p-5 space-y-3">

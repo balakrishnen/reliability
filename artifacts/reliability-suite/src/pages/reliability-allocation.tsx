@@ -146,6 +146,18 @@ export default function ReliabilityAllocationPage() {
           </p>
         </div>
 
+        <div className="rounded-lg border border-blue-200/60 dark:border-blue-900/40 bg-blue-50/40 dark:bg-blue-950/20 p-4">
+          <div className="flex items-start gap-2">
+            <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-blue-700 dark:text-blue-300 leading-relaxed">
+              <strong>Worked example — washing machine:</strong> System target R<sub>sys</sub> = 0.95 over a 5,000-hour mission.
+              Decompose into Drum &amp; Bearing (complexity 5, importance 0.9), Motor &amp; Inverter (complexity 7, importance 0.8),
+              and Control Board (complexity 3, importance 0.7). Run AGREE to weight by complexity × duty cycle, then push the
+              resulting subsystem MTBF targets into your supplier specs. Adjust ω weights if a subsystem is operationally critical.
+            </div>
+          </div>
+        </div>
+
         <div className="grid lg:grid-cols-3 gap-6">
           <Card className="p-5 lg:col-span-1 space-y-4">
             <div>

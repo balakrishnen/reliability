@@ -91,6 +91,19 @@ export default function BurnInPage() {
           <p className="text-sm text-muted-foreground">Find the burn-in time that minimizes total cost: screening cost vs cost of defects escaping to the field.</p>
         </div>
 
+        <div className="rounded-lg border border-orange-200/60 dark:border-orange-900/40 bg-orange-50/40 dark:bg-orange-950/20 p-4">
+          <div className="flex items-start gap-2">
+            <Info className="w-4 h-4 text-orange-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-orange-700 dark:text-orange-300 leading-relaxed">
+              <strong>Worked example — washing-machine control board:</strong> HALT data shows DPU<sub>0</sub> = 5% latent infant
+              defects with Weibull β = 2.5 and η = 50 h. Each field escape costs $250 (warranty + service call), each hour of
+              factory burn-in costs $0.20 per unit, and you ship 5,000 units/month. The cost curve drops sharply through the
+              first 4 hours then flattens — the optimum lands near <strong>t* ≈ 6 h</strong> with ~$0.18 saved per unit
+              (≈ $11k/month). Beyond 12 h you start paying more in screen cost than you save in escapes.
+            </div>
+          </div>
+        </div>
+
         <div className="grid lg:grid-cols-3 gap-6">
           <Card className="p-5 lg:col-span-1 space-y-4">
             <h3 className="text-sm font-bold">Inputs</h3>

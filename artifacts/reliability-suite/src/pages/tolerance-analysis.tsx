@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Ruler, Plus, Trash2 } from "lucide-react";
+import { Ruler, Plus, Trash2, Info } from "lucide-react";
 import { DfrDdBanner } from "@/components/dfr-dd-banner";
 import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from "recharts";
@@ -127,6 +127,19 @@ export default function ToleranceAnalysisPage() {
             <Badge variant="outline" className="font-mono text-xs">RSS · Worst-Case Stack-up</Badge>
           </div>
           <p className="text-sm text-muted-foreground">Predict the assembly variation from contributor tolerances using Root-Sum-Square (statistical) and worst-case methods.</p>
+        </div>
+
+        <div className="rounded-lg border border-cyan-200/60 dark:border-cyan-900/40 bg-cyan-50/40 dark:bg-cyan-950/20 p-4">
+          <div className="flex items-start gap-2">
+            <Info className="w-4 h-4 text-cyan-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-cyan-700 dark:text-cyan-300 leading-relaxed">
+              <strong>Worked example — washing-machine drum-shaft stack-up:</strong> Three contributors stack between the drum
+              flange and the bearing seat — drum hub 50.00 ± 0.10 mm, shaft sleeve 40.00 ± 0.05 mm, retaining washer
+              2.00 ± 0.02 mm. The worst-case tolerance is ±0.17 mm (sum of magnitudes), but the RSS estimate at 6σ is only
+              ±0.112 mm. Use RSS for production planning, but verify your worst-case never violates the 0.20 mm assembly
+              clearance — otherwise interference and bearing pre-load go out of spec.
+            </div>
+          </div>
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">

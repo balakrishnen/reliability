@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { ListChecks, Plus, Trash2 } from "lucide-react";
+import { ListChecks, Plus, Trash2, Info } from "lucide-react";
 import { FieldBanner } from "@/components/dfr-dd-banner";
 import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -116,6 +116,20 @@ export default function RcmPage() {
             <Badge variant="outline" className="font-mono text-xs">SAE JA-1011 decision logic</Badge>
           </div>
           <p className="text-sm text-muted-foreground">Capture function → failure mode → effect, then assign the right maintenance strategy: predictive, scheduled, failure-finding, run-to-failure, or redesign.</p>
+        </div>
+
+        <div className="rounded-lg border border-emerald-200/60 dark:border-emerald-900/40 bg-emerald-50/40 dark:bg-emerald-950/20 p-4">
+          <div className="flex items-start gap-2">
+            <Info className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-emerald-700 dark:text-emerald-300 leading-relaxed">
+              <strong>Worked example — washing-machine fleet (commercial laundromat):</strong> Function "spin drum at 1,200 rpm" →
+              failure mode "drum-bearing seizure" → effect "machine down, customer refund". The JA-1011 logic asks: hidden? no.
+              Safety/environmental? no. Operational? yes. Detectable degradation? yes (vibration rises 6–8 weeks before
+              failure). → Assignment: <strong>Predictive (CBM)</strong> — install a vibration sensor and alarm on the
+              fleet. Compare to "door latch micro-switch" → hidden function with safety impact → <strong>Failure-finding</strong>
+              monthly test. The decision matrix groups every line into a maintenance program you can hand to operations.
+            </div>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">

@@ -134,6 +134,20 @@ export default function WarrantyMcfPage() {
           <p className="text-sm text-muted-foreground">Estimate field event rates from repairable units with Nelson-Aalen MCF and Crow-AMSAA NHPP fit. Project warranty claims and cost.</p>
         </div>
 
+        <div className="rounded-lg border border-rose-200/60 dark:border-rose-900/40 bg-rose-50/40 dark:bg-rose-950/20 p-4">
+          <div className="flex items-start gap-2">
+            <Info className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-rose-700 dark:text-rose-300 leading-relaxed">
+              <strong>Worked example — washing-machine warranty fleet:</strong> 200 units shipped 24 months ago, each one a
+              <em> repairable</em> system (you fix the failure, the unit stays in service). Log the months at which each event
+              happens. Nelson-Aalen MCF gives an unbiased step plot of expected events per unit vs age — a curve that bends
+              upward signals wear-out (β &gt; 1), a straight line is constant rate, downward is reliability growth. Crow-AMSAA
+              fits μ(t) = λ·t<sup>β</sup>, projects 36-month claims, and at $180/claim warranty cost gives you the
+              accrual you owe finance.
+            </div>
+          </div>
+        </div>
+
         <div className="grid lg:grid-cols-3 gap-6">
           <Card className="p-5 lg:col-span-1 space-y-4">
             <h3 className="text-sm font-bold">Fleet Parameters</h3>

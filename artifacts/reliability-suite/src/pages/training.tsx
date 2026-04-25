@@ -1593,8 +1593,8 @@ const ASQ_MODULES: Module[] = [
     color: "text-teal-600 bg-teal-50 dark:bg-teal-950/40",
     level: "CRE Part V",
     duration: "2 h 30 min",
-    description: "Covers design for reliability (DfR) techniques, validation and verification, stress-strength analysis, Design of Experiments (DOE), human factors, Design for X (DfX), materials and components selection, parts standardisation, and maintainability analysis — as defined in ASQ CRE BoK §V.",
-    toolHref: "/",
+    description: "Covers design for reliability (DfR) techniques, validation and verification, stress-strength analysis, Design of Experiments (DOE), human factors, Design for X (DfX), materials and components selection, parts standardisation, derating, tolerance stack-ups, burn-in, RCM, warranty analysis, and maintainability — as defined in ASQ CRE BoK §V.",
+    toolHref: "/derating",
     resources: [],
     lessons: [
       {

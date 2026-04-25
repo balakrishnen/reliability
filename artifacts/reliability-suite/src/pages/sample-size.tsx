@@ -155,6 +155,19 @@ export default function SampleSizePage() {
           <p className="text-sm text-muted-foreground">How many units (or how much test time) do you need to demonstrate a reliability target at a given confidence?</p>
         </div>
 
+        <div className="rounded-lg border border-blue-200/60 dark:border-blue-900/40 bg-blue-50/40 dark:bg-blue-950/20 p-4">
+          <div className="flex items-start gap-2">
+            <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-blue-700 dark:text-blue-300 leading-relaxed">
+              <strong>Worked example — washing-machine end-of-line proof:</strong> You need to demonstrate R = 0.95 at 90% confidence
+              with zero allowed failures over a one-cycle test. Binomial sizing → n = ln(1−0.90)/ln(0.95) ≈ <strong>45 units</strong>.
+              Switch to the Exponential mode if you can run for time instead of cycles: T = χ²<sub>2(r+1),0.90</sub> · MTBF<sub>req</sub> / 2.
+              Use Weibull mode (β fixed from prior data) when wear-out matters. The "Test plan" panel shows the trade-off
+              of n vs allowed failures r so you can pick the cheapest plan.
+            </div>
+          </div>
+        </div>
+
         <Card className="p-5">
           <div className="flex flex-wrap gap-2">
             {([

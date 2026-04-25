@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Dices, Plus, Trash2, Play } from "lucide-react";
+import { Dices, Plus, Trash2, Play, Info } from "lucide-react";
 import { ProductPlanningBanner } from "@/components/dfr-dd-banner";
 import { ToolArtifactToolbar } from "@/components/save-tool-artifact";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -149,6 +149,18 @@ export default function MonteCarloPage() {
             <Badge variant="outline" className="font-mono text-xs">Stochastic system modeling</Badge>
           </div>
           <p className="text-sm text-muted-foreground">Simulate failure-time distributions for components combined in series, parallel, or k-of-n redundancy.</p>
+        </div>
+
+        <div className="rounded-lg border border-teal-200/60 dark:border-teal-900/40 bg-teal-50/40 dark:bg-teal-950/20 p-4">
+          <div className="flex items-start gap-2">
+            <Info className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-teal-700 dark:text-teal-300 leading-relaxed">
+              <strong>Worked example — washing machine drainage:</strong> Two pumps in <em>parallel</em> (1-of-2 redundancy) — pump A
+              Weibull(β=2.1, η=8 000 h) and pump B Weibull(β=2.3, η=7 500 h). Run 10,000 trials with mission time 5,000 h.
+              The histogram of system failure times tells you the 5<sup>th</sup>-percentile (B<sub>5</sub>) life and the
+              probability of completing the mission — far more informative than a deterministic R = R<sub>A</sub> + R<sub>B</sub> − R<sub>A</sub>R<sub>B</sub> point estimate.
+            </div>
+          </div>
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">
