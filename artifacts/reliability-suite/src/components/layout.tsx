@@ -121,7 +121,7 @@ function PhaseSection({ phase, location }: { phase: typeof phases[0]; location: 
 
       <div className={cn(
         "overflow-hidden transition-all duration-200 ease-in-out",
-        open ? "max-h-64 opacity-100" : "max-h-0 opacity-0"
+        open ? "max-h-[800px] opacity-100" : "max-h-0 opacity-0"
       )}>
         <div className="pl-2 border-l border-border/50 ml-4 mt-0.5 space-y-0.5">
           {phase.items.map(item => <NavItem key={item.href} item={item} location={location} />)}
